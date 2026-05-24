@@ -1,0 +1,14 @@
+# camp_level.txt - 营帐升级表（Phase 2 Task 2.6）
+# 5 级营帐升级：金币花费、血量倍率、传奇出货加成、升级奖励加成
+# 与 camp.txt 分离：camp.txt 留全局营帐参数 (id, level) → 战场属性；本表为简化的 hero meta 升级表
+# 满级 = 5（next_lv 查不到 → is_max）
+
+level_id	cost_gold	hp_mul	gacha_legendary_boost	levelup_reward_boost
+int	int	float	int	int
+0	0	1.0	0	0
+等级|升级金币|血量倍率|传奇加成%|升级奖励加成%
+1	0	1.0	0	0
+2	100	1.2	2	5
+3	250	1.5	5	10
+4	500	1.8	8	15
+5	1000	2.2	12	20

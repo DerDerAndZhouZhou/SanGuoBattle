@@ -1,0 +1,100 @@
+# ui_asset.txt - UI 资源中央登记表（v3 +70 项三国资源）
+# nine_slice: 是否启用九宫格拉伸（按钮和面板背景必须 true）
+# 命名规范：icon_<name> / btn_<name> / panel_<name> / frame_<name> / bar_<name> / badge_<name>
+
+id	category	sprite_key	nine_slice	tint_color	text
+string	string	string	bool	string	string
+
+资源ID	类别	精灵资源键	启用九宫格	着色	文本
+# ===== 边框 25 项（5 稀有度 × 4 阵营 + 5 中立）=====
+frame_common_neutral	frame	ui/frame/frame_common_neutral	false		普通中立边框
+frame_common_shu	frame	ui/frame/frame_common_shu	false	#C8302F	普通蜀边框
+frame_common_wei	frame	ui/frame/frame_common_wei	false	#33A4FF	普通魏边框
+frame_common_wu	frame	ui/frame/frame_common_wu	false	#3FA37C	普通吴边框
+frame_common_qun	frame	ui/frame/frame_common_qun	false	#A974FF	普通群雄边框
+frame_rare_neutral	frame	ui/frame/frame_rare_neutral	false		罕见中立边框
+frame_rare_shu	frame	ui/frame/frame_rare_shu	false	#C8302F	罕见蜀边框
+frame_rare_wei	frame	ui/frame/frame_rare_wei	false	#33A4FF	罕见魏边框
+frame_rare_wu	frame	ui/frame/frame_rare_wu	false	#3FA37C	罕见吴边框
+frame_rare_qun	frame	ui/frame/frame_rare_qun	false	#A974FF	罕见群雄边框
+frame_epic_neutral	frame	ui/frame/frame_epic_neutral	false		史诗中立边框
+frame_epic_shu	frame	ui/frame/frame_epic_shu	false	#C8302F	史诗蜀边框
+frame_epic_wei	frame	ui/frame/frame_epic_wei	false	#33A4FF	史诗魏边框
+frame_epic_wu	frame	ui/frame/frame_epic_wu	false	#3FA37C	史诗吴边框
+frame_epic_qun	frame	ui/frame/frame_epic_qun	false	#A974FF	史诗群雄边框
+frame_legend_neutral	frame	ui/frame/frame_legend_neutral	false		传说中立边框
+frame_legend_shu	frame	ui/frame/frame_legend_shu	false	#C8302F	传说蜀边框
+frame_legend_wei	frame	ui/frame/frame_legend_wei	false	#33A4FF	传说魏边框
+frame_legend_wu	frame	ui/frame/frame_legend_wu	false	#3FA37C	传说吴边框
+frame_legend_qun	frame	ui/frame/frame_legend_qun	false	#A974FF	传说群雄边框
+frame_mythic_neutral	frame	ui/frame/frame_mythic_neutral	false		神话中立边框
+frame_mythic_shu	frame	ui/frame/frame_mythic_shu	false	#C8302F	神话蜀边框
+frame_mythic_wei	frame	ui/frame/frame_mythic_wei	false	#33A4FF	神话魏边框
+frame_mythic_wu	frame	ui/frame/frame_mythic_wu	false	#3FA37C	神话吴边框
+frame_mythic_qun	frame	ui/frame/frame_mythic_qun	false	#A974FF	神话群雄边框
+# ===== 按钮 10 项 =====
+btn_pause	button	ui/btn/btn_pause	true		暂停
+btn_resume	button	ui/btn/btn_resume	true		继续
+btn_speed1x	button	ui/btn/btn_speed1x	true		1x倍速
+btn_speed2x	button	ui/btn/btn_speed2x	true		2x倍速
+btn_speed3x	button	ui/btn/btn_speed3x	true		3x倍速
+btn_dmg_stats	button	ui/btn/btn_dmg_stats	true		伤害统计
+btn_ad_expand	button	ui/btn/btn_ad_expand	true		看广告扩格
+btn_refresh	button	ui/btn/btn_refresh	true		刷新
+btn_inventory	button	ui/btn/btn_inventory	true		背包
+btn_vfx_dock	button	ui/btn/btn_vfx_dock	true		特效弹窗
+# ===== 面板 8 项 =====
+panel_inventory	panel	ui/panel/panel_inventory	true		背包面板
+panel_pause	panel	ui/panel/panel_pause	true		暂停面板
+panel_unit_detail	panel	ui/panel/panel_unit_detail	true		单位详情面板
+panel_camp_detail	panel	ui/panel/panel_camp_detail	true		营地详情面板
+panel_reward_choose	panel	ui/panel/panel_reward_choose	true		3 选 1 奖励
+panel_dmg_stats	panel	ui/panel/panel_dmg_stats	true		伤害统计面板
+panel_vfx_dock	panel	ui/panel/panel_vfx_dock	true		特效弹窗面板
+panel_settings	panel	ui/panel/panel_settings	true		设置面板
+# ===== 飘字底 4 项 =====
+float_bg_normal	float_bg	ui/float/float_bg_normal	false		普通飘字底
+float_bg_crit	float_bg	ui/float/float_bg_crit	false	#FFCC00	暴击飘字底
+float_bg_heal	float_bg	ui/float/float_bg_heal	false	#4CD964	治疗飘字底
+float_bg_miss	float_bg	ui/float/float_bg_miss	false	#999999	Miss 飘字底
+# ===== icon 17 项 =====
+icon_gold	icon	ui/icon/icon_gold	false	#FFD700	金币
+icon_diamond	icon	ui/icon/icon_diamond	false	#33A4FF	钻石
+icon_stamina	icon	ui/icon/icon_stamina	false	#4CD964	体力
+icon_camp_hp	icon	ui/icon/icon_camp_hp	false	#C8302F	营地血量
+icon_xp	icon	ui/icon/icon_xp	false	#FFCC00	经验
+icon_wave	icon	ui/icon/icon_wave	false		波次
+icon_attr_atk	icon	ui/icon/icon_attr_atk	false		攻击属性
+icon_attr_def	icon	ui/icon/icon_attr_def	false		防御属性
+icon_attr_speed	icon	ui/icon/icon_attr_speed	false		攻速属性
+icon_attr_range	icon	ui/icon/icon_attr_range	false		射程属性
+icon_element_fire	icon	ui/icon/icon_element_fire	false	#FF6633	火属性
+icon_element_water	icon	ui/icon/icon_element_water	false	#33CCFF	水属性
+icon_element_wind	icon	ui/icon/icon_element_wind	false	#88CC88	风属性
+icon_element_earth	icon	ui/icon/icon_element_earth	false	#A88060	土属性
+icon_element_thunder	icon	ui/icon/icon_element_thunder	false	#9966CC	雷属性
+icon_element_electric	icon	ui/icon/icon_element_electric	false	#FFFF66	电属性
+icon_element_poison	icon	ui/icon/icon_element_poison	false	#9933CC	毒属性
+# ===== 横幅 5 项 =====
+banner_wave_normal	banner	ui/banner/banner_wave_normal	false	#C8302F	普通波横幅
+banner_wave_elite	banner	ui/banner/banner_wave_elite	false	#FFCC00	精英波横幅
+banner_wave_boss	banner	ui/banner/banner_wave_boss	false	#8B0000	Boss 波横幅
+banner_victory	banner	ui/banner/banner_victory	false	#FFD700	胜利横幅
+banner_failed	banner	ui/banner/banner_failed	false	#666666	失败横幅
+# ===== 网格高亮 5 项 =====
+grid_hl_yellow	grid_hl	ui/grid/grid_hl_yellow	false	#F5D742	浅黄可放置
+grid_hl_dark_yellow	grid_hl	ui/grid/grid_hl_dark_yellow	false	#F2A33C	深黄同种
+grid_hl_green	grid_hl	ui/grid/grid_hl_green	false	#4CD964	绿色可落
+grid_hl_red	grid_hl	ui/grid/grid_hl_red	false	#FF3B30	红色阻挡
+grid_hl_locked_grey	grid_hl	ui/grid/grid_hl_locked_grey	false	#999999	灰色未解锁
+# ===== 三国装饰角花 4 项 =====
+corner_shu	corner	ui/corner/corner_shu	false	#C8302F	蜀红角花
+corner_wei	corner	ui/corner/corner_wei	false	#33A4FF	魏蓝角花
+corner_wu	corner	ui/corner/corner_wu	false	#3FA37C	吴绿角花
+corner_qun	corner	ui/corner/corner_qun	false	#A974FF	群雄紫角花
+# ===== 三国 Boss 立绘 5 项 =====
+portrait_zhangjiao	portrait	ui/portrait/portrait_zhangjiao	false		张角立绘
+portrait_dongzhuo	portrait	ui/portrait/portrait_dongzhuo	false		董卓立绘
+portrait_lvbu	portrait	ui/portrait/portrait_lvbu	false		吕布立绘
+portrait_yuanshao	portrait	ui/portrait/portrait_yuanshao	false		袁绍立绘
+portrait_caocao	portrait	ui/portrait/portrait_caocao	false		曹操立绘

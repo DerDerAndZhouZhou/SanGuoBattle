@@ -1,0 +1,66 @@
+# element_resist.txt - 7 元素克制矩阵（49 行）
+# 5 元素循环克制：水→火→风→土→雷→水（克制 ×1.5 / 被克 ×0.7 / 同等 ×1.0）
+# 电对水 ×1.3，其他元素同等 ×1.0
+# 毒附加 5% HP DOT 5s（特殊处理，矩阵中标 1.0 表示无直接倍率，由 attack_logic 加 DOT）
+# elNone 对任意 = 1.0（无元素，物理或建筑攻击）
+
+attacker_element	defender_element	multiplier	note
+Enum_ELEMENT	Enum_ELEMENT	float	string
+elNone	elNone	1.0	
+攻击方元素	防御方元素	倍率	说明
+# ===== 水（克火 被电）=====
+			
+elWater	elFire	1.5	水克火
+elWater	elWind	1.0
+elWater	elEarth	1.0
+elWater	elThunder	1.0
+elWater	elElectric	0.7	被电克
+elWater	elPoison	1.0
+# ===== 火（克风 被水）=====
+elFire	elWater	0.7	被水克
+elFire	elFire	1.0
+elFire	elWind	1.5	火克风
+elFire	elEarth	1.0
+elFire	elThunder	1.0
+elFire	elElectric	1.0
+elFire	elPoison	1.0
+# ===== 风（克土 被火）=====
+elWind	elWater	1.0
+elWind	elFire	0.7	被火克
+elWind	elWind	1.0
+elWind	elEarth	1.5	风克土
+elWind	elThunder	1.0
+elWind	elElectric	1.0
+elWind	elPoison	1.0
+# ===== 土（克雷 被风）=====
+elEarth	elWater	1.0
+elEarth	elFire	1.0
+elEarth	elWind	0.7	被风克
+elEarth	elEarth	1.0
+elEarth	elThunder	1.5	土克雷
+elEarth	elElectric	1.0
+elEarth	elPoison	1.0
+# ===== 雷（克水 被土）=====
+elThunder	elWater	1.5	雷克水
+elThunder	elFire	1.0
+elThunder	elWind	1.0
+elThunder	elEarth	0.7	被土克
+elThunder	elThunder	1.0
+elThunder	elElectric	1.0
+elThunder	elPoison	1.0
+# ===== 电（独立对水 1.3）=====
+elElectric	elWater	1.3	电对水强
+elElectric	elFire	1.0
+elElectric	elWind	1.0
+elElectric	elEarth	1.0
+elElectric	elThunder	1.0
+elElectric	elElectric	1.0
+elElectric	elPoison	1.0
+# ===== 毒（独立 + DOT 5% HP/5s）=====
+elPoison	elWater	1.0
+elPoison	elFire	1.0
+elPoison	elWind	1.0
+elPoison	elEarth	1.0
+elPoison	elThunder	1.0
+elPoison	elElectric	1.0
+elPoison	elPoison	1.0	毒不互克

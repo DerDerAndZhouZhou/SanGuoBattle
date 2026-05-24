@@ -1,0 +1,58 @@
+# Phase 1 Step 6-8 业务模块清单（Agent D 范围）
+# 加载顺序按依赖排序：feedback（Agent E）→ 数值/规则 manager → unit/attack 实例化 → 拖拽/合成 流程 → battle/wave 主循环
+
+# === 表现层门面（Agent E，已就位）===
+lua/managers/feedback_manager.lua
+
+# === 统一随机池系统（须在 merge_logic / stash_manager 之前；script_formula 在 pool 之前）===
+lua/managers/script_formula.lua
+lua/managers/pool.lua
+
+# === 玩法模式（T195/T196）— 无依赖，须在 battle_manager / wave_manager / stash_manager 之前加载 ===
+lua/managers/gameplay_mode_manager.lua
+
+# === 数值 / 规则 manager（Agent D，无相互依赖优先加载）===
+lua/managers/economy_manager.lua
+lua/managers/camp_manager.lua
+lua/managers/synthesis_manager.lua
+lua/managers/rogue_manager.lua
+
+# === 战场实例 / 攻击逻辑（Agent D，依赖 economy/camp）===
+lua/gameplay/unit_logic.lua
+lua/gameplay/attack_logic.lua
+lua/managers/enemy_manager.lua
+
+# === T194 网格状态系统（Battle_OnSceneReady 调 GridState_Init 按 grid_id 初始化）===
+lua/gameplay/grid_state.lua
+
+# === 拖拽 / 合成 / 放置 流程（Agent D，依赖 unit/synthesis/grid_state）===
+lua/gameplay/drag_logic.lua
+lua/gameplay/place_logic.lua
+lua/gameplay/merge_logic.lua
+
+# === 主战循环（Agent D，依赖以上所有）===
+lua/managers/wave_manager.lua
+lua/managers/battle_manager.lua
+
+# === Phase 2.10 伤害统计 ===
+lua/managers/damage_stats_manager.lua
+
+# === Task 2.8 羁绊 ===
+lua/managers/bond_manager.lua
+
+# === 阶段 2C 技能 runtime（Skill_RunGlobal / Skill_RunAtCell，数据驱动）===
+lua/gameplay/skill_runtime.lua
+
+# === 阶段 3-C 单位详情检视数据通道（Battle_GetInspectTarget / SetInspectTarget / ClearInspectTarget）===
+lua/gameplay/unit_inspect.lua
+
+# === Task 2.7 技能卡 ===
+lua/managers/skill_card_manager.lua
+
+# === Agent F 后补（暂留位）===
+lua/managers/stash_manager.lua
+# P1-5 接线（2026-05-18）：task 模块（运行时 Battle_OnSceneReady 调 Task_Init）
+lua/managers/task_manager.lua
+
+# 注：战斗 UI = C# 薄控制器（轮询 Lua 状态），项目无 Lua-UI 层。
+# 旧 lua/ui/*.lua 一套（battle_hud/inventory/settle 等 10 文件）从未加载，已于 2026-05-18 删除（P2-8）。

@@ -1,0 +1,12 @@
+# Game/art/font/ — 子集化字体输出目录
+
+本目录由 Tools/font_subset.py 自动生成内容：
+
+- SourceHanSerif-Heavy-subset.otf    思源宋体 Heavy 子集（标题用）
+- SourceHanSans-Regular-subset.otf   思源黑体 Regular 子集（正文用）
+- charset.txt                         字符表（CJK 1000 + 三国 30 + ASCII + 标点）
+
+跑脚本：
+  python E:/HeroDefense/Tools/font_subset.py
+
+详见 Docs/build/02-font-subset.md

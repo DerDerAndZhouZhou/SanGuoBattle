@@ -1,0 +1,51 @@
+# vfx.txt - VFX 中央登记表（v3 +18 vfx_key）
+# duration: 0.0 表示常驻特效（loop=true 时永远播放，由系统决定何时停止）
+# sort_layer: 渲染层级（数字越大越上层；底框 100 / 投射物 180 / 击中 190 / 大招 240 / 转场 270-290）
+# 命名规范：vfx_<scene>_<event>，prefab 路径 vfx/<name>.prefab
+
+id	name	prefab_key	duration	loop	sort_layer
+string	string	string	float	bool	int
+
+特效ID	特效名	预制体资源键	持续秒数	循环	渲染层级
+# ===== 默认占位 =====
+default	default	vfx/default	1.0	false	100
+# ===== v3 新增：18 表现层 VFX =====
+hit_white	命中闪白	vfx/hit_white	0.08	false	190
+hit_crit_red	暴击命中	vfx/hit_crit_red	0.15	false	195
+death_explode_small	小怪死亡	vfx/death_explode_small	0.4	false	185
+death_explode_large	Boss死亡	vfx/death_explode_large	0.8	false	185
+synth_uplight	合成爆光	vfx/synth_uplight	0.5	false	200
+levelup_aura	升级光环	vfx/levelup_aura	0.4	false	200
+lane_indicator	Lane指示	vfx/lane_indicator	1.2	true	120
+wave_boss_banner	Boss波横幅	vfx/wave_boss_banner	1.5	false	270
+# ===== 三国武将技能 VFX =====
+vfx_qinglong_yanyue	青龙偃月	vfx/qinglong_yanyue	0.5	false	200
+vfx_fire_attack	诸葛火攻	vfx/fire_attack	1.0	false	220
+vfx_taoyuan_aura	桃园盟光环	vfx/taoyuan_aura	0	true	150
+vfx_changban_roar	长坂咆哮	vfx/changban_roar	0.8	false	210
+vfx_seven_charge	七进七出	vfx/seven_charge	0.4	false	200
+vfx_xiliang_charge	西凉冲锋	vfx/xiliang_charge	0.6	false	210
+vfx_kongcheng	空城计	vfx/kongcheng	1.0	false	240
+vfx_fang_tian	方天画戟	vfx/fang_tian	0.5	false	220
+vfx_chibi_fire	赤壁火攻	vfx/chibi_fire	1.2	false	240
+vfx_octagon	八阵图	vfx/octagon	0	true	150
+# ===== 通用技能命中 VFX (13) =====
+dmg_hit	伤害迸溅	vfx/dmg_hit	0.2	false	190
+heal_glow	治疗绿光	vfx/heal_glow	0.4	false	200
+knockback_wave	击退冲击波	vfx/knockback_wave	0.25	false	195
+slow_frost	减速冰霜	vfx/slow_frost	0.5	false	195
+stun_stars	眩晕星圈	vfx/stun_stars	0.0	true	210
+disarm_mark	缴械符	vfx/disarm_mark	0.0	true	205
+root_vine	定身藤锁	vfx/root_vine	0.0	true	195
+silence_seal	封技禁咒	vfx/silence_seal	0.0	true	205
+atkspd_up	攻速红光	vfx/atkspd_up	0.0	true	200
+atk_down	减攻深红	vfx/atk_down	0.0	true	195
+atkspd_down	减攻速暗光	vfx/atkspd_down	0.0	true	195
+shield_dome	护盾光罩	vfx/shield_dome	0.0	true	215
+trigger_up	触发率金光	vfx/trigger_up	0.0	true	200
+# ===== 通用技能释放 VFX (5) =====
+cast_ring_wave	周围波动	vfx/cast_ring_wave	0.5	false	200
+cast_charge	聚气蓄力	vfx/cast_charge	0.6	false	200
+cast_team_aura	全队增益光环	vfx/cast_team_aura	0.8	false	200
+cast_summon_circle	召唤法阵	vfx/cast_summon_circle	0.8	false	200
+cast_burst	大招爆气	vfx/cast_burst	0.8	false	240

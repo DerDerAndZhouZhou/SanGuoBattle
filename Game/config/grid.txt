@@ -1,0 +1,13 @@
+# grid.txt - 网格配置（v5 8×12 + 营帐移到 (4-5, 1-2)，2026-05-14 用户拍板第 2 轮）
+# cell_w/cell_h: 单格像素尺寸（1920×4/5/12=128px 宽，1280×4/5/8/... 实际看 GridMap）
+# bg 尺寸：1920×1280（v5 改自 v4 1200）
+# camp_rect: x,y,w,h 营帐占位（v5: 4,1,2,2 = (4,1)(4,2)(5,1)(5,2)，camp 上移一行）
+# init_unlocked_cells: json，初始解锁格子坐标 [[row,col],...] — **删 4 个营帐 cell 后剩 92 + 8 解锁**
+# 关 1 初始 8 格（围绕新营帐）：(3,1)(3,2)(3,3)(4,3)(5,3)(6,1)(6,2)(6,3)
+
+id	rows	cols	cell_size	camp_rect	init_unlocked_cells	cell_hp	attackable	unlock_time	note
+int	int	int	float	int[]	json	int	bool	float	string
+					[]	0	false	0
+网格ID	行数	列数	格子大小	营帐占位	初始解锁格JSON	单格生命值(0=不可破)	格子可被怪攻击	单格解锁时间秒(0=无需解锁)	备注
+0	8	12	1.0	4,1,2,2	[]	0	false	0	全锁基础模板
+1	8	12	1.0	4,1,2,2	[[3,1],[3,2],[3,3],[4,3],[5,3],[6,1],[6,2],[6,3]]	0	false	0	关1初始8格(默认无 hp/不可被攻/无解锁时间)

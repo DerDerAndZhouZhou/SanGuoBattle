@@ -1,0 +1,110 @@
+# random_pool.txt - 统一随机池表（合成 1001 / 刷新 1002 / 等级奖励 1003）
+# 设计文档：Docs/plans/2026-05-16-unified-pool-system.md 架构师 §1.1（Round 14 规格修订）
+# 一行 = 一个候选条目。抽池时跑 formula_list（多公式 AND，空 {} = 恒真兜底），全 true 的条目按 weight 归一化加权采样 1 个。
+# generate_type 见 Enum.txt GENERATE_TYPE；gen_* 列描述产出物。
+# formula_list（json 列）：[[公式ID,参数1,参数2,参数3],...] 整数嵌套数组。子项固定 4 元素，公式用不到的参数填 0。
+# 数据行：可选列留空（fallback 默认值行）；comment 注释行无说明列填 - 占位。
+# --- 公式 ID 速查（见 script_formula.txt）：1 AlwaysTrue / 2 HasEngineer / 3 NoEngineer / 4 InputLvPair /
+#     5 InputLvSumIn / 6 InputUnitKindPair / 7 InputUnitKindHas / 8 CampLevelGte / 9 CampLevelEq /
+#     10 HasBuff / 11 HasAnyBuff / 12 ChapterIs / 13 NotHasBuff / 14 InputLvCondition / 15 EngineerSynth ---
+#
+# === 1001 合成池（权重稀释模型，非互斥）===
+#  顶层 3006 分支：legend 条目挂 [10,3006,0,0](HasBuff)；其余全挂 [13,3006,0,0](NotHasBuff)。
+#  Part 1 武将条目：不判工兵 → 工兵在不在都在候选；挂 [14,lv档,0,0](InputLvCondition) + [8,营地档,0,0]。
+#  Part 2 建筑条目：判工兵 → [15,eng_lv档,other卡,0](EngineerSynth)；weight 高，工兵参与时稀释武将。
+#  组合系条目：Part 1 内特定兵种组合 → 专属武将系，多挂 [6,npcA,npcB,0](InputUnitKindPair)。
+# === 1002 刷新池 ===
+#  基础项 formula_list={} 恒真；武将项挂 [8,营地档,0,0](CampLevelGte)；buff 特定条目挂 [10,buff_id,0,0]。
+# === 1003 等级奖励池 ===
+#  主 levelup 池；章节专属挂 [12,章节,0,0](ChapterIs)；营地档差异 = 同奖励多条目 + 不同 [8,档,0,0] + 不同 weight。
+
+pool_id	entry_id	generate_type	gen_id	gen_id_set	gen_rarity	gen_amount	gen_amount_min	gen_amount_max	gen_level	weight	formula_list
+int	int	Enum_GENERATE_TYPE	int	int[]	Enum_RARITY	int	int	int	int	int	json
+0	0	gtHeroById	0		rNone	0	0	0	1	0	{}
+池ID	条目序号	产出类型	产出指定ID	产出ID集	产出稀有度	固定数值量	数值下限	数值上限	产出等级	权重	门控公式列表
+# ===== 1001 合成池 — 顶层 3006 分支（赵子龙模式，选了 3006 只出 rLegend 武将）=====
+1001	1	gtHeroByRarity	0		rLegend	0	0	0	1	100	[[10,3006,0,0]]
+# ===== 1001 合成池 — Part 1 武将（不判工兵，工兵参与时被建筑权重稀释）=====
+# rRare 基础武将：InputLvCondition=1（任意 lv）+ 营地档≥1
+1001	2	gtHeroByRarity	0		rRare	0	0	0	1	100	[[13,3006,0,0],[8,1,0,0],[14,1,0,0]]
+1001	3	gtHeroByRarity	0		rRare	0	0	0	1	80	[[13,3006,0,0],[8,1,0,0],[14,1,0,0]]
+# rEpic：InputLvCondition=2（lv_sum>=4）+ 营地档≥2
+1001	4	gtHeroByRarity	0		rEpic	0	0	0	1	60	[[13,3006,0,0],[8,2,0,0],[14,2,0,0]]
+1001	5	gtHeroByRarity	0		rEpic	0	0	0	1	45	[[13,3006,0,0],[8,2,0,0],[14,2,0,0]]
+# rLegend：InputLvCondition=3（lv_sum>=5）+ 营地档≥3
+1001	6	gtHeroByRarity	0		rLegend	0	0	0	1	25	[[13,3006,0,0],[8,3,0,0],[14,3,0,0]]
+1001	7	gtHeroByRarity	0		rLegend	0	0	0	1	18	[[13,3006,0,0],[8,3,0,0],[14,3,0,0]]
+# rMythic：InputLvCondition=4（双 3 级）+ 营地档≥4
+1001	8	gtHeroByRarity	0		rMythic	0	0	0	1	8	[[13,3006,0,0],[8,4,0,0],[14,4,0,0]]
+1001	9	gtHeroByRarity	0		rMythic	0	0	0	1	5	[[13,3006,0,0],[8,4,0,0],[14,4,0,0]]
+# ===== 1001 合成池 — Part 1 组合系（特定兵种组合 → 专属武将系，多挂 InputUnitKindPair）=====
+# 枪+刀盾(1+2) → 近战物理系（关张系 100,101,120,121）
+1001	10	gtHeroFromSet	0	100,101,120,121	rNone	0	0	0	1	40	[[13,3006,0,0],[6,1,2,0]]
+# 枪+弓(1+3) → 远程混合系（黄忠马超系 105,104,125,126）
+1001	11	gtHeroFromSet	0	104,105,125,126	rNone	0	0	0	1	40	[[13,3006,0,0],[6,1,3,0]]
+# 枪+术(1+5) → 法物混合系（周瑜系 106,107,123,124）
+1001	12	gtHeroFromSet	0	106,107,123,124	rNone	0	0	0	1	40	[[13,3006,0,0],[6,1,5,0]]
+# 刀盾+弓(2+3) → 近远配系（太史慈系 102,116,121,122）
+1001	13	gtHeroFromSet	0	102,116,121,122	rNone	0	0	0	1	40	[[13,3006,0,0],[6,2,3,0]]
+# 刀盾+谋(2+6) → 坦克辅助系（赵云系 102,113,117,129）
+1001	14	gtHeroFromSet	0	102,113,117,129	rNone	0	0	0	1	40	[[13,3006,0,0],[6,2,6,0]]
+# 弓+术(3+5) → 远程法系（诸葛亮系 130,106,123,125）
+1001	15	gtHeroFromSet	0	106,123,125,130	rNone	0	0	0	1	40	[[13,3006,0,0],[6,3,5,0]]
+# ===== 1001 合成池 — Part 2 建筑（判工兵，工兵参与时高权重稀释武将）=====
+# 工兵 lv 不限 + 另一卡不限 → 基础建筑（箭楼/火油桶/望楼）
+1001	16	gtBuilding	0	200,206,210	rNone	0	0	0	1	220	[[13,3006,0,0],[15,0,0,0]]
+# 工兵 lv2 + 另一卡不限 → 中阶建筑（投石车/烽火台/木牛流马/风火轮）
+1001	17	gtBuilding	0	201,202,205,208	rNone	0	0	0	1	280	[[13,3006,0,0],[15,2,0,0]]
+# 工兵 lv3 + 另一卡不限 → 高阶建筑（神兵营/谋士台/连弩车/阵眼石/水寨）
+1001	18	gtBuilding	0	203,204,207,209,211	rNone	0	0	0	1	360	[[13,3006,0,0],[15,3,0,0]]
+# 工兵 lv 不限 + 另一卡为术士(5) → 法术系建筑（火油桶/烽火台/谋士台）
+1001	19	gtBuilding	0	206,202,204	rNone	0	0	0	1	240	[[13,3006,0,0],[15,0,5,0]]
+# ===== 1002 刷新池 — 基础项（恒出，formula_list={}）=====
+1002	1	gtSoldier	0	1,2,3,4,5,6	rNone	0	0	0	1	600	{}
+1002	2	gtBuilding	0	200,206,210	rNone	0	0	0	1	70	{}
+1002	3	gtUnlockCard	0		rNone	0	0	0	1	50	{}
+# ===== 1002 刷新池 — 营地等级解锁武将（CampLevelGte）=====
+1002	4	gtHeroByRarity	0		rRare	0	0	0	1	180	[[8,2,0,0]]
+1002	5	gtHeroByRarity	0		rEpic	0	0	0	1	80	[[8,3,0,0]]
+1002	6	gtHeroByRarity	0		rLegend	0	0	0	1	15	[[8,4,0,0]]
+1002	7	gtHeroByRarity	0		rMythic	0	0	0	1	5	[[8,5,0,0]]
+# ===== 1002 刷新池 — 营地等级解锁高级建筑（CampLevelGte）=====
+1002	8	gtBuilding	0	203,204,207,209,211	rNone	0	0	0	1	40	[[8,3,0,0]]
+# ===== 1002 刷新池 — buff 特定条目（持有通关奖励 buff 时追加候选，HasBuff）=====
+# 持 buff 2002（刷新成本-3金）→ 追加稀有建筑权重
+1002	9	gtBuilding	0	201,202,205	rNone	0	0	0	1	120	[[10,2002,0,0]]
+# 持 buff 3006（赵子龙模式）→ 刷新池追加 rLegend 武将
+1002	10	gtHeroByRarity	0		rLegend	0	0	0	1	60	[[10,3006,0,0]]
+# 持 buff 3008（瞬间获得橙卡）→ 刷新池追加指定 rLegend 关羽
+1002	11	gtHeroById	100		rNone	0	0	0	1	50	[[10,3008,0,0]]
+# ===== 1003 等级奖励池 — 主 levelup 池 =====
+1003	1	gtBuff	1001		rNone	0	0	0	1	60	{}
+1003	2	gtBuff	1002		rNone	0	0	0	1	60	{}
+1003	3	gtBuff	1003		rNone	0	0	0	1	50	{}
+1003	4	gtBuff	1005		rNone	0	0	0	1	40	{}
+1003	5	gtBuff	1007		rNone	0	0	0	1	50	{}
+1003	6	gtBuff	1008		rNone	0	0	0	1	45	{}
+1003	7	gtBuff	1015		rNone	0	0	0	1	40	{}
+1003	8	gtBuff	2002		rNone	0	0	0	1	22	{}
+1003	9	gtBuff	2003		rNone	0	0	0	1	20	{}
+1003	10	gtBuff	3007		rNone	0	0	0	1	10	{}
+1003	11	gtBuff	4001		rNone	0	0	0	1	3	{}
+1003	12	gtSkillCard	9001		rNone	0	0	0	1	5	{}
+1003	13	gtSkillCard	9002		rNone	0	0	0	1	5	{}
+1003	14	gtSkillCard	9003		rNone	0	0	0	1	5	{}
+# ===== 1003 等级奖励池 — 营地等级差异（同奖励多条目 + 不同 CampLevelGte 门控 + 不同 weight）=====
+# buff 2001 全场暴击：营地越高权重越高（原 camp_lv_modifier 软门控的离散化表达）
+1003	15	gtBuff	2001		rNone	0	0	0	1	25	[[8,1,0,0]]
+1003	16	gtBuff	2001		rNone	0	0	0	1	15	[[8,2,0,0]]
+1003	17	gtBuff	2001		rNone	0	0	0	1	25	[[8,4,0,0]]
+# buff 3001 全场冰冻：营地≥2 才进池，营地≥3 追加权重
+1003	18	gtBuff	3001		rNone	0	0	0	1	12	[[8,2,0,0]]
+1003	19	gtBuff	3001		rNone	0	0	0	1	18	[[8,3,0,0]]
+# 武将 100 关羽：营地≥3 才进池（高营地稀有奖励）
+1003	20	gtHeroById	100		rNone	0	0	0	1	3	[[8,3,0,0]]
+1003	21	gtHeroById	101		rNone	0	0	0	1	3	[[8,3,0,0]]
+# ===== 1003 等级奖励池 — 章节专属（ChapterIs）=====
+1003	22	gtBuff	1001		rNone	0	0	0	1	60	[[12,1,0,0]]
+1003	23	gtBuff	1001		rNone	0	0	0	1	60	[[12,2,0,0]]
+1003	24	gtBuff	1001		rNone	0	0	0	1	60	[[12,3,0,0]]
+1003	25	gtBuff	1001		rNone	0	0	0	1	60	[[12,4,0,0]]

@@ -1,0 +1,243 @@
+-- Game/lua/managers/camp_manager.lua
+-- Agent D / Step 6-7 — 营地（castle）
+--
+-- 职责：
+--   - 营地 HP（关 1=300 / 关 2=500 / 关 3=800 / 关 4=1000 / 关 5=1200）从 camp.txt 读 (id, level=1)
+--   - 升级 cost 150/400/800/1500（economy.camp_upgrade_cost_curve）
+--   - aura 影响半径（格数）+ aura_effects（buff list）
+--   - 受伤回调 → 调 Battle_OnFailed 检测
+--
+-- 命名约定：CLAUDE.md §6
+--   - Camp_* 全局函数
+--   - Camp_State 幂等 table
+
+Camp_State = Camp_State or {
+    ready          = false,
+    camp_id        = 1,        -- 当前关卡的营地 id（来自 level.camp_id）
+    level          = 1,        -- 营地等级 1-5
+    max_hp         = 300,
+    hp             = 300,
+    regen          = 0,        -- 每秒回血
+    aura_range     = 3,        -- 格数
+    aura_effects   = "[]",
+    upgrade_cost   = 150,
+    description    = "",
+    -- 缓存
+    cost_curve     = {},       -- {"1":150,"2":400,...} 来自 economy
+    regen_timer_id = 0,
+}
+
+-- ============ 初始化 ============
+
+-- 关卡进入时调；camp_id 来自 level.txt 的 camp_id 字段
+function Camp_Init(camp_id)
+    Camp_State.camp_id = camp_id or 1
+    Camp_State.level   = 1
+    Camp_Reload_FromConfig()
+    Camp_State.hp = Camp_State.max_hp
+    Camp_State.ready = true
+    -- 启动回血 timer（每 1s 一次）
+    if Camp_State.regen_timer_id ~= 0 then
+        Timer_Cancel(Camp_State.regen_timer_id)
+    end
+    Camp_State.regen_timer_id = Timer_Every(1.0, Camp_TickRegen)
+    print(string.format("[camp] init camp_id=%d level=%d hp=%d/%d aura=%d",
+        Camp_State.camp_id, Camp_State.level, Camp_State.hp, Camp_State.max_hp, Camp_State.aura_range))
+    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+end
+
+-- 重新查 camp.txt 当前 (camp_id, level) 行
+function Camp_Reload_FromConfig()
+    if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then
+        return
+    end
+    local cfg = CS.HeroDefense.Config.ConfigBridge
+    -- camp.txt 主键 (id, level)，ConfigBridge.GetTableInfoMulti 需 Dictionary<string,object>
+    -- 用 GetTableInfoList 按 id 取出后 Lua 端按 level 过滤（更兼容）
+    local rows = cfg.GetTableInfoList("camp", "id", tostring(Camp_State.camp_id))
+    if rows == nil then
+        print("[camp] camp.txt id=" .. Camp_State.camp_id .. " no rows")
+        return
+    end
+    local found = nil
+    local arr = Row_ListToArray(rows)
+    for _, r in ipairs(arr) do
+        if Row_GetInt(r, "level", -1) == Camp_State.level then
+            found = r
+            break
+        end
+    end
+    if found == nil then
+        print(string.format("[camp] camp.txt (id=%d,level=%d) no match — 使用默认 hp=300", Camp_State.camp_id, Camp_State.level))
+        Camp_State.max_hp = 300
+        Camp_State.regen = 0
+        Camp_State.aura_range = 3
+        Camp_State.upgrade_cost = 150
+        return
+    end
+    Camp_State.max_hp       = Row_GetInt(found, "max_hp", 300)
+    Camp_State.regen        = Row_GetInt(found, "regen", 0)
+    Camp_State.aura_range   = Row_GetInt(found, "aura_range", 3)
+    Camp_State.aura_effects = Row_GetString(found, "aura_effects", "[]")
+    Camp_State.upgrade_cost = Row_GetInt(found, "upgrade_cost_gold", 150)
+    Camp_State.description  = tostring(found["description"] or found.description or "")
+end
+
+-- ============ 回血 tick（1s 一次）============
+
+function Camp_TickRegen()
+    if not Camp_State.ready then return end
+    if Camp_State.hp <= 0 then return end
+    if Camp_State.regen <= 0 then return end
+    if Camp_State.hp >= Camp_State.max_hp then return end
+    Camp_State.hp = math.min(Camp_State.hp + Camp_State.regen, Camp_State.max_hp)
+    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+end
+
+-- ============ 受伤 ============
+
+-- 怪到达营地时调（C# EnemyMover 调 Lua 全局 Battle_OnEnemyReachCamp(handle, atk) → battle_manager 转给本表）
+function Camp_TakeDamage(dmg)
+    if not Camp_State.ready then return end
+    if Camp_State.hp <= 0 then return end
+    dmg = math.floor(dmg or 0)
+    if dmg <= 0 then return end
+    Camp_State.hp = math.max(0, Camp_State.hp - dmg)
+    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+    Event_Emit("CampDamaged", dmg)
+    -- 触觉 + 屏震反馈（红色受伤）
+    if Feedback_RedDenied ~= nil then
+        Feedback_RedDenied()
+    end
+    if Camp_State.hp <= 0 then
+        print("[camp] camp hp == 0 → battle failed")
+        if Battle_OnFailed ~= nil then
+            Battle_OnFailed("camp_destroyed")
+        end
+    end
+end
+
+-- 营帐回血（技能 9003 救援令 / 后续治疗类技能用）。封顶 max_hp。
+function Camp_Heal(amount)
+    if not Camp_State.ready then return end
+    if Camp_State.hp <= 0 then return end
+    amount = math.floor(amount or 0)
+    if amount <= 0 then return end
+    Camp_State.hp = math.min(Camp_State.max_hp or 1, Camp_State.hp + amount)
+    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+end
+
+-- ============ 升级 ============
+
+function Camp_GetUpgradeCost()
+    return Camp_State.upgrade_cost or 150
+end
+
+-- 玩家点 升级 按钮（UI 调）
+function Camp_TryUpgrade()
+    if not Camp_State.ready then return false end
+    if Camp_State.level >= 5 then return false end
+    local cost = Camp_GetUpgradeCost()
+    if not Economy_SpendGold(cost, "camp_upgrade") then return false end
+    Camp_State.level = Camp_State.level + 1
+    local old_max_hp = Camp_State.max_hp
+    Camp_Reload_FromConfig()
+    -- 升级后回满血
+    Camp_State.hp = Camp_State.max_hp
+    print(string.format("[camp] upgrade to lv=%d hp=%d/%d aura=%d cost=%d",
+        Camp_State.level, Camp_State.hp, Camp_State.max_hp, Camp_State.aura_range, cost))
+    Event_Emit("CampUpgraded", Camp_State.level, Camp_State.max_hp)
+    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+    -- 升级特效（Agent E 提供）
+    if Feedback_LevelUp ~= nil then
+        -- 营地中心坐标（cell 5,1）用 Battle_CellToWorldX/Y
+        if Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil then
+            local wx = Battle_CellToWorldX(5, 1)
+            local wy = Battle_CellToWorldY(5, 1)
+            Feedback_LevelUp(wx, wy)
+        end
+    end
+    return true
+end
+
+-- ============ Aura（光环范围影响）============
+
+-- 给定单位 (row, col)，是否在营地光环范围内
+-- aura_range=99 表示全场
+function Camp_IsInAura(row, col)
+    if not Camp_State.ready then return false end
+    if Camp_State.aura_range >= 99 then return true end
+    -- 营地占位 (5,1)(5,2)(6,1)(6,2)，取最近距离
+    local min_d = math.huge
+    for r = 5, 6 do
+        for c = 1, 2 do
+            local d = math.max(math.abs(row - r), math.abs(col - c))  -- Chebyshev 距离
+            if d < min_d then min_d = d end
+        end
+    end
+    return min_d <= Camp_State.aura_range
+end
+
+-- 营地查询接口（给 attack_logic / unit_logic 用）
+function Camp_GetHp() return Camp_State.hp or 0 end
+function Camp_GetMaxHp() return Camp_State.max_hp or 1 end
+function Camp_GetLevel() return Camp_State.level or 1 end
+function Camp_IsAlive() return (Camp_State.hp or 0) > 0 end
+
+-- ============ Phase 2 Task 2.6：营帐升级（camp_level.txt 驱动） ============
+-- 与 Camp_TryUpgrade（camp.txt 全战场参数升级）并列：
+--   - Camp_Upgrade() 读 camp_level.txt 的简化曲线（hp_mul / gacha_boost / reward_boost）
+--   - CampDetailController.cs 通过 Camp_GetUpgradeInfo() 读弹窗数据，OnUpgradeClick 调 Camp_Upgrade()
+--
+-- 返回值约定：Camp_Upgrade() → (ok:bool, new_lv:int, msg:string)
+--             Camp_GetUpgradeInfo() → table {is_max, current_lv, next_lv?, cost?, next_hp_mul?, gacha_boost?, reward_boost?}
+
+local function _LookupCampLevelRow(level_id)
+    if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then
+        return nil
+    end
+    local cfg = CS.HeroDefense.Config.ConfigBridge
+    if cfg == nil or cfg.GetTableInfo == nil then return nil end
+    return cfg.GetTableInfo("camp_level", "level_id", tostring(level_id))
+end
+
+function Camp_Upgrade()
+    local cur = Camp_State.level or 1
+    local next_lv = cur + 1
+    local row = _LookupCampLevelRow(next_lv)
+    if row == nil then return false, cur, "已满级" end
+    local cost = Row_GetInt(row, "cost_gold", 0)
+    if Economy_SpendGold ~= nil then
+        if not Economy_SpendGold(cost, "camp_upgrade_v2") then
+            return false, cur, "金币不足"
+        end
+    end
+    Camp_State.level = next_lv
+    local hp_mul = Row_GetFloat(row, "hp_mul", 1.0)
+    -- base_hp 取首次初始化值（兜底取当前 max_hp 反推；camp_manager 现有逻辑会被 Camp_Reload_FromConfig 覆盖，
+    -- 但简化升级表是叠加倍率，存 Camp_State._base_hp 缓存以确保稳定）
+    Camp_State._base_hp = Camp_State._base_hp or Camp_State.max_hp or 300
+    Camp_State.max_hp = math.floor(Camp_State._base_hp * hp_mul)
+    Camp_State.hp = math.min(Camp_State.hp or Camp_State.max_hp, Camp_State.max_hp)
+    Event_Emit("CampUpgraded", next_lv, Camp_State.max_hp)
+    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+    return true, next_lv, "升级成功"
+end
+
+function Camp_GetUpgradeInfo()
+    local cur = Camp_State.level or 1
+    local next_lv = cur + 1
+    local row = _LookupCampLevelRow(next_lv)
+    if row == nil then
+        return { is_max = true, current_lv = cur }
+    end
+    return {
+        is_max        = false,
+        current_lv    = cur,
+        next_lv       = next_lv,
+        cost          = Row_GetInt(row, "cost_gold", 0),
+        next_hp_mul   = Row_GetFloat(row, "hp_mul", 1.0),
+        gacha_boost   = Row_GetInt(row, "gacha_legendary_boost", 0),
+        reward_boost  = Row_GetInt(row, "levelup_reward_boost", 0),
+    }
+end

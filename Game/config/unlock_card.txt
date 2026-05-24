@@ -1,0 +1,19 @@
+# unlock_card.txt - 解锁卡 12 variant（Phase 2.5 D7.2）
+# variant_id 对应 occupy.txt id 100-111
+# gacha_weight 内部权重：单格高频，特殊形状稀有
+# source: gacha / ad_reward / wave_reward
+# sprite_key 路径：unlock_card/{filename}（运行时拼 art/{key}.png 加载）
+
+card_id	variant_id	occupy_id	sprite_key	gacha_weight	source	description
+string	int	int	string	int	string	string
+				0
+卡片ID	变体ID	占位ID	贴图键	抽卡权重	来源	说明
+unlock_1	1	100	unlock_card/v01_1	30	gacha	1 格解锁
+unlock_2h	2	101	unlock_card/v02_2h	15	gacha	2 格横解锁
+unlock_2v	3	102	unlock_card/v03_2v	15	gacha	2 格竖解锁
+unlock_3h	4	103	unlock_card/v04_3h	8	gacha	3 格横解锁
+unlock_3v	5	104	unlock_card/v05_3v	8	gacha	3 格竖解锁
+unlock_L1	6	105	unlock_card/v06_L1	4	gacha	L 形右下
+unlock_L2	7	106	unlock_card/v07_L2	4	gacha	L 形左下
+unlock_L3	8	107	unlock_card/v08_L3	4	gacha	L 形右上
+unlock_L4	9	108	unlock_card/v09_L4	4	gacha	L 形左上

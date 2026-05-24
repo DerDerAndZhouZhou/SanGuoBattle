@@ -1,0 +1,52 @@
+# skill.txt - 技能表（武将专属三国主题，T232 4 字成语化重命名）
+# effect_json 标准字段：dmg_mul / dmg_add / heal_mul / freeze_sec / poison_dps / stun_sec / shield_hp / aoe_radius
+# trigger: passive / on_attack / on_kill / active(主动) / on_dmg_taken
+# target: self / nearest_enemy / all_enemy_in_range / all_ally_in_range / lowest_hp_ally
+# Task 2.7 新增列：castable=1 表示玩家可手动释放的技能卡（写入 skill_card_manager）；
+#                  cast_target=tNone/tCell/tEnemy（Enum_CAST_TARGET）— 目标选择模式
+# T232：所有 name 改为 3-4 字成语化（保留 id + owner_npc_id + effect_json + 引用全不动）
+
+id	name	owner_npc_id	rarity	trigger	target	cd	effect_json	vfx_key	sfx_key	castable	cast_target	description
+int	string	int	Enum_RARITY	string	string	float	json	string	string	int	Enum_CAST_TARGET	string
+							{}			0	tNone
+技能ID	技能名	所属单位ID	稀有度	触发条件	作用目标	冷却	效果JSON	特效键	音效键	可释放	目标模式	说明
+100	威震华夏	100	rLegend	on_attack	nearest_enemy	0	{"dmg_mul":1.8,"crit_add":0.15,"aoe_radius":1.5}	vfx_qinglong_yanyue	sfx_atk_phys	0	tNone	关羽：每 5 次普攻触发青龙斩，AOE 1.5 格
+101	桃园结义	100	rLegend	passive	self	0	{"hp_mul":1.2,"atk_mul":1.2,"requires_bond":1}	vfx_taoyuan_aura	sfx_synth_success	0	tNone	关羽：桃园三结义同场时 HP+20% ATK+20%
+102	当阳断喝	101	rLegend	on_dmg_taken	self	8	{"shield_hp":500,"duration":3}	vfx_shield_emerald	sfx_atk_phys	0	tNone	张飞：受击 3s 内获得 500 HP 护盾
+103	万人之敌	101	rLegend	on_attack	all_enemy_in_range	5	{"dmg_mul":1.5,"stun_sec":1.0,"aoe_radius":2.0}	vfx_changban_roar	sfx_wave_start	0	tNone	张飞：怒吼，AOE 2 格震慑
+104	兄弟同心	101	rLegend	passive	self	0	{"atk_mul":1.3,"requires_bond":1}	vfx_taoyuan_aura	sfx_synth_success	0	tNone	张飞：桃园同场 ATK+30%
+105	七进七出	102	rLegend	on_kill	self	0	{"dmg_mul":1.2,"stack_max":7,"reset_on_dmg":true}	vfx_seven_charge	sfx_atk_phys	0	tNone	赵云：每击杀叠加 +20% ATK，最高 7 层
+106	锦马超	104	rLegend	passive	self	0	{"speed_mul":1.3,"charge_dmg_mul":2.0}	vfx_xiliang_charge	sfx_horn_battle	0	tNone	马超：移速+30%，冲锋伤害 ×2
+107	八门金锁	130	rMythic	active	all_enemy_in_range	12	{"dmg_mul":3.0,"burn_dps":50,"burn_dur":5,"aoe_radius":3.5}	vfx_fire_attack	sfx_atk_magic	0	tNone	诸葛亮：3.5 格火攻，烧伤 5s
+108	苦肉之计	126	rEpic	on_dmg_taken	self	0	{"hp_threshold":0.5,"atk_mul":2.0,"crit_add":0.15}	vfx_kuro_aura	sfx_atk_phys	0	tNone	黄盖：HP<50% 时 ATK ×2 暴击+15%
+109	火烧赤壁	106	rLegend	active	all_enemy_in_range	15	{"dmg_mul":2.5,"burn_dps":40,"burn_dur":4,"aoe_radius":4.0,"requires_bond":4}	vfx_chibi_fire	sfx_atk_magic	0	tNone	周瑜：江东双璧同场，赤壁火攻 4 格
+110	百步穿杨	105	rLegend	on_attack	nearest_enemy	0	{"dmg_mul":1.5,"range_add":2,"pierce_count":3}	vfx_long_arrow	sfx_atk_phys	0	tNone	黄忠：百步穿杨，穿透 3 单位
+111	八阵图	130	rMythic	passive	all_ally_in_range	0	{"atk_mul":1.2,"def_add":0.15,"aoe_radius":2.5}	vfx_octagon	sfx_synth_success	0	tNone	诸葛亮：周围 2.5 格 ATK+20% 减伤 15%
+112	空城计	130	rMythic	on_dmg_taken	all_enemy_in_range	20	{"freeze_sec":2.5,"aoe_radius":4.0}	vfx_kongcheng	sfx_atk_magic	0	tNone	诸葛亮：HP<30% 触发，全场冻结 3s
+113	万夫莫当	131	rMythic	on_attack	nearest_enemy	0	{"dmg_mul":2.0,"aoe_radius":1.8,"crit_add":0.20}	vfx_fang_tian	sfx_atk_phys	0	tNone	吕布：方天画戟横扫
+114	临阵突袭	131	rMythic	passive	self	0	{"damage_reduce":0.5,"crit_mul":2.0}	vfx_invincible_aura	sfx_horn_battle	0	tNone	吕布：减伤 50% 暴击伤害 ×2
+115	鹰视狼顾	132	rMythic	on_attack	nearest_enemy	0	{"dmg_mul":1.5,"steal_atk":0.1,"steal_max":5}	vfx_evil_hero	sfx_atk_phys	0	tNone	曹操：偷取目标 ATK 的 10%，最多叠 5 层
+116	文武双全	132	rMythic	passive	all_ally_in_range	0	{"atk_mul":1.15,"crit_add":0.08,"aoe_radius":3.0}	vfx_bing_fa	sfx_synth_success	0	tNone	曹操：周围 3 格友军全属性提升
+117	仁德之主	103	rMythic	passive	all_ally_in_range	0	{"heal_per_sec":30,"aoe_radius":2.5}	vfx_kindness	sfx_synth_success	0	tNone	刘备：周围 2.5 格友军每秒回 30 HP
+118	王佐之才	103	rMythic	passive	all_ally_in_range	0	{"atk_mul":1.10,"hp_mul":1.10,"aoe_radius":3.5}	vfx_supreme	sfx_horn_battle	0	tNone	刘备：周围 3.5 格 ATK+10% HP+10%
+119	桃园盟主	103	rMythic	passive	self	0	{"bond_trigger":1,"all_listed_atk_mul":1.3}	vfx_taoyuan_aura	sfx_synth_success	0	tNone	刘备：桃园三结义羁绊主触发
+120	单刀赴会	120	rEpic	on_attack	nearest_enemy	0	{"dmg_mul":1.0,"crit_add":0.08}	vfx_single_blade	sfx_atk_phys	0	tNone	关平：单挑加成 +40%
+121	长坂坡	121	rEpic	on_dmg_taken	self	6	{"shield_hp":300,"reflect_dmg_mul":0.5}	vfx_shield_iron	sfx_atk_phys	0	tNone	张苞：受击护盾，反射 50% 伤害
+122	子午奇谋	122	rEpic	active	nearest_enemy	8	{"dmg_mul":2.0,"crit_add":0.20,"range":3}	vfx_ziwu	sfx_atk_phys	0	tNone	魏延：远距奇袭，暴击 +20%
+123	凤雏潜龙	123	rEpic	passive	self	0	{"dmg_mul":1.0,"requires_bond":3}	vfx_phoenix_chick	sfx_synth_success	0	tNone	庞统：卧龙凤雏同场，伤害+50%
+124	计逐穷寇	124	rEpic	on_attack	nearest_enemy	0	{"dmg_mul":1.0,"silence_sec":1.5}	vfx_xushu_silence	sfx_atk_magic	0	tNone	徐庶：攻击附带沉默 2s
+125	九伐中原	125	rEpic	active	all_enemy_in_range	10	{"dmg_mul":2.0,"aoe_radius":2.0}	vfx_jiu_fa	sfx_atk_phys	0	tNone	姜维：AOE 2 格九伐
+126	诈降破敌	126	rEpic	on_dmg_taken	self	0	{"hp_threshold":0.5,"atk_mul":1.5}	vfx_kuro	sfx_atk_phys	0	tNone	黄盖：HP<50% ATK ×1.5
+127	锦帆破阵	127	rEpic	on_attack	nearest_enemy	0	{"dmg_mul":1.0,"speed_mul":1.2}	vfx_jinfan	sfx_atk_phys	0	tNone	甘宁：攻击+移速双加
+128	千里突袭	128	rEpic	on_attack	nearest_enemy	0	{"dmg_mul":1.0,"crit_add":0.10}	vfx_zhang_pa	sfx_atk_phys	0	tNone	张辽：突进暴击
+129	临危勇烈	129	rEpic	passive	self	0	{"hp_mul":1.2,"def_add":0.1}	vfx_xu_chu	sfx_synth_success	0	tNone	许褚：HP+20% 减伤 10%
+130	烽火预警	202	rRare	passive	all_ally_in_range	0	{"slow_aura":0.2,"aoe_radius":4.0}	vfx_beacon_aura	sfx_synth_success	0	tNone	烽火台：周围 4 格敌人减速 20%
+131	校场召兵	203	rEpic	active	self	10	{"spawn_npc_id":1,"count":1}	vfx_barracks_spawn	sfx_horn_battle	0	tNone	神兵营：每 10s 生成 1 枪兵
+132	奇门遁甲	204	rEpic	active	all_enemy_in_range	8	{"silence_sec":2.5,"aoe_radius":3.0}	vfx_bagua	sfx_atk_magic	0	tNone	谋士台：AOE 沉默 3s
+133	木牛流马	205	rRare	passive	self	5	{"add_gold":15}	vfx_muniu_gold	sfx_synth_success	0	tNone	木牛流马：每 5s 产 15 金
+134	五行阵眼	209	rEpic	passive	all_ally_in_range	0	{"all_attr_mul":1.2,"aoe_radius":2.5}	vfx_wuxing_zhen	sfx_synth_success	0	tNone	阵眼石：周围 2.5 格全属性+20%
+135	江东水寨	211	rEpic	passive	all_ally_in_range	0	{"water_dmg_mul":1.4,"aoe_radius":3.0}	vfx_water_fort	sfx_synth_success	0	tNone	水寨：周围水属性单位 +40% 伤害
+# ===== Task 2.7 玩家可释放技能卡（castable=1）=====
+9001	万里冰封	0	rEpic	active	all_enemy_in_range	0	{"freeze_sec":2.0,"aoe_radius":99}	vfx_freeze_all	sfx_atk_magic	1	tNone	全场怪冻结 2s（玩家手动释放）
+9002	雷霆万钧	0	rEpic	active	all_enemy_in_range	0	{"dmg_mul":1.0,"aoe_radius":1.5}	vfx_thunder_cell	sfx_atk_magic	1	tCell	cell 3×3 范围 100% atk 雷电伤害（玩家手动释放）
+9003	急火救援	0	rEpic	active	self	0	{"heal_pct":0.5}	vfx_camp_heal	sfx_synth_success	1	tNone	营帐回 50% max_hp（玩家手动释放）

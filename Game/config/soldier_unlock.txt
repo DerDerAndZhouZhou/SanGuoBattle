@@ -1,0 +1,14 @@
+# soldier_unlock.txt - 兵种解锁表
+# 关 1 解锁刀盾兵(2) / 关 2 工兵(4) / 关 3 术士(5) / 关 4 谋士(6) / 关 5 羁绊系统
+# default_unlocked: 默认开局已有的兵种 ID 列表
+
+key	value_type	value	note
+string	string	string	string
+
+键名	值类型	值	说明
+default_unlocked	int[]	1,3	默认开局已有：枪兵(1) + 弓兵(3)
+unlock_after_level_1	int[]	2	通关关 1 解锁刀盾兵
+unlock_after_level_2	int[]	4	通关关 2 解锁工兵
+unlock_after_level_3	int[]	5	通关关 3 解锁术士
+unlock_after_level_4	int[]	6	通关关 4 解锁谋士
+unlock_after_level_5	string	bond_system	通关关 5 解锁羁绊系统
