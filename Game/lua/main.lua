@@ -4,7 +4,7 @@
 -- ============================================================
 
 print("[main] 加载业务模块清单")
-LoadModuleListFromFile("modulelist_game.txt")
+LoadModuleListFromFile("lua/modulelist_game.xml")
 LoadAllModule()
 
 print("[main] 启动业务初始化（Agent D Phase 1 Step 6-8）")

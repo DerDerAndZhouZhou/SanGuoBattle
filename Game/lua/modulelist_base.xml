@@ -1,0 +1,6 @@
+<Modules>
+    <!-- 基础框架模块（C# 在 main.lua 之前加载，xLua → IncludeLua → DoString）。
+         每个 Module Name 对应 lua/<Name>/ 下所有 .lua 文件（按字母序加载）。 -->
+    <Module Name="framework"/>
+    <Module Name="config"/>
+</Modules>

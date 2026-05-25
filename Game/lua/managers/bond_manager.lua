@@ -1,7 +1,7 @@
 -- Game/lua/managers/bond_manager.lua
 -- Task 2.8 — 关联技能（羁绊）MVP
 --
--- 数据：Game/config/bond.txt（新 schema：bond_id / name / require_npc_ids / effect_type / effect_value / scope / description）
+-- 数据：Game/config/bond.tab（新 schema：bond_id / name / require_npc_ids / effect_type / effect_value / scope / description）
 --   - effect_type ∈ { eAtkPct=1, eHpPct=2, eSkillCdPct=3 }（int 由 Enum_BOND_EFFECT 自动转）
 --   - scope ∈ { eInBattle=1, ePermanent=2 }
 --
@@ -18,7 +18,7 @@
 
 Bond_State = Bond_State or {
     ready        = false,
-    bond_defs    = nil,   -- 缓存：bond.txt 全表（lua array of def）
+    bond_defs    = nil,   -- 缓存：bond.tab 全表（lua array of def）
     active_bonds = {},    -- bond_id → true
     -- 汇总 buff（attack_logic / skill_manager 直接读）
     buffs = {
@@ -28,7 +28,7 @@ Bond_State = Bond_State or {
     },
 }
 
--- BOND_EFFECT enum 值（Enum.txt 注入后 _G.BOND_EFFECT.eAtkPct=1 等；这里也保留本地常量作 fallback）
+-- BOND_EFFECT enum 值（Enum.tab 注入后 _G.BOND_EFFECT.eAtkPct=1 等；这里也保留本地常量作 fallback）
 local BOND_EFFECT_ATK_PCT      = 1
 local BOND_EFFECT_HP_PCT       = 2
 local BOND_EFFECT_SKILL_CD_PCT = 3

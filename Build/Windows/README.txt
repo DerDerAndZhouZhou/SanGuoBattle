@@ -31,7 +31,7 @@ ResourceHost 会自动从 exe 向上 2 级找到 Game/，部署在任何路径�
 
 ## 修改资源 / 配置（改 Game/ 直接生效）
 
-  - 配置表  ：Game/config/*.txt（Tab 分隔，4 行表头）
+  - 配置表  ：Game/config/*.tab（Tab 分隔，4 行表头）
   - Lua 脚本：Game/lua/**/*.lua
   - 美术资源：Game/art/**/*.png 或 .jpg
 
@@ -41,7 +41,7 @@ ResourceHost 会自动从 exe 向上 2 级找到 Game/，部署在任何路径�
   3. 改动即时生效
 
 ⚠️ 共享盘上的 Game/ 是团队同源，美术 / 测试改动**所有人立即受影响**。
-   重要文件改动前请协调（特别是 config/*.txt 数值平衡 / level.txt 关卡配置）。
+   重要文件改动前请协调（特别是 config/*.tab 数值平衡 / level.tab 关卡配置）。
 
 ## 已知限制 / 注意事项
 
@@ -57,8 +57,8 @@ ResourceHost 会自动从 exe 向上 2 级找到 Game/，部署在任何路径�
 
   Q: 启动后黑屏 / 没日志窗
   A: 看 PowerShell 窗口（或 %TEMP%\HeroDefense_output.log）有无 [ResourceHost] 报错；
-     若提示「未找到 (Game/)config/Enum.txt」说明共享盘上 Game/ 目录路径错位或未同步，
-     检查 ../../Game/config/Enum.txt（相对 exe）能不能访问。
+     若提示「未找到 (Game/)config/Enum.tab」说明共享盘上 Game/ 目录路径错位或未同步，
+     检查 ../../Game/config/Enum.tab（相对 exe）能不能访问。
 
   Q: 改了 art/*.png 但没生效
   A: 关闭游戏完全重启。运行中改图不会热重载。

@@ -1,6 +1,0 @@
-# 基础框架模块，C# 侧在 main.lua 之前加载
-lua/framework/class.lua
-lua/framework/event.lua
-lua/framework/timer.lua
-lua/framework/config_row.lua
-lua/config/enum_def.lua
