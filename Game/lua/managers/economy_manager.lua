@@ -29,11 +29,13 @@ Economy_State = Economy_State or {
     ad_double_ratio    = 2.0,
     crit_default       = 0.05,
     crit_dmg_mul       = 1.5,
+    gold_cap           = 0,    -- Phase4: 局内金币上限(0=不限)，反通胀
+    difficulty_gold_mul= 1.0,  -- Phase6-B: 关卡难度赏金乘子(level.difficulty_gold_mul)，与怪血爬升同曲线防死亡螺旋
 }
 
 -- ============ 初始化 ============
 
-function Economy_Init(initial_gold)
+function Economy_Init(initial_gold, difficulty_gold_mul)
     -- 读 economy.txt 全部 key/value 加载缓存
     if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then
         print("[economy] ConfigBridge 不可用，跳过 economy.txt 加载")
@@ -46,14 +48,16 @@ function Economy_Init(initial_gold)
         Economy_State.crit_dmg_mul        = Economy_ReadFloat(cfg, "crit_dmg_mul", 1.5)
         Economy_State.refresh_cost_curve  = Economy_ReadJson(cfg, "gacha_refresh_cost_curve", {})
         Economy_State.exp_curve           = Economy_ReadJson(cfg, "levelup_exp_curve", {})
+        Economy_State.gold_cap            = Economy_ReadInt(cfg, "gold_cap", 0)
     end
 
     Economy_State.gold     = initial_gold or 60
     Economy_State.level    = 1
     Economy_State.exp      = 0
     Economy_State.diamond_runtime = 0
+    Economy_State.difficulty_gold_mul = difficulty_gold_mul or 1.0   -- Phase6-B
     Economy_State.ready    = true
-    print("[economy] init done gold=" .. Economy_State.gold)
+    print("[economy] init done gold=" .. Economy_State.gold .. " diff_gold_mul=" .. tostring(Economy_State.difficulty_gold_mul))
     Event_Emit("GoldChanged", Economy_State.gold)
 end
 
@@ -94,6 +98,9 @@ end
 function Economy_AddGold(amount, reason)
     if amount == nil or amount == 0 then return end
     Economy_State.gold = Economy_State.gold + math.floor(amount)
+    -- Phase4 反通胀：gold_cap 封顶（>0 才限；不影响失败保留比例的持久化逻辑）
+    local cap = Economy_State.gold_cap or 0
+    if cap > 0 and Economy_State.gold > cap then Economy_State.gold = cap end
     Event_Emit("GoldChanged", Economy_State.gold)
     -- 调试日志（Phase 1）
     if amount > 0 then
@@ -174,9 +181,16 @@ function Economy_OnEnemyKill(monster_row)
     elseif mtype == "mtRanged"   then gold, exp = math.random(10, 14), math.random(6, 10)
     elseif mtype == "mtFlying"   then gold, exp = math.random(12, 16), math.random(8, 12)
     end
+    -- Phase4：monster.kill_gold（已按类型填值）优先覆盖 gold；exp 仍按类型 random
+    local kg = Row_GetInt and Row_GetInt(monster_row, "kill_gold", 0) or 0
+    if kg > 0 then gold = kg end
+    -- Phase6-B：关卡难度赏金乘子（与怪血爬升同曲线，防后期"怪血翻倍赏金不变"死亡螺旋）
+    gold = gold * (Economy_State.difficulty_gold_mul or 1.0)
     -- T195：玩法模式 gold_drop_mul 仅作用于"击杀掉落"，wave_clear bonus / 任务奖励 / buff 金币不受影响
     if Mode_GetGoldDropMul ~= nil then
         gold = math.max(1, math.floor(gold * Mode_GetGoldDropMul() + 0.5))
+    else
+        gold = math.max(1, math.floor(gold + 0.5))
     end
     Economy_AddGold(gold, "kill_" .. mtype)
     Economy_AddExp(exp)

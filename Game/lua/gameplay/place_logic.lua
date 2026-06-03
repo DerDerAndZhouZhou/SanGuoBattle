@@ -192,6 +192,16 @@ end
 function Place_ReplaceAll(row, col, source, intersected)
     if source == nil then return false end
     intersected = intersected or {}
+    -- v6 背包恢复上限：相交卡要入包，先确认有空位（来自背包的 source 落场后腾出 1 格）。
+    -- 不够 → 拒绝整次替换（避免被删单位丢失）。
+    if #intersected > 0 and Stash_GetCapacity ~= nil and Stash_GetCount ~= nil then
+        local freeing = (source.kind == "card_inventory" or source.kind == "inventory") and 1 or 0
+        local free_slots = Stash_GetCapacity() - Stash_GetCount() + freeing
+        if free_slots < #intersected then
+            print(string.format("[place] ReplaceAll 拒绝: 背包空位 %d < 待入包 %d", free_slots, #intersected))
+            return false
+        end
+    end
     -- 1. 相交卡片入包（卡片血量持久化：收回背包携带当前 hp）
     for _, hd in ipairs(intersected) do
         local u = Unit_GetByHandle and Unit_GetByHandle(hd) or nil

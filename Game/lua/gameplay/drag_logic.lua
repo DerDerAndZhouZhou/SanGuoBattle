@@ -540,9 +540,60 @@ function Battle_OnDragEnd(sx, sy)
     Drag_BroadcastHighlight(0)  -- none
 
     local source = Drag_State.source
+    -- F3/v6：场上单位 OR 背包卡 拖入商场 → 出售。优先级最高（商场顶带 / 背包左竖条 rect 不冲突）。
+    local over_shop = (Battle_IsPointerOverShop ~= nil) and Battle_IsPointerOverShop(sx, sy) or false
+    local sell_eligible = over_shop and (
+        (source.kind == "unit_field" and source.from_handle and source.from_handle > 0)
+        or source.kind == "inventory" or source.kind == "card_inventory")
     -- Bug 2 fix：松手落点在背包面板内 → 视为回退到背包（不走战场放置）
     local over_inv = (Battle_IsPointerOverInventory ~= nil) and Battle_IsPointerOverInventory(sx, sy) or false
-    if over_inv then
+    if sell_eligible then
+        local pwx = (Battle_ScreenToWorldX ~= nil) and Battle_ScreenToWorldX(sx, sy) or sx
+        local pwy = (Battle_ScreenToWorldY ~= nil) and Battle_ScreenToWorldY(sx, sy) or sy
+        if source.kind == "unit_field" then
+            -- 场上单位出售：删 unit + 加金
+            local u = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(source.from_handle) or nil
+            local npc_id = (u and u.npc_id) or source.id
+            local ulv = (u and u.lv) or source.lv or 1
+            local usrc = u and u.source or nil
+            local gain = (Shop_RecycleUnit ~= nil) and Shop_RecycleUnit(npc_id, ulv, usrc) or false
+            if type(gain) == "number" and gain > 0 then
+                local wx = (u and Battle_CellToWorldX) and Battle_CellToWorldX(u.row, u.col) or pwx
+                local wy = (u and Battle_CellToWorldY) and Battle_CellToWorldY(u.row, u.col) or pwy
+                if Unit_Destroy ~= nil then Unit_Destroy(source.from_handle) end
+                if Feedback_Heal ~= nil then Feedback_Heal(wx, wy, gain) end
+                if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
+                print(string.format("[drag] sell field npc=%s lv=%s gain=%dg", tostring(npc_id), tostring(ulv), gain))
+            else
+                Drag_AnimateReturn(source)
+                if Feedback_RedDenied ~= nil then Feedback_RedDenied() end
+                print(string.format("[drag] sell rejected(field) npc=%s (红卡/不可售)", tostring(npc_id)))
+            end
+        else
+            -- 背包卡出售：定位卡(source_slot 优先,否则按 npc_id) → 删卡 + 加金
+            local cards = (Stash_GetCards ~= nil) and Stash_GetCards() or {}
+            local idx = source.source_slot
+            local card = (idx and cards[idx]) or nil
+            if card == nil then
+                for i, c in ipairs(cards) do if c.npc_id == source.id then idx = i; card = c; break end end
+            end
+            local npc_id = (card and card.npc_id) or source.id
+            local ulv = (card and card.lv) or source.lv or 1
+            local usrc = card and card.source or nil
+            local gain = (Shop_RecycleUnit ~= nil) and Shop_RecycleUnit(npc_id, ulv, usrc) or false
+            if type(gain) == "number" and gain > 0 then
+                if idx and Stash_RemoveAt ~= nil then Stash_RemoveAt(idx)
+                elseif Stash_RemoveByNpcId ~= nil then Stash_RemoveByNpcId(npc_id) end
+                if Feedback_Heal ~= nil then Feedback_Heal(pwx, pwy, gain) end
+                if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
+                print(string.format("[drag] sell stash npc=%s lv=%s gain=%dg", tostring(npc_id), tostring(ulv), gain))
+            else
+                Drag_AnimateReturn(source)
+                if Feedback_RedDenied ~= nil then Feedback_RedDenied() end
+                print(string.format("[drag] sell rejected(stash) npc=%s (红卡/不可售)", tostring(npc_id)))
+            end
+        end
+    elseif over_inv then
         -- Issue 3 — 落手在背包内 → 反查 target slot index → 触发合成/升级/互换
         -- 背包→背包：同 id 同 lv → 升级 / 异种可合 → 合成 / 否则 → SwapByIndex
         -- 场上→背包：source 是 unit_field → 走 Place_Replace 把场上 unit 放回 target slot
@@ -636,8 +687,10 @@ end
 -- 6=grey  时仅对**未解锁 + 非营帐 + 在界内**格点亮（拖解锁卡引导）
 function Drag_BroadcastHighlight(state_enum)
     if Battle_SetCellHighlight == nil then return end
-    for r = 1, 8 do
-        for c = 1, 14 do
+    local _gr = (GridState_State and GridState_State.rows) or 8
+    local _gc = (GridState_State and GridState_State.cols) or 12
+    for r = 1, _gr do
+        for c = 1, _gc do
             if state_enum == 0 then
                 Battle_SetCellHighlight(r, c, 0)
             elseif state_enum == 1 then

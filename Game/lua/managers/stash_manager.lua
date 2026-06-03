@@ -20,8 +20,9 @@
 Stash_State = Stash_State or {
     ready = false,
     cards = nil,             -- 暂存盘卡片列表 { {npc_id, lv, source}, ... } 或 { {kind="unlock_card", card_id, occupy_id, sprite_key, source}, ... }
-    capacity = 0,            -- 当前容量（Round 10 后语义弱化：仍写入但 IsFull/AddCard 不再用它阻塞）
-    base_capacity = 999,     -- Round 10：初始容量（实际不限）
+    capacity = 0,            -- 当前容量快照（init/升级刷新；阻塞判定走 Stash_GetCapacity() 实时计算）
+    base_capacity = 8,       -- v6：初始容量（economy.inventory_base_capacity 覆盖）
+    capacity_per_level = 2,  -- v6：基地每升 1 级 +格数（economy.inventory_capacity_per_camp_level 覆盖）
     -- Phase 2.5 — 看广告抽解锁卡（每回合上限 1）
     ad_unlock_used_this_round = false,
     ad_unlock_per_round_limit = 1,
@@ -31,17 +32,24 @@ Stash_State = Stash_State or {
 
 function Stash_Init()
     Stash_State.cards = {}
-    Stash_State.capacity = Stash_State.base_capacity
+    -- v6：背包容量配置驱动（economy.inventory_base_capacity + per_camp_level）；随基地等级增长
+    local cfg = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
+    if cfg ~= nil and Row_GetInt ~= nil then
+        local b = cfg.GetTableInfo("economy", "key", "inventory_base_capacity")
+        if b ~= nil then Stash_State.base_capacity = Row_GetInt(b, "value", 8) end
+        local p = cfg.GetTableInfo("economy", "key", "inventory_capacity_per_camp_level")
+        if p ~= nil then Stash_State.capacity_per_level = Row_GetInt(p, "value", 2) end
+    end
+    Stash_State.capacity = Stash_GetCapacity()
     Stash_State.ad_unlock_used_this_round = false
     Stash_State.ready = true
     -- T195：用玩法模式参数覆盖 refresh 默认值
     if Mode_GetDrawCount ~= nil then Stash_State.refresh_count = Mode_GetDrawCount() end
     if Mode_GetRefreshCost ~= nil then Stash_State.refresh_cost = Mode_GetRefreshCost() end
     if Event_Emit ~= nil then Event_Emit("StashChanged") end
-    print(string.format("[stash] init done, capacity=%d refresh_count=%d refresh_cost=%d",
-        Stash_State.capacity,
-        Stash_State.refresh_count or 5,
-        Stash_State.refresh_cost or 15))
+    print(string.format("[stash] init done, capacity=%d(base %d +%d/级) refresh_count=%d",
+        Stash_State.capacity, Stash_State.base_capacity, Stash_State.capacity_per_level or 2,
+        Stash_State.refresh_count or 5))
 end
 
 function Stash_Clear()
@@ -59,7 +67,11 @@ end
 --   nil = 满血/未受伤（重新上场时按 lv 算满血）。table 签名时 hp 直接写在 table 上。
 function Stash_AddCard(npc_id_or_table, lv, source, hp)
     if not Stash_State.ready then return false end
-    -- Round 10：去掉容量上限分支（背包无上限）
+    -- v6：恢复容量上限（背包满 → 拒绝；调用方据 false 处理：商场买卡改落网格 / 拖拽回弹）
+    if Stash_GetCount() >= Stash_GetCapacity() then
+        print("[stash] full, add rejected (cap=" .. tostring(Stash_GetCapacity()) .. ")")
+        return false
+    end
 
     local card
     if type(npc_id_or_table) == "table" then
@@ -248,12 +260,16 @@ function Stash_FindFirstEmptySlot()
 end
 
 function Stash_GetCapacity()
-    return Stash_State.capacity
+    -- v6：容量 = 初始 + 基地每升 1 级 × per（基地等级即时读，升级后自动增长）
+    local base = Stash_State.base_capacity or 8
+    local per  = Stash_State.capacity_per_level or 2
+    local lv   = (Camp_GetLevel and Camp_GetLevel()) or 1
+    return base + math.max(0, lv - 1) * per
 end
 
 function Stash_IsFull()
-    -- Round 10 (2026-05-15)：背包无容量上限，始终 false
-    return false
+    -- v6：背包恢复容量上限（初始 8，基地升级 +2/级）
+    return Stash_GetCount() >= Stash_GetCapacity()
 end
 
 -- ============ Phase 2.5 — 看广告抽解锁卡（每回合 1 次上限） ============

@@ -331,6 +331,17 @@ function Pool_Generate(pool_id, context)
     return Pool_Produce(picked.row, ctx)
 end
 
+-- ============ 连抽 N（Phase4-D 商店刷新用）============
+-- 循环 Pool_Generate n 次（可重复，TFT 商店同款），返回产物数组（过滤 nil）。
+function Pool_GenerateN(pool_id, context, n)
+    local out = {}
+    for _ = 1, (n or 1) do
+        local p = Pool_Generate(pool_id, context)
+        if p ~= nil then out[#out + 1] = p end
+    end
+    return out
+end
+
 -- ============ Dry-run（v5 §6.4 合成概率公示）============
 -- 与 Pool_Generate 同样跑门控 + 候选集，但不调 Pool_Produce / WeightedPick。
 -- 返回所有候选条目 + 各自归一化概率，供合成预览 UI / 营帐档位 UI 显示。

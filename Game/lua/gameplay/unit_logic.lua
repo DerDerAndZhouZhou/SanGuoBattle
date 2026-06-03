@@ -136,7 +136,30 @@ end
 -- 兵种 max_lv=3：HP 1.0/1.8/3.2 × ATK 1.0/1.6/2.5
 -- 武将 max_lv=5：HP 1.0/1.4/1.8/2.3/3.0 × ATK 1.0/1.5/2.0/2.5/3.0（线性外推）
 -- 建筑 max_lv=3：同兵种
-function Unit_GetHpMul(lv, max_lv)
+-- Phase4 (§5.5) 武将升级单源 = GameConfig.hero_lv_attr_mul {1:1.0,2:1.6,3:2.56}（HP=ATK 同曲线 ×1.6/级）。
+-- 兵种(已删卡片)/建筑仍走旧 max_lv≤3 线性表；按 is_hero 分流，防误伤建筑。
+Unit_HeroLvMulCache = Unit_HeroLvMulCache or nil
+function Unit_GetHeroLvMul()
+    if Unit_HeroLvMulCache == nil then
+        local tbl = { 1.0, 1.6, 2.56 }
+        local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
+        if Bridge ~= nil then
+            local row = Bridge.GetTableInfo("GameConfig", "key", "hero_lv_attr_mul")
+            if row ~= nil and Row_GetString ~= nil then
+                local parsed = {}
+                for k, v in string.gmatch(Row_GetString(row, "value", ""), '"([%w]+)"%s*:%s*([%d%.]+)') do
+                    parsed[tonumber(k)] = tonumber(v)
+                end
+                if parsed[1] then tbl = { parsed[1] or 1.0, parsed[2] or 1.6, parsed[3] or 2.56 } end
+            end
+        end
+        Unit_HeroLvMulCache = tbl
+    end
+    return Unit_HeroLvMulCache
+end
+
+function Unit_GetHpMul(lv, max_lv, is_hero)
+    if is_hero then local t = Unit_GetHeroLvMul(); return t[lv] or t[#t] end
     if max_lv <= 3 then
         local tbl = { 1.0, 1.8, 3.2 }
         return tbl[lv] or tbl[#tbl]
@@ -146,7 +169,8 @@ function Unit_GetHpMul(lv, max_lv)
     end
 end
 
-function Unit_GetAtkMul(lv, max_lv)
+function Unit_GetAtkMul(lv, max_lv, is_hero)
+    if is_hero then local t = Unit_GetHeroLvMul(); return t[lv] or t[#t] end  -- 武将 HP=ATK 同曲线
     if max_lv <= 3 then
         local tbl = { 1.0, 1.6, 2.5 }
         return tbl[lv] or tbl[#tbl]
@@ -339,11 +363,15 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp)
     local max_lv     = Unit_RowGetInt(npc, "max_lv", 3)
     local base_hp    = Unit_RowGetInt(npc, "hp", 100)
     local base_atk   = Unit_RowGetInt(npc, "atk", 10)
-    local hp_mul     = Unit_GetHpMul(lv, max_lv)
-    local atk_mul    = Unit_GetAtkMul(lv, max_lv)
     local utype      = Unit_RowGetString(npc, "type", "utSoldier")
-    local is_building= (utype == "utBuilding")
-    local is_hero    = (utype == "utHero")
+    -- P4 修复：type 是 Enum 列(存 int)，须按 int 比 UNIT_TYPE 枚举。
+    --   旧 string 比较("1"=="utHero") 恒 false → is_hero/is_building 长期失效（Phase2 后武将 max_lv=3 才暴露：升级走错兵种曲线）。
+    local utype_int  = Unit_RowGetInt(npc, "type", -1)
+    local _UT        = _G.UNIT_TYPE or {}
+    local is_building= (utype_int == (_UT.utBuilding or 2))
+    local is_hero    = (utype_int == (_UT.utHero or 1))
+    local hp_mul     = Unit_GetHpMul(lv, max_lv, is_hero)
+    local atk_mul    = Unit_GetAtkMul(lv, max_lv, is_hero)
 
     local atk_range  = 0
     -- atk_mode / atk_type 是 Enum 列 → ConfigManager 已转 int（amMelee=0/amRanged=1/amMix=2，
@@ -368,7 +396,11 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp)
 
     -- 卡片血量持久化（2026-05-22）：max_hp 永远按 lv 算满血；
     --   init_hp 传入（背包卡带残血上场）→ 当前 hp 用 init_hp clamp 到 1..max_hp；不传 → 满血。
-    local full_hp = math.floor(base_hp * hp_mul)
+    -- Phase6-C 羁绊生命%（五虎上将/盾墙坚壁 eHpPct）：spawn 时快照（后续羁绊变化不回溯已上场单位 — MVP 近似）
+    local hp_syn = 1.0
+    if Bond_GetBuffs ~= nil then local b = Bond_GetBuffs(); if b and b.hp_pct and b.hp_pct > 0 then hp_syn = hp_syn + b.hp_pct end end
+    if Synergy_GetBuffs ~= nil then local s = Synergy_GetBuffs(); if s and s.hp_pct and s.hp_pct > 0 then hp_syn = hp_syn + s.hp_pct end end
+    local full_hp = math.floor(base_hp * hp_mul * hp_syn)
     local spawn_hp = full_hp
     if init_hp ~= nil then
         spawn_hp = math.max(1, math.min(math.floor(init_hp), full_hp))
@@ -399,11 +431,21 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp)
         state     = "idle",
         sprite_key= Unit_RowGetString(npc, "sprite_key", ""),
         faction   = Unit_RowGetString(npc, "faction", "neutral"),
+        troop_type = Unit_RowGetInt(npc, "troop_type", 0),   -- Phase4 计数羁绊（Enum→int）
         is_building = is_building,
         is_hero   = is_hero,
         target_handle = 0,
     }
     Unit_State.unit_by_handle[handle] = unit
+
+    -- §12 metric：武将部署到场记一次（算 deck_sig）
+    if is_hero and Metric_NoteHeroDeployed ~= nil then Metric_NoteHeroDeployed(npc_id) end
+
+    -- P0 (2026-05-31)：技能接通（破 Break B）—— 存 skill_ids + 注册 active_cd 技能到调度器
+    unit.skill_ids = (Row_GetIntArray and Row_GetIntArray(npc, "skill_ids")) or {}
+    if SkillActive_RegisterUnit ~= nil then
+        SkillActive_RegisterUnit(handle, unit.skill_ids)
+    end
 
     -- 标占位
     Unit_ForEachOccupyCell(row, col, occ.width, occ.height, function(r, c)
@@ -420,6 +462,7 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp)
     Event_Emit(Events.TOWER_PLACED, handle, npc_id, lv)
     -- Task 2.8 羁绊：上场即扫描
     if Bond_CheckActivate then Bond_CheckActivate() end
+    if Synergy_Recalc then Synergy_Recalc() end   -- Phase4 计数羁绊
     return unit
 end
 
@@ -435,12 +478,16 @@ function Unit_Destroy(handle)
         end
     end)
     Unit_State.unit_by_handle[handle] = nil
+    -- P0 (2026-05-31)：技能接通 —— 注销调度器计时 + 清该单位 buff（防 handle 复用残留）
+    if SkillActive_UnregisterUnit ~= nil then SkillActive_UnregisterUnit(handle) end
+    if Buff_ClearByHandle ~= nil then Buff_ClearByHandle(handle) end
     if Battle_DestroyUnit ~= nil then
         Battle_DestroyUnit(handle)
     end
     Event_Emit(Events.TOWER_SOLD, handle)
     -- Task 2.8 羁绊：下场重扫
     if Bond_CheckActivate then Bond_CheckActivate() end
+    if Synergy_Recalc then Synergy_Recalc() end   -- Phase4 计数羁绊
 end
 
 -- ============ 移动（合成后重定位用，不含动画过渡）============
@@ -488,6 +535,17 @@ function Unit_TakeDamage(handle, dmg, is_crit, attacker_handle)
     if u == nil then return end
     if u.hp <= 0 then return end
     dmg = math.max(1, math.floor(dmg))
+    -- P1 (2026-06-01)：etDamageAmp 减伤/易伤（友方一般 value<0=红将全体减伤光环；>0=被易伤）
+    if Buff_GetDamageAmp ~= nil then
+        local amp = Buff_GetDamageAmp(handle)
+        if amp ~= 0 then dmg = math.max(1, math.floor(dmg * (1 + amp))) end
+    end
+    -- P3 (2026-06-01)：护盾吸收（etShield，u.shield；红/紫防御将全体护盾）
+    if u.shield and u.shield > 0 then
+        local absorbed = math.min(u.shield, dmg)
+        u.shield = u.shield - absorbed
+        dmg = dmg - absorbed
+    end
     u.hp = math.max(0, u.hp - dmg)
     -- 同步 hp 条
     if Battle_SetEnemyHpBar ~= nil then
@@ -515,6 +573,33 @@ function Unit_TakeDamage(handle, dmg, is_crit, attacker_handle)
 end
 
 -- ============ 查询 ============
+
+-- P3 (2026-06-01)：友军回血（辅助 HOT / 一次性治疗 用；Buff_OnTick etHeal 也调此）
+function Unit_Heal(handle, amount)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil or u.hp == nil or u.hp <= 0 then return end
+    amount = math.floor(amount or 0)
+    if amount <= 0 then return end
+    u.hp = math.min(u.max_hp or u.hp, u.hp + amount)
+    if Battle_SetEnemyHpBar ~= nil then
+        Battle_SetEnemyHpBar(handle, u.hp / math.max(1, u.max_hp or 1))
+    end
+end
+
+-- P3 (2026-06-01)：友军护盾（etShield；u.shield 在 Unit_TakeDamage 先于 hp 吸收）。dur>0 到期清残盾。
+function Unit_AddShield(handle, hp, dur)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil then return end
+    hp = math.floor(hp or 0)
+    if hp <= 0 then return end
+    u.shield = (u.shield or 0) + hp
+    if dur and dur > 0 and Buff_Add ~= nil then
+        Buff_Add(handle, 12, hp, dur, function()
+            local uu = Unit_State.unit_by_handle[handle]
+            if uu then uu.shield = math.max(0, (uu.shield or 0) - hp) end
+        end, 0, "fx:Shield")
+    end
+end
 
 function Unit_GetByHandle(handle)
     return Unit_State.unit_by_handle[handle]

@@ -14,7 +14,7 @@
 Camp_State = Camp_State or {
     ready          = false,
     camp_id        = 1,        -- 当前关卡的营地 id（来自 level.camp_id）
-    level          = 1,        -- 营地等级 1-5
+    level          = 1,        -- 营地等级 1-3（Phase6-A 上限 5→3 提节奏）
     max_hp         = 300,
     hp             = 300,
     regen          = 0,        -- 每秒回血
@@ -33,6 +33,7 @@ Camp_State = Camp_State or {
 function Camp_Init(camp_id)
     Camp_State.camp_id = camp_id or 1
     Camp_State.level   = 1
+    Camp_LoadCostCurve()           -- F1/D-2：缓存 economy 升级费用曲线（单源）
     Camp_Reload_FromConfig()
     Camp_State.hp = Camp_State.max_hp
     Camp_State.ready = true
@@ -129,6 +130,27 @@ end
 
 -- ============ 升级 ============
 
+-- F1/D-2 (2026-06-01)：营帐升级费用单源 = economy.camp_upgrade_cost_curve（{"1":150,"2":400,"3":800,"4":1500}）。
+-- 曲线键 = 升级次序（1→2 用 "1"，4→5 用 "4"）= next_lv-1。Camp_Init 调一次缓存到 Camp_State.cost_curve。
+function Camp_LoadCostCurve()
+    Camp_State.cost_curve = {}
+    if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then return end
+    local cfg = CS.HeroDefense.Config.ConfigBridge
+    if cfg == nil or cfg.GetTableInfo == nil then return end
+    local row = cfg.GetTableInfo("economy", "key", "camp_upgrade_cost_curve")
+    if row == nil then return end
+    local s = (Row_GetString and Row_GetString(row, "value", "")) or ""
+    for k, v in string.gmatch(s, '"(%d+)"%s*:%s*(%d+)') do
+        Camp_State.cost_curve[k] = tonumber(v)
+    end
+end
+
+-- 升到 next_lv 的费用（economy 曲线单源；缺值兜底 150）
+function Camp_GetUpgradeCostForLevel(next_lv)
+    local key = tostring((next_lv or 2) - 1)
+    return (Camp_State.cost_curve and Camp_State.cost_curve[key]) or 150
+end
+
 function Camp_GetUpgradeCost()
     return Camp_State.upgrade_cost or 150
 end
@@ -136,7 +158,7 @@ end
 -- 玩家点 升级 按钮（UI 调）
 function Camp_TryUpgrade()
     if not Camp_State.ready then return false end
-    if Camp_State.level >= 5 then return false end
+    if Camp_State.level >= 3 then return false end   -- Phase6-A 营帐上限 5→3
     local cost = Camp_GetUpgradeCost()
     if not Economy_SpendGold(cost, "camp_upgrade") then return false end
     Camp_State.level = Camp_State.level + 1
@@ -150,10 +172,12 @@ function Camp_TryUpgrade()
     Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
     -- 升级特效（Agent E 提供）
     if Feedback_LevelUp ~= nil then
-        -- 营地中心坐标（cell 5,1）用 Battle_CellToWorldX/Y
+        -- v6 左基地中心：整列(col 1)的纵向中点行
         if Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil then
-            local wx = Battle_CellToWorldX(5, 1)
-            local wy = Battle_CellToWorldY(5, 1)
+            local cr = math.floor((((GridState_State and GridState_State.rows) or 8)) / 2)
+            if cr < 1 then cr = 1 end
+            local wx = Battle_CellToWorldX(cr, 1)
+            local wy = Battle_CellToWorldY(cr, 1)
             Feedback_LevelUp(wx, wy)
         end
     end
@@ -167,15 +191,9 @@ end
 function Camp_IsInAura(row, col)
     if not Camp_State.ready then return false end
     if Camp_State.aura_range >= 99 then return true end
-    -- 营地占位 (5,1)(5,2)(6,1)(6,2)，取最近距离
-    local min_d = math.huge
-    for r = 5, 6 do
-        for c = 1, 2 do
-            local d = math.max(math.abs(row - r), math.abs(col - c))  -- Chebyshev 距离
-            if d < min_d then min_d = d end
-        end
-    end
-    return min_d <= Camp_State.aura_range
+    -- v6 左基地 = col 1 整列(8 行)。到最近左基地格的 Chebyshev 距离 = 水平距离 (col-1)。
+    local base_col = 1
+    return col >= base_col and (col - base_col) <= Camp_State.aura_range
 end
 
 -- 营地查询接口（给 attack_logic / unit_logic 用）
@@ -206,7 +224,7 @@ function Camp_Upgrade()
     local next_lv = cur + 1
     local row = _LookupCampLevelRow(next_lv)
     if row == nil then return false, cur, "已满级" end
-    local cost = Row_GetInt(row, "cost_gold", 0)
+    local cost = Camp_GetUpgradeCostForLevel(next_lv)  -- F1/D-2 单源 economy 曲线（不再读 camp_level.cost_gold）
     if Economy_SpendGold ~= nil then
         if not Economy_SpendGold(cost, "camp_upgrade_v2") then
             return false, cur, "金币不足"
@@ -235,7 +253,7 @@ function Camp_GetUpgradeInfo()
         is_max        = false,
         current_lv    = cur,
         next_lv       = next_lv,
-        cost          = Row_GetInt(row, "cost_gold", 0),
+        cost          = Camp_GetUpgradeCostForLevel(next_lv),  -- F1/D-2 单源
         next_hp_mul   = Row_GetFloat(row, "hp_mul", 1.0),
         gacha_boost   = Row_GetInt(row, "gacha_legendary_boost", 0),
         reward_boost  = Row_GetInt(row, "levelup_reward_boost", 0),

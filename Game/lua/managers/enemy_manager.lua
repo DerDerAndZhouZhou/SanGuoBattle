@@ -30,7 +30,7 @@ Enemy_State = Enemy_State or {
 -- enemy = {
 --   handle    = ...,         -- BattleBridge.Battle_SpawnEnemy 返回
 --   monster_id= "mon_001",
---   row       = 4, col = 14,  -- 当前 cell
+--   row       = 4, col = 11,  -- 当前 cell
 --   hp = 100, max_hp = 100,
 --   atk = 5, atk_range=0, atk_interval=1.5, atk_target="atNearest",
 --   speed = 1.0,
@@ -189,7 +189,7 @@ function Enemy_GetLaneWaypoints(level_id, lane_id)
     end
     if found == nil then
         -- 兜底：中路 (14→1) row=4
-        local fb = { {row = 4, col = 14}, {row = 4, col = 1} }
+        local fb = { {row = 4, col = 11}, {row = 4, col = 1} }
         Enemy_State.lane_cache[key] = fb
         Enemy_State.spawn_extra_cache[key] = { x_offset = 0, y_jitter = 0 }
         return fb
@@ -201,7 +201,7 @@ function Enemy_GetLaneWaypoints(level_id, lane_id)
         pts[#pts + 1] = { row = tonumber(row_s), col = tonumber(col_s) }
     end
     if #pts == 0 then
-        pts = { {row = 4, col = 14}, {row = 4, col = 1} }
+        pts = { {row = 4, col = 11}, {row = 4, col = 1} }
     end
     Enemy_State.lane_cache[key] = pts
     -- T198 同步读 spawn_x_offset / spawn_y_jitter（lane.txt 已有字段）
@@ -374,6 +374,11 @@ function Enemy_TakeDamage(handle, dmg, is_crit)
     if e == nil then return end
     if e.hp <= 0 then return end
     dmg = math.max(1, math.floor(dmg))
+    -- P1 (2026-06-01)：etDamageAmp 易伤/减伤（value>0 易伤=红将debuff使敌受伤↑；<0 减伤）
+    if Buff_GetDamageAmp ~= nil then
+        local amp = Buff_GetDamageAmp(handle)
+        if amp ~= 0 then dmg = math.max(1, math.floor(dmg * (1 + amp))) end
+    end
     e.hp = math.max(0, e.hp - dmg)
     -- 同步 hp 条
     if Battle_SetEnemyHpBar ~= nil then

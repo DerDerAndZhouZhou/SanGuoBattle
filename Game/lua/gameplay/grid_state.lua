@@ -76,6 +76,7 @@ function GridState_Init(grid_id)
     -- T200 修：Lua 项目整体 1-based（与 C# GridMap.Cells[1..Rows, 1..Cols] / lane waypoints / enemy_manager CAMP_R0=4 一致）
     for r = 1, GridState_State.rows do
         for c = 1, GridState_State.cols do
+            -- v7 双基地在网格外 → camp_rect 置空 → in_camp 恒 false → 80 格全可部署
             local in_camp = (r >= cx and r < cx + cw and c >= cy and c < cy + ch)
             local locked = (not unlocked_set[_key(r, c)]) and (not in_camp)
             if unlock_all then locked = false end

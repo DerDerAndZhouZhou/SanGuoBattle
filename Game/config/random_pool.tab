@@ -60,14 +60,14 @@ int	int	Enum_GENERATE_TYPE	int	int[]	Enum_RARITY	int	int	int	int	int	json
 # 工兵 lv 不限 + 另一卡为术士(5) → 法术系建筑（火油桶/烽火台/谋士台）
 1001	19	gtBuilding	0	206,202,204	rNone	0	0	0	1	240	[[13,3006,0,0],[15,0,5,0]]
 # ===== 1002 刷新池 — 基础项（恒出，formula_list={}）=====
-1002	1	gtSoldier	0	1,2,3,4,5,6	rNone	0	0	0	1	600	{}
+# [Phase2 停用·兵种卡已删] 1002	1	gtSoldier	0	1,2,3,4,5,6	rNone	0	0	0	1	600	{}
 1002	2	gtBuilding	0	200,206,210	rNone	0	0	0	1	70	{}
 1002	3	gtUnlockCard	0		rNone	0	0	0	1	50	{}
 # ===== 1002 刷新池 — 营地等级解锁武将（CampLevelGte）=====
 1002	4	gtHeroByRarity	0		rRare	0	0	0	1	180	[[8,2,0,0]]
 1002	5	gtHeroByRarity	0		rEpic	0	0	0	1	80	[[8,3,0,0]]
 1002	6	gtHeroByRarity	0		rLegend	0	0	0	1	15	[[8,4,0,0]]
-1002	7	gtHeroByRarity	0		rMythic	0	0	0	1	5	[[8,5,0,0]]
+# [Phase4-D 停用·红卡只合成] 1002	7	gtHeroByRarity	0		rMythic	0	0	0	1	5	[[8,5,0,0]]
 # ===== 1002 刷新池 — 营地等级解锁高级建筑（CampLevelGte）=====
 1002	8	gtBuilding	0	203,204,207,209,211	rNone	0	0	0	1	40	[[8,3,0,0]]
 # ===== 1002 刷新池 — buff 特定条目（持有通关奖励 buff 时追加候选，HasBuff）=====
@@ -108,3 +108,13 @@ int	int	Enum_GENERATE_TYPE	int	int[]	Enum_RARITY	int	int	int	int	int	json
 1003	23	gtBuff	1001		rNone	0	0	0	1	60	[[12,2,0,0]]
 1003	24	gtBuff	1001		rNone	0	0	0	1	60	[[12,3,0,0]]
 1003	25	gtBuff	1001		rNone	0	0	0	1	60	[[12,4,0,0]]
+# ===== 1004 商店池（Phase4-D / Phase6-A 营帐上限3级:档1-3 平滑重分布）：营帐档 CampLevelEq × 稀有度，红将不产，weight=‰ =====
+# 蓝单调降 72→42→18% / 紫 28→43→47% / 橙 0→15→35%（档3 橙35%=E 橙阀目标；已无 camp4/5 entries）
+1004	1	gtHeroByRarity	0		rRare	0	0	0	1	720	[[9,1,0,0]]
+1004	2	gtHeroByRarity	0		rEpic	0	0	0	1	280	[[9,1,0,0]]
+1004	3	gtHeroByRarity	0		rRare	0	0	0	1	420	[[9,2,0,0]]
+1004	4	gtHeroByRarity	0		rEpic	0	0	0	1	430	[[9,2,0,0]]
+1004	5	gtHeroByRarity	0		rLegend	0	0	0	1	150	[[9,2,0,0]]
+1004	6	gtHeroByRarity	0		rRare	0	0	0	1	180	[[9,3,0,0]]
+1004	7	gtHeroByRarity	0		rEpic	0	0	0	1	470	[[9,3,0,0]]
+1004	8	gtHeroByRarity	0		rLegend	0	0	0	1	350	[[9,3,0,0]]

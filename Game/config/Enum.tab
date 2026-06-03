@@ -149,3 +149,41 @@ GENERATE_TYPE	gtSkillCard	7
 GENERATE_TYPE	gtGold	8
 GENERATE_TYPE	gtDiamond	9
 GENERATE_TYPE	gtExp	10
+# ===== P1.3 新增：SKILL_EFFECT 13 基础技能效果（skill-system-architecture.md §2.3）=====
+SKILL_EFFECT	etDamage	1
+SKILL_EFFECT	etHeal	2
+SKILL_EFFECT	etKnockback	3
+SKILL_EFFECT	etSlow	4
+SKILL_EFFECT	etStun	5
+SKILL_EFFECT	etDisarm	6
+SKILL_EFFECT	etRoot	7
+SKILL_EFFECT	etSilence	8
+SKILL_EFFECT	etBuffAtkSpd	9
+SKILL_EFFECT	etDebuffAtk	10
+SKILL_EFFECT	etDebuffAtkSpd	11
+SKILL_EFFECT	etShield	12
+SKILL_EFFECT	etBuffTrigger	13
+SKILL_EFFECT	etDamageAmp	14
+# ===== P1.3 新增：TARGET_TYPE 目标决策（10 种）— 决定落点/作用对象筛选 =====
+# 现 CAST_TARGET 保留给玩家手放卡用；TARGET_TYPE 给技能 + 子技能用
+TARGET_TYPE	ttSelf	0
+TARGET_TYPE	ttAroundCenter	1
+TARGET_TYPE	ttNearestEnemy	2
+TARGET_TYPE	ttTrackingEnemy	3
+TARGET_TYPE	ttAreaAtEnemy	4
+TARGET_TYPE	ttLineToEnemy	5
+TARGET_TYPE	ttAllEnemies	6
+TARGET_TYPE	ttRandomEnemies	7
+TARGET_TYPE	ttLowestHpAlly	8
+TARGET_TYPE	ttAllAllies	9
+# ===== 2026-05-29 (Q1) 新增：ANIM_TYPE 动画类型（npc.tab.anim_type 列）=====
+# atFrame 序列帧动画（默认，逐张 PNG 切播）
+# atSpine Spine 骨骼动画（数据驱动，需 spine-unity SDK 集成；目前 stub 状态 fallback 到 frame）
+ANIM_TYPE	atFrame	1
+ANIM_TYPE	atSpine	2
+# ===== 2026-06-01 (Phase1) 新增：TROOP_TYPE 擅长兵种标签（npc.tab.troop_type；不做格子相克，仅计数羁绊）=====
+TROOP_TYPE	ttNone	0
+TROOP_TYPE	ttShield	1
+TROOP_TYPE	ttSpear	2
+TROOP_TYPE	ttBow	3
+TROOP_TYPE	ttCavalry	4

@@ -25,6 +25,8 @@ if Rogue_Init ~= nil then Rogue_Init() end
 if Unit_Init ~= nil then Unit_Init() end
 if Unit_ValidateKindSync ~= nil then Unit_ValidateKindSync() end  -- Phase 2.2 type/unit_kind 一致性校验
 if Bond_Init ~= nil then Bond_Init() end  -- Task 2.8 羁绊（须在 Unit_Spawn 触发前初始化）
+if Synergy_Init ~= nil then Synergy_Init() end  -- Phase4 计数羁绊（trait_synergy）
+if Shop_Init ~= nil then Shop_Init() end  -- Phase4-D 抽卡买卡商店
 if Attack_Init ~= nil then Attack_Init() end
 if Enemy_Init ~= nil then Enemy_Init() end
 

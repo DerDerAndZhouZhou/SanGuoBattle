@@ -228,6 +228,13 @@ function Attack_CalcDamage(attacker, target_enemy)
             dmg = dmg * (1 + b.atk_pct)
         end
     end
+    -- Phase4 计数羁绊：trait_synergy atk_pct（与 bond 加法叠加）
+    if Synergy_GetBuffs ~= nil then
+        local s = Synergy_GetBuffs()
+        if s and s.atk_pct and s.atk_pct > 0 then
+            dmg = dmg * (1 + s.atk_pct)
+        end
+    end
 
     return math.max(1, math.floor(dmg)), is_crit
 end
@@ -276,7 +283,7 @@ function Attack_PickPointTargets(attacker, enemies, n)
     local max_d = melee and 1.6 or (range + 0.5)
     local cand = {}
     for _, e in ipairs(enemies) do
-        local d = Attack_CellDistance(attacker.row, attacker.col, e.row or 4, e.col or 14)
+        local d = Attack_CellDistance(attacker.row, attacker.col, e.row or 4, e.col or 10)
         if d <= max_d then
             cand[#cand + 1] = { e = e, d = d }
         end
@@ -294,12 +301,12 @@ function Attack_PickAreaTargets(attacker, enemies, s)
     if #picked == 0 then return {} end
     local primary = picked[1]
     local cr = primary.row or 4
-    local cc = primary.col or 14
+    local cc = primary.col or 10
     local half = (s - 1) * 0.5
     local result = {}
     for _, e in ipairs(enemies) do
         local er = e.row or 4
-        local ec = e.col or 14
+        local ec = e.col or 10
         if math.abs(er - cr) <= half + 0.5 and math.abs(ec - cc) <= half + 0.5 then
             result[#result + 1] = e
         end
@@ -320,7 +327,7 @@ function Attack_PickLineTargets(attacker, enemies, w)
     local result = {}
     for _, e in ipairs(enemies) do
         local er = e.row or 4
-        local ec = e.col or 14
+        local ec = e.col or 10
         local dr = math.abs(er - ar)
         local dc = ec - ac
         if dr <= half_w + 0.5 and dc >= -0.5 and dc <= range + 0.5 then
@@ -339,7 +346,7 @@ function Attack_PickAroundTargets(attacker, enemies, s)
     local result = {}
     for _, e in ipairs(enemies) do
         local er = e.row or 4
-        local ec = e.col or 14
+        local ec = e.col or 10
         if math.abs(er - ar) <= half + 0.5 and math.abs(ec - ac) <= half + 0.5 then
             result[#result + 1] = e
         end
@@ -367,6 +374,15 @@ function Attack_Tick()
                     Attack_DoAttack(u, targets)
                     -- 攻速：atk_cd = 1 / atk_speed × atk_interval（atk_speed=1.0 → 1s 一次）
                     local atk_speed = (u.atk_speed or 1.0) * (Attack_State.all_ally_atk_speed_mul or 1.0)
+                    -- F5 (2026-06-01)：叠加单位级攻速 buff（etBuffAtkSpd/etDebuffAtkSpd，读时聚合）
+                    if Buff_GetAtkSpdMul ~= nil and u.handle ~= nil then
+                        atk_speed = atk_speed * Buff_GetAtkSpdMul(u.handle)
+                    end
+                    -- Phase6-C 羁绊攻速（弓阵齐射 eAtkSpdPct，计数羁绊全队加成，读时聚合）
+                    if Synergy_GetBuffs ~= nil then
+                        local s = Synergy_GetBuffs()
+                        if s and s.atk_spd_pct and s.atk_spd_pct > 0 then atk_speed = atk_speed * (1 + s.atk_spd_pct) end
+                    end
                     u.atk_cd = 1.0 / math.max(0.1, atk_speed)
                 end
             end
@@ -401,7 +417,7 @@ function Attack_DoAttack(attacker, targets)
     end
     -- 攻击时朝向主目标：目标 col ≥ 自身 col → 朝右；否则朝左（左右靠 flipX 镜像）
     if Battle_SetUnitFacing ~= nil and attacker.col ~= nil then
-        Battle_SetUnitFacing(attacker.handle, (targets[1].col or 14) >= attacker.col)
+        Battle_SetUnitFacing(attacker.handle, (targets[1].col or 10) >= attacker.col)
     end
     Event_Emit(Events.TOWER_ATTACKED, attacker.handle, targets[1].handle)
 
@@ -433,8 +449,8 @@ function Attack_ApplyDamage(attacker, target_enemy)
     if dmg <= 0 then
         -- 免疫 → MISS 飘字
         if Feedback_Miss ~= nil and Battle_CellToWorldX ~= nil then
-            local wx = Battle_CellToWorldX(target_enemy.row or 4, target_enemy.col or 14)
-            local wy = Battle_CellToWorldY(target_enemy.row or 4, target_enemy.col or 14)
+            local wx = Battle_CellToWorldX(target_enemy.row or 4, target_enemy.col or 10)
+            local wy = Battle_CellToWorldY(target_enemy.row or 4, target_enemy.col or 10)
             Feedback_Miss(wx, wy)
         end
         return

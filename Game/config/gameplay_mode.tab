@@ -12,7 +12,7 @@ id	name	draw_count	monster_hp_mul	monster_count_mul	monster_speed_mul	gold_drop_
 int	string	int	float	float	float	float	float	int	bool	int	bool	string	bool	string
 0		5	1.0	1.0	1.0	1.0	0.0	15	false	0	false	preset	false	transparent
 模式ID	名称	抽卡张数	怪HP乘子	怪数量乘子	怪速度乘子	金币掉落乘子	精英率	刷新费用	局内可刷新	局内刷新加卡数	可重打	网格解锁模式	时间排行	格子视觉样式
-1	快速通关	10	0.7	1.0	1.0	1.2	0.05	7	false	0	true	full	false	transparent
+1	快速通关	10	0.85	1.0	1.0	1.2	0.05	7	false	0	true	full	false	transparent
 2	PVE竞技	5	2.0	1.0	1.0	1.0	0.3	15	true	3	true	preset	true	unlocked_shown
 3	组队PVE	5	1.0	1.0	1.0	1.0	0.1	15	false	0	false	preset	false	unlocked_shown
 4	PVP	5	1.0	1.0	1.0	1.0	0.0	15	false	0	false	preset	false	unlocked_shown

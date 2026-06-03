@@ -12,3 +12,5 @@ int	string	int[]	Enum_BOND_EFFECT	float	Enum_BOND_SCOPE	string
 1	桃园结义	103,100,101	eAtkPct	0.10	eInBattle	刘关张共在场全队 ATK+10%
 2	五虎上将	100,101,102,104,105	eHpPct	0.20	eInBattle	五虎共在场全队 HP+20%
 3	卧龙凤雏	130,123	eSkillCdPct	0.15	eInBattle	孔明士元共在场 CD-15%
+4	东吴四英	106,140,126,127	eAtkPct	0.12	eInBattle	周瑜陆逊黄盖甘宁共在场全队ATK+12%
+5	魏武霸业	132,107,108	eAtkPct	0.10	eInBattle	曹操司马懿郭嘉共在场全队ATK+10%

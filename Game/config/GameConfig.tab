@@ -94,3 +94,5 @@ dmg_shape_mul	string	{"asPoint":1.0,"asLine":0.7,"asArea":0.5,"asAround":0.5}	�
 skill_aspd_step	string	{"1":0.2,"2":0.5,"3":0.8,"4":1.0}	梯度→技能提攻速倍率（5s buff，乘法），§5.3
 skill_dmg_pct	string	{"1":0.5,"2":0.5,"3a":0.5,"3b":1.0,"4":1.0}	梯度→技能伤害%（3a紫主50%/3b橙主100%），§5.3
 skill_trigger_rate	string	{"1":0.15,"2":0.2,"3":0.25,"4":-1}	梯度→技能触发率，梯度4用CD不用概率（-1 sentinel），§5.3
+card_buy_lv_mul	json	{"1":1,"2":2,"3":4}	卡片购买等级倍率(Phase4)
+hero_lv_attr_mul	json	{"1":1.0,"2":1.6,"3":2.56}	武将升级属性倍率 §5.5 ×1.6/级

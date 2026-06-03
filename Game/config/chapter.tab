@@ -1,38 +1,32 @@
 # chapter.txt - 20 章三国题材（v5 +3 字段 T233 / 2026-05-22）
 # 主题色:章 1=黄金 / 章 2=暗红 / 章 3=紫 / 章 4=蓝 / 章 5=橙红 / 6-20 各章自定
 # unlock_condition: json, {}=默认开放 / {"prev_chapter_clear":N}=需通关前章
-# v4 引入 difficulty_mul（章节难度倍率,综合 hp+atk 概要,旧字段保留兼容性）
-# v5 新增 3 字段（T233）:
-#   monster_hp_mul    该章所有怪物 HP 乘子（Lua Monster_Spawn 时乘到 monster.hp）
-#   monster_atk_mul   该章所有怪物 ATK 乘子（Lua Monster_Spawn 时乘到 monster.atk）
-#   monster_hero_ratio 该章怪物中"武将类"（dark_source_npc_id 引用 rEpic+ 武将）的出现占比（供 wave 编排参考）
-# 7 档难度阶梯（每 3 关跳档）:
-#   档 1 (关 1-3)=hp 1.0×/atk 1.0×/ratio 10%  / 档 2 (关 4-6)=1.8×/1.4×/20% /
-#   档 3 (关 7-9)=3.0×/1.9×/30%  / 档 4 (关 10-12)=4.8×/2.5×/40% /
-#   档 5 (关 13-15)=7.2×/3.5×/50% / 档 6 (关 16-18)=10.5×/5.0×/60% / 档 7 (关 19-20)=16.0×/7.0×/70%
+# Phase6-B (2026-06-01)：删 difficulty_mul / monster_hp_mul / monster_atk_mul 三列（死配置:spawn 从不读取）。
+#   怪物难度爬升已自含在 monster.tab raw HP/ATK 逐章递增；难度赏金走 level.difficulty_gold_mul（同曲线防死亡螺旋）。
+#   保留 monster_hero_ratio：该章怪物"武将类"出现占比（供 wave 编排参考）。
 # 章节 BGM bgm_id 101-120;章 1 沿用原 101
 
-id	name_cn	theme_color	unlock_condition	start_level_id	final_level_id	chapter_bgm_id	chapter_intro_text	chapter_finish_text	chapter_reward_pool_id	chapter_attribute_modifier	castle_skin	difficulty_mul	monster_hp_mul	monster_atk_mul	monster_hero_ratio
-int	string	string	json	int	int	int	string	string	int	json	string	float	float	float	float
-				{}						{}		1.0	1.0	1.0	0.1
-章节ID	章节名	主题色	解锁条件JSON	起始关卡ID	终止关卡ID	章节BGM	章节开场文案	章节结束文案	章节奖励池ID	章节属性修饰JSON	城堡皮肤	难度倍率	怪物HP乘子	怪物ATK乘子	武将占比
-1	黄巾起义	#D4AF37	{}	1001	1001	101	公元184年,黄巾起义席卷天下。汝当镇守乡营,迎战张角率领的黄巾军!	张角已死,黄巾平息,然天下未宁。	1	{}	castle_chapter1	1.0	1.0	1.0	0.10
-2	董卓之乱	#8B0000	{"prev_chapter_clear":1}	1002	1002	102	189年,董卓焚洛阳迁长安,西凉铁骑南下。汝守关隘抵御暴军!	董卓伏诛,群雄并起。	2	{"earth_dmg_mul":1.1}	castle_chapter2	1.0	1.0	1.0	0.10
-3	群雄逐鹿	#6A0DAD	{"prev_chapter_clear":2}	1003	1003	103	192-200年,诸侯混战,飞将吕布纵横中原,陷阵营来袭须用名将合围!	吕布殒命白门楼,群雄逐鹿渐归三家。	3	{"hero_atk_mul":1.1}	castle_chapter3	1.0	1.0	1.0	0.10
-4	官渡之战	#1E3A8A	{"prev_chapter_clear":3}	1004	1004	104	200年,袁绍率河北精兵南下官渡。汝当固守乌巢粮仓,以少抗多!	官渡大胜,北方初定。	4	{"ranged_dmg_mul":1.15}	castle_chapter4	1.5	1.8	1.4	0.20
-5	赤壁之战	#FF4500	{"prev_chapter_clear":4}	1005	1005	105	208年,曹操八十三万南下,赤壁火光冲天。东风起,破曹之时!	三国鼎立。	5	{"fire_dmg_mul":1.3,"water_dmg_mul":1.3}	castle_chapter5	1.5	1.8	1.4	0.20
-6	西凉之战	#C8A560	{"prev_chapter_clear":5}	1006	1006	106	211年,马超联韩遂起兵反曹于潼关,西凉铁骑卷起黄沙。	马超败走,西凉归曹。	6	{"wind_dmg_mul":1.2}	castle_chapter6	1.5	1.8	1.4	0.20
-7	汉中之战	#3B7C5E	{"prev_chapter_clear":6}	1007	1007	107	215年,张鲁据汉中五斗米道。汝当攻拔阳平关!	汉中入魏。	7	{"earth_dmg_mul":1.15}	castle_chapter7	2.3	3.0	1.9	0.30
-8	益州之战	#7AB87A	{"prev_chapter_clear":7}	1008	1008	108	214年,刘备入川,刘璋暗弱难守。汝守雒城拒敌。	刘璋降,刘备据益州。	8	{"hero_atk_mul":1.15}	castle_chapter8	2.3	3.0	1.9	0.30
-9	荆州之围	#2D3B5A	{"prev_chapter_clear":8}	1009	1009	109	219年,关羽北攻襄樊,吕蒙白衣渡江袭荆州。	关羽走麦城,荆州归吴。	9	{"water_dmg_mul":1.2}	castle_chapter9	2.3	3.0	1.9	0.30
-10	夷陵之战	#E85020	{"prev_chapter_clear":9}	1010	1010	110	222年,刘备为关羽报仇率大军伐吴,陆逊连营火攻溃之。	刘备崩,蜀汉国力损半。	10	{"fire_dmg_mul":1.35}	castle_chapter10	3.5	4.8	2.5	0.40
-11	七擒孟获	#4A5D3B	{"prev_chapter_clear":10}	1011	1011	111	225年,诸葛亮南征南中,七擒孟获以收人心。	孟获臣服,南中安定。	11	{"poison_dmg_mul":1.25}	castle_chapter11	3.5	4.8	2.5	0.40
-12	五出祁山	#3A3A3A	{"prev_chapter_clear":11}	1012	1012	112	228-234年,诸葛亮屡出祁山伐魏,与司马懿对峙陇右。	孔明殁五丈原,北伐止。	12	{"all_dmg_mul":1.10}	castle_chapter12	3.5	4.8	2.5	0.40
-13	街亭之战	#A88860	{"prev_chapter_clear":12}	1013	1013	113	228年,马谡失街亭,孔明挥泪斩之,张郃乘势南下。	街亭失,北伐受挫。	13	{"earth_dmg_mul":1.2}	castle_chapter13	5.3	7.2	3.5	0.50
-14	上方谷	#7C2020	{"prev_chapter_clear":13}	1014	1014	114	234年,孔明诱司马懿入上方谷火烧之,天降大雨救之。	谋事在人,成事在天。	14	{"fire_dmg_mul":1.4,"water_dmg_mul":1.4}	castle_chapter14	5.3	7.2	3.5	0.50
-15	姜维北伐	#8090A0	{"prev_chapter_clear":14}	1015	1015	115	253-262年,姜维九伐中原与邓艾鏖战,蜀汉国力衰微。	蜀汉势穷,姜维独支。	15	{"all_dmg_mul":1.15}	castle_chapter15	5.3	7.2	3.5	0.50
-16	寿春之乱	#5B7A6A	{"prev_chapter_clear":15}	1016	1016	116	257年,诸葛诞据寿春叛魏,司马昭围而克之。	寿春破,魏内乱平。	16	{"water_dmg_mul":1.2}	castle_chapter16	8.0	10.5	5.0	0.60
-17	钟会乱蜀	#7A1828	{"prev_chapter_clear":16}	1017	1017	117	263年,钟会邓艾灭蜀,钟会复欲据蜀自立。	蜀亡,钟会姜维同死乱军。	17	{"all_dmg_mul":1.2}	castle_chapter17	8.0	10.5	5.0	0.60
-18	二士争功	#283848	{"prev_chapter_clear":17}	1018	1018	118	263年,邓艾偷渡阴平克成都却被钟会陷害。	父子同遭杀身之祸。	18	{"hero_atk_mul":1.20}	castle_chapter18	8.0	10.5	5.0	0.60
-19	晋取东吴	#C8B070	{"prev_chapter_clear":18}	1019	1019	119	280年,晋武帝司马炎遣王濬楼船下扬州,孙皓出降。	吴亡,天下归一。	19	{"all_dmg_mul":1.25}	castle_chapter19	12.0	16.0	7.0	0.70
-20	三分归晋	#E8C040	{"prev_chapter_clear":19}	1020	1020	120	280年终末,司马炎一统天下。汝守最后一营,见证天下归一!	三国终归晋,天下定。	20	{"all_dmg_mul":1.30}	castle_chapter20	12.0	16.0	7.0	0.70
+id	name_cn	theme_color	unlock_condition	start_level_id	final_level_id	chapter_bgm_id	chapter_intro_text	chapter_finish_text	chapter_reward_pool_id	chapter_attribute_modifier	castle_skin	monster_hero_ratio
+int	string	string	json	int	int	int	string	string	int	json	string	float
+				{}						{}		0.1
+章节ID	章节名	主题色	解锁条件JSON	起始关卡ID	终止关卡ID	章节BGM	章节开场文案	章节结束文案	章节奖励池ID	章节属性修饰JSON	城堡皮肤	武将占比
+1	黄巾起义	#D4AF37	{}	1001	1001	101	公元184年,黄巾起义席卷天下。汝当镇守乡营,迎战张角率领的黄巾军!	张角已死,黄巾平息,然天下未宁。	1	{}	castle_chapter1	0.10
+2	董卓之乱	#8B0000	{"prev_chapter_clear":1}	1002	1002	102	189年,董卓焚洛阳迁长安,西凉铁骑南下。汝守关隘抵御暴军!	董卓伏诛,群雄并起。	2	{"earth_dmg_mul":1.1}	castle_chapter2	0.10
+3	群雄逐鹿	#6A0DAD	{"prev_chapter_clear":2}	1003	1003	103	192-200年,诸侯混战,飞将吕布纵横中原,陷阵营来袭须用名将合围!	吕布殒命白门楼,群雄逐鹿渐归三家。	3	{"hero_atk_mul":1.1}	castle_chapter3	0.10
+4	官渡之战	#1E3A8A	{"prev_chapter_clear":3}	1004	1004	104	200年,袁绍率河北精兵南下官渡。汝当固守乌巢粮仓,以少抗多!	官渡大胜,北方初定。	4	{"ranged_dmg_mul":1.15}	castle_chapter4	0.20
+5	赤壁之战	#FF4500	{"prev_chapter_clear":4}	1005	1005	105	208年,曹操八十三万南下,赤壁火光冲天。东风起,破曹之时!	三国鼎立。	5	{"fire_dmg_mul":1.3,"water_dmg_mul":1.3}	castle_chapter5	0.20
+6	西凉之战	#C8A560	{"prev_chapter_clear":5}	1006	1006	106	211年,马超联韩遂起兵反曹于潼关,西凉铁骑卷起黄沙。	马超败走,西凉归曹。	6	{"wind_dmg_mul":1.2}	castle_chapter6	0.20
+7	汉中之战	#3B7C5E	{"prev_chapter_clear":6}	1007	1007	107	215年,张鲁据汉中五斗米道。汝当攻拔阳平关!	汉中入魏。	7	{"earth_dmg_mul":1.15}	castle_chapter7	0.30
+8	益州之战	#7AB87A	{"prev_chapter_clear":7}	1008	1008	108	214年,刘备入川,刘璋暗弱难守。汝守雒城拒敌。	刘璋降,刘备据益州。	8	{"hero_atk_mul":1.15}	castle_chapter8	0.30
+9	荆州之围	#2D3B5A	{"prev_chapter_clear":8}	1009	1009	109	219年,关羽北攻襄樊,吕蒙白衣渡江袭荆州。	关羽走麦城,荆州归吴。	9	{"water_dmg_mul":1.2}	castle_chapter9	0.30
+10	夷陵之战	#E85020	{"prev_chapter_clear":9}	1010	1010	110	222年,刘备为关羽报仇率大军伐吴,陆逊连营火攻溃之。	刘备崩,蜀汉国力损半。	10	{"fire_dmg_mul":1.35}	castle_chapter10	0.40
+11	七擒孟获	#4A5D3B	{"prev_chapter_clear":10}	1011	1011	111	225年,诸葛亮南征南中,七擒孟获以收人心。	孟获臣服,南中安定。	11	{"poison_dmg_mul":1.25}	castle_chapter11	0.40
+12	五出祁山	#3A3A3A	{"prev_chapter_clear":11}	1012	1012	112	228-234年,诸葛亮屡出祁山伐魏,与司马懿对峙陇右。	孔明殁五丈原,北伐止。	12	{"all_dmg_mul":1.10}	castle_chapter12	0.40
+13	街亭之战	#A88860	{"prev_chapter_clear":12}	1013	1013	113	228年,马谡失街亭,孔明挥泪斩之,张郃乘势南下。	街亭失,北伐受挫。	13	{"earth_dmg_mul":1.2}	castle_chapter13	0.50
+14	上方谷	#7C2020	{"prev_chapter_clear":13}	1014	1014	114	234年,孔明诱司马懿入上方谷火烧之,天降大雨救之。	谋事在人,成事在天。	14	{"fire_dmg_mul":1.4,"water_dmg_mul":1.4}	castle_chapter14	0.50
+15	姜维北伐	#8090A0	{"prev_chapter_clear":14}	1015	1015	115	253-262年,姜维九伐中原与邓艾鏖战,蜀汉国力衰微。	蜀汉势穷,姜维独支。	15	{"all_dmg_mul":1.15}	castle_chapter15	0.50
+16	寿春之乱	#5B7A6A	{"prev_chapter_clear":15}	1016	1016	116	257年,诸葛诞据寿春叛魏,司马昭围而克之。	寿春破,魏内乱平。	16	{"water_dmg_mul":1.2}	castle_chapter16	0.60
+17	钟会乱蜀	#7A1828	{"prev_chapter_clear":16}	1017	1017	117	263年,钟会邓艾灭蜀,钟会复欲据蜀自立。	蜀亡,钟会姜维同死乱军。	17	{"all_dmg_mul":1.2}	castle_chapter17	0.60
+18	二士争功	#283848	{"prev_chapter_clear":17}	1018	1018	118	263年,邓艾偷渡阴平克成都却被钟会陷害。	父子同遭杀身之祸。	18	{"hero_atk_mul":1.20}	castle_chapter18	0.60
+19	晋取东吴	#C8B070	{"prev_chapter_clear":18}	1019	1019	119	280年,晋武帝司马炎遣王濬楼船下扬州,孙皓出降。	吴亡,天下归一。	19	{"all_dmg_mul":1.25}	castle_chapter19	0.70
+20	三分归晋	#E8C040	{"prev_chapter_clear":19}	1020	1020	120	280年终末,司马炎一统天下。汝守最后一营,见证天下归一!	三国终归晋,天下定。	20	{"all_dmg_mul":1.30}	castle_chapter20	0.70

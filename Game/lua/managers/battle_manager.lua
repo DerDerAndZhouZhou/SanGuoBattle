@@ -63,10 +63,12 @@ function Battle_OnSceneReady(level_id)
     end
     local initial_gold = 60
     local camp_id = 1
+    local difficulty_gold_mul = 1.0
     if level_row then
         Battle_State.chapter_id = Row_GetInt(level_row, "chapter_id", 1)
         initial_gold = Row_GetInt(level_row, "initial_gold", 60)
         camp_id = Row_GetInt(level_row, "camp_id", 1)
+        difficulty_gold_mul = Row_GetFloat(level_row, "difficulty_gold_mul", 1.0)
     end
 
     Battle_State.phase = "Idle"
@@ -86,17 +88,24 @@ function Battle_OnSceneReady(level_id)
     Battle_State.failed_wave_idx = 0
     Battle_State.unit_handles = {}
     Battle_State.enemy_handles = {}
+    if Metric_OnRunReset ~= nil then Metric_OnRunReset() end   -- §12 metric：重置局内 deck 追踪
 
     -- T195 (2026-05-21)：先读关卡 gameplay_mode_id 加载玩法模式参数（其它 manager 后续可读 Mode_Get*）
-    if Mode_Init ~= nil then
+    -- v6：右基地(敌方城墙)显隐 = 是否 PVP 模式(mode 4)；CampVisualController poll Battle_ShowRightBase 切显隐。
+    do
         local mode_id = level_row and (Row_GetInt and Row_GetInt(level_row, "gameplay_mode_id", 1) or 1) or 1
-        Mode_Init(mode_id)
+        if Mode_Init ~= nil then Mode_Init(mode_id) end
+        Battle_ShowRightBase = (mode_id == 4)
+        print(string.format("[battle] gameplay_mode=%d show_right_base=%s", mode_id, tostring(Battle_ShowRightBase)))
     end
 
     -- 顺序初始化各 manager
-    if Economy_Init ~= nil then Economy_Init(initial_gold) end
+    if Economy_Init ~= nil then Economy_Init(initial_gold, difficulty_gold_mul) end
     if Camp_Init ~= nil then Camp_Init(camp_id) end
     if Stash_Init ~= nil then Stash_Init() end
+    -- v6：每局重置商场 + 免费铺满（商场常显，进局即有货；修复 replay 复用旧 stock 的问题）
+    if Shop_Init ~= nil then Shop_Init() end
+    if Shop_FillFree ~= nil then Shop_FillFree() end
     if Synthesis_Init ~= nil then Synthesis_Init() end
     if Rogue_Init ~= nil then Rogue_Init() end
     if SkillCard_Init ~= nil then SkillCard_Init() end   -- Task 2.7
@@ -111,6 +120,8 @@ function Battle_OnSceneReady(level_id)
     if Place_Init ~= nil then Place_Init() end
     if Merge_Init ~= nil then Merge_Init() end
     if Attack_Init ~= nil then Attack_Init() end
+    -- P0 (2026-05-31)：技能 runtime 帧驱动接通（buff 到期/DOT + active_cd 调度）（破 Break A）
+    if Skill_StartRuntime ~= nil then Skill_StartRuntime() end
     if Wave_Init ~= nil then Wave_Init() end
     -- P1-5：局内任务（抽 3 个 in_battle 任务 + 清零计数器）
     if Task_Init ~= nil then Task_Init() end
@@ -364,6 +375,7 @@ function Battle_FinalizeFail(reason)
     Battle_State.last_result_kind = "failed"
     Battle_State.last_result_gold = keep_gold
     Battle_State.last_result_reason = tostring(reason or "unknown")
+    if Metric_OnBattleSettle ~= nil then Metric_OnBattleSettle(false) end   -- §12 metric：失败终局结算
     Result_BuildFailPayload(keep_gold)
     Event_Emit(Events.LEVEL_FAILED, Battle_State.level_id, reason or "unknown", keep_gold)
     Event_Emit("BattleStateChanged", "Result")
@@ -389,6 +401,7 @@ function Battle_OnVictory()
     Battle_State.last_result_kind = "victory"
     Battle_State.last_result_gold = final_gold
     Battle_State.last_result_reason = ""
+    if Metric_OnBattleSettle ~= nil then Metric_OnBattleSettle(true) end   -- §12 metric：胜利结算
     -- 核心循环 P0-3：构建胜利结算页整包
     Result_BuildVictoryPayload(final_gold)
     Event_Emit(Events.LEVEL_COMPLETED, Battle_State.level_id, final_gold)
@@ -823,6 +836,8 @@ function Battle_OnSceneExit()
     print("[battle] OnSceneExit cleanup")
     if Wave_ResetAll ~= nil then Wave_ResetAll() end
     if Attack_ResetAll ~= nil then Attack_ResetAll() end
+    -- P0 (2026-05-31)：停技能 runtime tick + 清空 buff/scheduler
+    if Skill_StopRuntime ~= nil then Skill_StopRuntime() end
     if Enemy_ResetAll ~= nil then Enemy_ResetAll() end
     if Unit_ResetAll ~= nil then Unit_ResetAll() end
     if Drag_ResetAll ~= nil then Drag_ResetAll() end

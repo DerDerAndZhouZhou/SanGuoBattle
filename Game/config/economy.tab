@@ -7,16 +7,11 @@ key	value_type	value	note
 string	string	string	string
 
 键名	值类型	值	说明
-# ===== 起始金币（按关卡）=====
-initial_gold_lv1	int	60	关 1 起始金币
-initial_gold_lv2	int	70	关 2 起始
-initial_gold_lv3	int	85	关 3 起始
-initial_gold_lv4	int	100	关 4 起始
-initial_gold_lv5	int	120	关 5 起始
+# ===== 起始金币：单源到 level.tab initial_gold 列（Phase6 删 economy 双源；battle_manager OnSceneReady 读 level）=====
 # ===== 刷新成本曲线（按波次）=====
 gacha_refresh_cost_curve	json	{"1":10,"2":10,"3":10,"4":15,"5":20,"6":15,"7":15,"8":15,"9":15,"10":20}	波次费用曲线
 # ===== 营地升级成本 =====
-camp_upgrade_cost_curve	json	{"1":150,"2":400,"3":800,"4":1500}	营地等级升级金币
+camp_upgrade_cost_curve	json	{"1":80,"2":180}	营地升级金币(Phase6-A 上限3级:升2=80/升3=180,平滑+100,各≤cap300;升营帐=换更高稀有刷新池)
 # ===== 失败 / 胜利 =====
 fail_keep_gold_ratio	float	0.30	失败保留局内金币比
 victory_extra_gold_ratio	float	1.50	胜利额外奖励倍率
@@ -37,3 +32,9 @@ levelup_every_5_min_epic	bool	true	每 5 次 levelup 必出 ≥1 张史诗
 # ===== 看广告 =====
 ad_unlock_slot_per_battle	int	2	单局看广告解锁格数
 ad_revive_per_battle	int	1	单局复活次数
+gold_cap	int	300	局内金币上限(反通胀)
+shop_refresh_cost	int	2	商店刷新固定费(v6用户拍板:固定刷新费不随基地档;云顶式;§12可调)
+shop_refresh_cost_curve	json	{"1":10,"2":10,"3":10}	商店刷新费(Phase6-A:营帐升级不提高刷新价→全档恒10;营帐上限3级)
+shop_slot_count	int	8	商店每次刷新卡数(v6:5→8居中)
+inventory_base_capacity	int	8	背包初始格数(v6固定8格起)
+inventory_capacity_per_camp_level	int	2	基地每升1级背包+格数(v6)

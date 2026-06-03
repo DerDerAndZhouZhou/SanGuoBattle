@@ -5,10 +5,12 @@
 --   - effect_type ∈ { eAtkPct=1, eHpPct=2, eSkillCdPct=3 }（int 由 Enum_BOND_EFFECT 自动转）
 --   - scope ∈ { eInBattle=1, ePermanent=2 }
 --
--- 3 条 MVP 羁绊（全 eInBattle）：
---   1. 桃园结义 (100,101,102) → eAtkPct 0.10
---   2. 五虎上将 (101,102,104,105,109) → eHpPct 0.20
---   3. 卧龙凤雏 (130,131) → eSkillCdPct 0.15
+-- 5 条羁绊（全 eInBattle；注释与 bond.tab 实表同步 — Phase6 校正旧 stale 注释）：
+--   1. 桃园结义 (103,100,101) → eAtkPct 0.10
+--   2. 五虎上将 (100,101,102,104,105) → eHpPct 0.20
+--   3. 卧龙凤雏 (130,123) → eSkillCdPct 0.15
+--   4. 东吴四英 (106,140,126,127) → eAtkPct 0.12
+--   5. 魏武霸业 (132,107,108) → eAtkPct 0.10
 --
 -- 触发：unit_logic.lua Unit_Spawn / Unit_Destroy 末尾调 Bond_CheckActivate
 -- 消费：attack_logic.lua 取 Bond_GetBuffs().atk_pct 乘进伤害（其他系统按需自取）
