@@ -111,7 +111,13 @@ function Place_GetUnitMovePath(source, row, col)
     local u = Unit_GetByHandle and Unit_GetByHandle(source.from_handle) or nil
     if u == nil or u.width ~= 1 or u.height ~= 1 then return nil, false end
     if Unit_PathBlockedFn == nil then return nil, false end
-    return Path_Find(u.row, u.col, row, col, Unit_PathBlockedFn(source.from_handle)), true
+    -- 2026-06-14 用户：移动中单位拖拽 → 路径从它"当前视觉格"算(非 walk 目标);非移动=row/col。
+    local cr, cc = u.row, u.col
+    if Unit_GetCurrentCell ~= nil then
+        local gr, gc = Unit_GetCurrentCell(source.from_handle)
+        if gr ~= nil then cr, cc = gr, gc end
+    end
+    return Path_Find(cr, cc, row, col, Unit_PathBlockedFn(source.from_handle)), true
 end
 
 function Place_BboxInBounds(row, col, w, h)
@@ -155,7 +161,13 @@ function Place_IsOwnZoneMove(source, row, col)
     if Battle_IsCellInOwnZone == nil then return false end
     local u = Unit_GetByHandle and Unit_GetByHandle(source.from_handle) or nil
     if u == nil then return false end
-    return Battle_IsCellInOwnZone(u.row, u.col) and Battle_IsCellInOwnZone(row, col)
+    -- 2026-06-14 用户：移动中按"当前视觉格"判己方区(非 walk 目标);非移动=row/col。
+    local cr, cc = u.row, u.col
+    if Unit_GetCurrentCell ~= nil then
+        local gr, gc = Unit_GetCurrentCell(source.from_handle)
+        if gr ~= nil then cr, cc = gr, gc end
+    end
+    return Battle_IsCellInOwnZone(cr, cc) and Battle_IsCellInOwnZone(row, col)
 end
 
 -- ============ 落手统一流程 ============

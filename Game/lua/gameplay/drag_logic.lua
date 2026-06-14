@@ -87,12 +87,9 @@ function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
                 if Feedback_VibrateReject ~= nil then Feedback_VibrateReject() end
                 return  -- Drag_State.source 仍 nil，后续 OnDragMove/End 自动 no-op
             end
-            -- 2026-06-14 用户：移动中的单位也能被再拖 → 先停下当前行走(snap 回逻辑格=walk 目标),再进入拖拽。
-            -- 落手时若落新格 → 正常 instant/walk(即"先停下来然后再移动")；停在抓取时,语义清晰。
-            if u.moving and Unit_StopWalk ~= nil then
-                Unit_StopWalk(src_id)
-                u = (Unit_GetByHandle and Unit_GetByHandle(src_id)) or u
-            end
+            -- 2026-06-14 用户：鼠标【按下】不改变卡片任何状态 → 移动中的单位被再拖时【继续走】(不停)。
+            --   拖拽中按它"当前视觉格"动态算路径(Place_GetUnitMovePath→Unit_GetCurrentCell);
+            --   松手(OnDragEnd)才停在当前格 + 移到新目标(= 先停下再移动)。此处刻意不动 u.moving / 位置。
             -- 批2 (2026-06-14)：施法前摇态单位不可拖（释技中位置锁定，拖走会丢落点/动画错位）
             if u.cast_state ~= nil then
                 print(string.format("[drag] 拒绝起拖: handle=%d 施法前摇中", src_id))
@@ -366,6 +363,15 @@ end
 
 function Battle_OnDragEnd(sx, sy)
     if Drag_State.source == nil then return end
+    -- 2026-06-14 用户：松手(释放)时才改变卡片状态。若拖的是【移动中】单位 → 此刻先停在它"当前视觉格"
+    --   (按下时没停、一直在走),后续 eval/resolve 都从当前格算 = "先停下来再移动";拖回当前格即原地停。
+    do
+        local _s = Drag_State.source
+        if _s.kind == "unit_field" and _s.from_handle and _s.from_handle > 0 and Unit_StopWalk ~= nil then
+            local _u = Unit_GetByHandle and Unit_GetByHandle(_s.from_handle) or nil
+            if _u ~= nil and _u.moving then Unit_StopWalk(_s.from_handle) end
+        end
+    end
     -- T203：拖拽结束统一恢复源 unit 头顶血量条（unit 已销毁时 BattleBridge 内自动 silent no-op）
     if Drag_State.source.kind == "unit_field"
         and Drag_State.source.from_handle

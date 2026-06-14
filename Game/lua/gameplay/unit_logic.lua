@@ -750,6 +750,22 @@ function Unit_StopWalk(handle)
     return true
 end
 
+-- 2026-06-14 用户：拖拽中按卡片"当前格"动态算路径。
+-- 移动中单位 row/col = walk 目标(占格先行转移),真实位置要读 transform(C# Battle_GetUnitCell,只读不停);
+-- 非移动 → 直接 row/col。返回 r, c(单位不存在返回 nil)。
+function Unit_GetCurrentCell(handle)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil then return nil end
+    if u.moving and Battle_GetUnitCell ~= nil then
+        local cid = Battle_GetUnitCell(handle)
+        if cid ~= nil and cid >= 0 then
+            local cols = (GridState_State and GridState_State.cols) or 10
+            return math.floor(cid / cols) + 1, (cid % cols) + 1
+        end
+    end
+    return u.row, u.col
+end
+
 -- ============ 受伤（被攻击）============
 
 -- attacker_handle: 0 = 无攻击者（buff DOT 等）
