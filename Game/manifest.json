@@ -1,6 +1,6 @@
 {
-  "version": "20260614-182512",
-  "generated_at": "2026-06-14T18:25:12",
+  "version": "20260614-184157",
+  "generated_at": "2026-06-14T18:41:57",
   "files": [
     {"path": "art/atlas/_example_hero_lv_bu.xml.disabled", "hash": "f65dc051d3e25edb74645deacd9b48b7", "size": 3393},
     {"path": "art/bg/chapter_10_yiling_fire.jpg", "hash": "1a4d8cea4aac63332598751812146d68", "size": 129838},
@@ -3166,7 +3166,7 @@
     {"path": "lua/gameplay/place_logic.lua", "hash": "bdaf4da89513578d938544168159ae69", "size": 28187},
     {"path": "lua/gameplay/skill_runtime.lua", "hash": "7ee9e458ce6dabe5496e0826d7db8591", "size": 44258},
     {"path": "lua/gameplay/unit_inspect.lua", "hash": "905d5ebc08c6f4038f5b5d176360c135", "size": 3863},
-    {"path": "lua/gameplay/unit_logic.lua", "hash": "872e455123f1d6f09f3a71fb28e89995", "size": 43428},
+    {"path": "lua/gameplay/unit_logic.lua", "hash": "f62ebb28250e026d85d1f7b922d85a16", "size": 44484},
     {"path": "lua/main.lua", "hash": "dbfce214dc7086b7efa00ddff7323111", "size": 2293},
     {"path": "lua/managers/battle_manager.lua", "hash": "ca701c2eb2a8662b465d72cf5281a739", "size": 37507},
     {"path": "lua/managers/bond_manager.lua", "hash": "e96151c969d2322a60100121ccc07793", "size": 7425},

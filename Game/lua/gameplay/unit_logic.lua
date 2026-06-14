@@ -718,20 +718,35 @@ function Unit_OnWalkArrived(handle)
     if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, "idle") end
 end
 
--- 2026-06-14 用户：移动中的单位也能被再拖 / 双击回收 → 先"停下当前行走"。
--- 逻辑格(row/col)在 Unit_WalkTo 起步时已转移到 walk 目标 → snap 回 row/col = 停在"它正要去的那格";
--- 清 moving + 递增 walk_seq(作废在途 watchdog 与 GridMover 迟到回调) + Battle_SetWorldPosition(停 GridMover) + 切 idle。幂等。
+-- 2026-06-14 用户：移动中的单位被再拖 / 双击回收 → 停在【当前视觉格】(不回 walk 目标!)。
+-- 坑(用户纠正):逻辑 row/col 在 Unit_WalkTo 起步时已转移到 walk 目标 → 旧实现 snap 回 row/col = 瞬移到目标(错)。
+-- 正解:C# Battle_GetUnitCellAndStop 读 transform 当前格 + 停 GridMover → 返回 cellId;
+--   Unit_MoveTo 把占格/row/col 从 walk 目标转移到当前格 + snap(=停在它走到一半的那格,后续从此格重算移动)。
+-- 递增 walk_seq 作废在途 watchdog/GridMover 迟到回调。幂等(非 moving 直接返回)。
 function Unit_StopWalk(handle)
     local u = Unit_State.unit_by_handle[handle]
     if u == nil then return false end
     if not u.moving then return true end
-    u.moving = nil
-    u.walk_seq = (u.walk_seq or 0) + 1
-    if Battle_SetWorldPosition ~= nil and Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil then
-        Battle_SetWorldPosition(handle, Battle_CellToWorldX(u.row, u.col), Battle_CellToWorldY(u.row, u.col))
+    u.walk_seq = (u.walk_seq or 0) + 1   -- 作废在途 watchdog / GridMover 迟到回调
+    local cur_r, cur_c = u.row, u.col     -- 兜底=逻辑格(桥不可用时)
+    if Battle_GetUnitCellAndStop ~= nil then
+        local cid = Battle_GetUnitCellAndStop(handle)   -- 读当前视觉格 cellId + 停 GridMover
+        if cid ~= nil and cid >= 0 then
+            local cols = (GridState_State and GridState_State.cols) or 10
+            cur_r = math.floor(cid / cols) + 1
+            cur_c = (cid % cols) + 1
+        end
+    end
+    -- 占格/row/col 从 walk 目标转移到当前格(Unit_MoveTo:清自占→检 free→占新→snap 视觉→moving=nil)。
+    -- 当前格被占(罕见并发)→ Unit_MoveTo 失败,兜底:仅清 moving + snap 回逻辑格(保持有效占位)。
+    if not Unit_MoveTo(handle, cur_r, cur_c) then
+        u.moving = nil
+        if Battle_SetWorldPosition ~= nil and Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil then
+            Battle_SetWorldPosition(handle, Battle_CellToWorldX(u.row, u.col), Battle_CellToWorldY(u.row, u.col))
+        end
     end
     if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, "idle") end
-    print(string.format("[unit] stop walk handle=%d snap@(%d,%d)", handle, u.row, u.col))
+    print(string.format("[unit] stop walk handle=%d @当前格(%d,%d)", handle, u.row, u.col))
     return true
 end
 
