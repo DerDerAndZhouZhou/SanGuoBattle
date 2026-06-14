@@ -111,3 +111,5 @@ int	Enum_SKILL_EFFECT	Enum_TARGET_TYPE	float	int	float	float	string	string	int	f
 586	etDamage	ttAroundCenter	2	0	1.3	0			1	0	0
 587	etHeal	ttLowestHpAlly	0	0	0.20	0			1	0	0
 588	etDamage	ttAroundCenter	2	0	1.3	0			1	0	0
+590	etDamage	ttAroundCenter	1.5	0	1.0	0			1	0	0
+591	etStun	ttAllEnemies	0	0	0	2.0			1	0	0

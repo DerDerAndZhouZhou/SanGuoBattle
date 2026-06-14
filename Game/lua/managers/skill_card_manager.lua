@@ -7,8 +7,8 @@
 --   - SkillCard_Add(skill_id, n) 加卡（rogue 奖励发放调）
 --   - SkillCard_GetAll() 返回当前持有列表（UI poll）
 --   - SkillCard_Cast(skill_id, target_row, target_col) 释放一张
---       按 skill.cast_target 判断 cell / none，调既有 Skill_Run* 接口；
---       若运行时未就位 → 退化为发事件，等待 attack_logic 实现接管。
+--       统一走 Skill_Cast(0, skill_id, hint)（v2 批4 退役 effect_json 旧路径）；
+--       9003 营帐回血无 etype → Skill_Cast 返 false → 落硬编码 Camp 回血兜底。
 --
 -- 命名约定（CLAUDE.md §6）：
 --   - SkillCard_* 全局
@@ -91,31 +91,17 @@ function SkillCard_Cast(skill_id, target_row, target_col)
         return false
     end
 
-    -- 查 skill.txt 取 cast_target
-    local row = nil
-    if CS ~= nil and CS.HeroDefense ~= nil and CS.HeroDefense.Config ~= nil then
-        row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("skill", "id", tostring(skill_id))
-    end
-    local target = row and Row_GetInt(row, "cast_target", 0) or 0   -- 0=tNone 1=tCell 2=tEnemy
-
-    -- 调既有运行时（如果存在），不存在则发事件等业务接管
+    -- v2 批4 (2026-06-14)：统一走 Skill_Cast(caster_handle=0 技能卡无施法者, target_hint)。
+    --   9001/9002 已迁 effect_ids(591/590) → Skill_Cast 返 true → handled，不走 fallback；
+    --   9003 营帐回血无 etype → effect_ids 空 → Skill_Cast 返 false → 落硬编码 fallback。
     local handled = false
-    if target == 1 then
-        if Skill_RunAtCell ~= nil then
-            Skill_RunAtCell(skill_id, target_row or 0, target_col or 0)
-            handled = true
-        end
-    else
-        if Skill_RunGlobal ~= nil then
-            Skill_RunGlobal(skill_id)
-            handled = true
-        end
+    if Skill_Cast ~= nil then
+        local hint = (target_row and target_col) and { row = target_row, col = target_col } or nil
+        local ok, started = pcall(Skill_Cast, 0, skill_id, hint)
+        handled = (ok and started == true)
     end
     if not handled then
-        -- 退化：发事件 + 简化兜底（9003 救援令 → 营帐 +50% maxhp）
-        if Event_Emit ~= nil then
-            Event_Emit("SkillCardCastFallback", skill_id, target, target_row or 0, target_col or 0)
-        end
+        -- 9003 救援令 → 营帐 +50% maxhp（营帐回血无对应 etype，保留硬编码兜底）
         if skill_id == 9003 and Camp_State ~= nil then
             local heal = math.floor((Camp_State.max_hp or 300) * 0.5)
             Camp_State.hp = math.min((Camp_State.hp or 0) + heal, Camp_State.max_hp or 300)
@@ -124,20 +110,11 @@ function SkillCard_Cast(skill_id, target_row, target_col)
             end
             print(string.format("[skill_card] fallback heal: camp.hp → %d/%d", Camp_State.hp, Camp_State.max_hp))
         end
-        if skill_id == 9001 and Event_Emit ~= nil then
-            -- 复用既有 buff 通道（rogue buff 中 freeze_all_enemies 已在 attack/enemy 端 listen）
-            Event_Emit("FreezeAllEnemies", 2.0)
-            print("[skill_card] fallback freeze all 2s")
-        end
-        if skill_id == 9002 and Event_Emit ~= nil then
-            Event_Emit("ThunderAtCell", target_row or 0, target_col or 0, 1.5)
-            print(string.format("[skill_card] fallback thunder at (%d,%d)", target_row or 0, target_col or 0))
-        end
     end
 
     rec.count = rec.count - 1
     if Event_Emit ~= nil then Event_Emit("SkillCardCast", skill_id, target_row or 0, target_col or 0) end
-    print(string.format("[skill_card] cast id=%d target=%d remain=%d", skill_id, target, rec.count))
+    print(string.format("[skill_card] cast id=%d remain=%d", skill_id, rec.count))
     return true
 end
 

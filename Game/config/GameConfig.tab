@@ -58,7 +58,6 @@ result_title_fail	string	营帐失守	失败结算页标题
 revive_title	string	营地危急！	失败复活面板标题
 revive_desc	string	看广告召唤援军：营地恢复 50% 生命 + 全屏清场	失败复活面板说明文案
 dmg_shape_mul	string	{"asPoint":1.0,"asLine":0.7,"asArea":0.5,"asAround":0.5}	攻击形状→单目标到手伤害系数，§4.3
-skill_dmg_pct	string	{"1":0.5,"2":0.5,"3a":0.5,"3b":1.0,"4":1.0}	梯度→技能伤害%（3a紫主50%/3b橙主100%），§5.3
 card_buy_lv_mul	json	{"1":1,"2":2,"3":4}	卡片购买等级倍率(Phase4)
 hero_lv_hp_mul	json	{"1":1.0,"2":1.8,"3":3.24}	武将升级HP倍率 v2批2 2b §C ×1.8/级
 hero_lv_atk_mul	json	{"1":1.0,"2":1.5,"3":2.25}	武将升级ATK倍率 v2批2 2b §C ×1.5/级
