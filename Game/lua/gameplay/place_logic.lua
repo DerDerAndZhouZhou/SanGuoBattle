@@ -91,7 +91,8 @@ function Place_EvalCell(row, col, source)
 
     -- R2 玩家移动（2026-06-11，块2.2）：场上单位移动到空目标格必须存在可达路径（绕其它单位）→ 否则 red。
     -- 仅 1×1 自由移动单位适用（升级/合成等相交场景不走寻路，保持即时）。
-    if #intersected == 0 then
+    -- 2026-06-14 用户设计：己方区内移动=瞬间换位(不走路)→ 不需可达路径,直接放行;跨区/非己方才需路径。
+    if #intersected == 0 and not Place_IsOwnZoneMove(source, row, col) then
         local p, applicable = Place_GetUnitMovePath(source, row, col)
         if applicable and p == nil then return 4 end
     end
@@ -144,6 +145,19 @@ function Place_BboxInOwnZone(row, col, w, h)
     return true
 end
 
+-- 2026-06-14 用户设计：判定本次拖拽是否"己方区内移动"(场上单位 + 源格&目标格都在己方区)。
+--   true → 瞬间换位(Unit_MoveTo / Unit_SwapCells,不走路、不需可达路径);
+--   false(跨区 / 非己方区的卡) → 走路移动(Unit_WalkTo + 寻路,块2.2)。
+-- 仅 unit_field(场上单位)适用;背包部署(inventory)是"直接放入"不走本判定。
+function Place_IsOwnZoneMove(source, row, col)
+    if source == nil or source.kind ~= "unit_field" then return false end
+    if source.from_handle == nil or source.from_handle == 0 then return false end
+    if Battle_IsCellInOwnZone == nil then return false end
+    local u = Unit_GetByHandle and Unit_GetByHandle(source.from_handle) or nil
+    if u == nil then return false end
+    return Battle_IsCellInOwnZone(u.row, u.col) and Battle_IsCellInOwnZone(row, col)
+end
+
 -- ============ 落手统一流程 ============
 
 -- 2026-05-20 用户拍板：落手流程大幅简化
@@ -190,6 +204,16 @@ function Place_Resolve(row, col, source)
                 if ok then return true end
                 -- 颜色模型无候选 → 落到下面 ReplaceAll
             end
+        end
+    end
+
+    -- 2026-06-14 用户设计：己方区内 拖到 已占格(升级/合成都不成立) → 两单位"换位置"(swap,瞬间),不入背包。
+    if #intersected == 1 and Place_IsOwnZoneMove(source, row, col)
+        and Unit_SwapCells ~= nil and source.from_handle and source.from_handle ~= 0 then
+        if Unit_SwapCells(source.from_handle, intersected[1]) then
+            if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
+            print(string.format("[place] 己方区换位 swap: %d <-> %d @ (%d,%d)", source.from_handle, intersected[1], row, col))
+            return true
         end
     end
 
@@ -273,9 +297,13 @@ function Place_Direct(row, col, source)
     -- unit_field 拖拽：移动（删原 → 新 spawn）
     if source.kind == "unit_field" and source.from_handle and source.from_handle ~= 0 then
         local from_h = source.from_handle
-        -- R2 玩家移动（2026-06-11，块2.2）：空格目标 → 沿路径行走（非瞬移）。
-        -- Unit_WalkTo 内部：可达 → 占格先行转移 + GridMover 行走 → true；
-        -- 不可达 → false（eval 已显红，这里兜底拒绝 → 单位原地不动）。
+        -- 2026-06-14 用户设计：己方区内移动 = 瞬间换位(Unit_MoveTo);跨区/非己方 = 沿路径走(Unit_WalkTo,块2.2)。
+        if Place_IsOwnZoneMove(source, row, col) then
+            if Unit_MoveTo and Unit_MoveTo(from_h, row, col) then return true end
+            -- 瞬移失败(目标被占等;eval 通常已挡)→ 落到走路兜底
+        end
+        -- R2 玩家移动（2026-06-11，块2.2）：跨区/非己方空格目标 → 沿路径行走（非瞬移）。
+        -- Unit_WalkTo 内部：可达 → 占格先行转移 + GridMover 行走 → true；不可达 → false（eval 已显红，兜底拒绝）。
         if Unit_WalkTo ~= nil then
             return Unit_WalkTo(from_h, row, col)
         end

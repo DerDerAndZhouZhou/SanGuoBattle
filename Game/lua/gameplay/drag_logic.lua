@@ -585,6 +585,8 @@ end
 -- 路径与 eval 同源（Place_GetUnitMovePath），eval=red(不可达) 时本函数不会被画（state~=3 早退）。
 function Drag_DrawMovePath(source, row, col, state)
     if state ~= 3 or Battle_SetCellHighlight == nil or Place_GetUnitMovePath == nil then return end
+    -- 2026-06-14 用户设计：己方区内移动=瞬间换位,无途经路径 → 不画黄路径(只光标目标格显绿)。
+    if Place_IsOwnZoneMove ~= nil and Place_IsOwnZoneMove(source, row, col) then return end
     local p, applicable = Place_GetUnitMovePath(source, row, col)
     if not applicable or p == nil or #p < 2 then return end
     local drawn = {}

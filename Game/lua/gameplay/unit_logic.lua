@@ -607,6 +607,30 @@ function Unit_MoveTo(handle, new_row, new_col, skip_snap)
     return true
 end
 
+-- 2026-06-14 用户设计：己方区内两个 1×1 单位"互相拖拽换位置"——占格表对调 + 各自 snap 视觉(瞬间,不走路)。
+-- 仅 1×1(可移动卡全 1×1);任一在移动中则拒绝。Place_Resolve 在"己方区内拖到已占格且不可升级/合成"时调。
+function Unit_SwapCells(ha, hb)
+    if ha == nil or hb == nil or ha == hb then return false end
+    local a = Unit_State.unit_by_handle[ha]
+    local b = Unit_State.unit_by_handle[hb]
+    if a == nil or b == nil then return false end
+    if (a.width or 1) ~= 1 or (a.height or 1) ~= 1 or (b.width or 1) ~= 1 or (b.height or 1) ~= 1 then return false end
+    if a.moving or b.moving then return false end
+    local ar, ac, br, bc = a.row, a.col, b.row, b.col
+    -- 占格表对调（1×1 各占一格）
+    Unit_State.cells_occupied[Unit_Cell_Key(ar, ac)] = hb
+    Unit_State.cells_occupied[Unit_Cell_Key(br, bc)] = ha
+    a.row, a.col = br, bc
+    b.row, b.col = ar, ac
+    a.moving = nil; b.moving = nil
+    -- snap 视觉到各自新格（瞬移=取消行走）
+    if Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil and Battle_SetWorldPosition ~= nil then
+        Battle_SetWorldPosition(ha, Battle_CellToWorldX(br, bc), Battle_CellToWorldY(br, bc))
+        Battle_SetWorldPosition(hb, Battle_CellToWorldX(ar, ac), Battle_CellToWorldY(ar, ac))
+    end
+    return true
+end
+
 -- ============ R2 玩家移动：沿路径行走（2026-06-11，设计块2.2）============
 
 -- 寻路 blocked 判定：排除 self_handle 自己的占位，其余单位占的格不可通行。
