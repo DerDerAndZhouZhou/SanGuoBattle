@@ -1,6 +1,6 @@
 {
-  "version": "20260614-134356",
-  "generated_at": "2026-06-14T13:43:56",
+  "version": "20260614-150548",
+  "generated_at": "2026-06-14T15:05:48",
   "files": [
     {"path": "art/atlas/_example_hero_lv_bu.xml.disabled", "hash": "f65dc051d3e25edb74645deacd9b48b7", "size": 3393},
     {"path": "art/bg/chapter_10_yiling_fire.jpg", "hash": "1a4d8cea4aac63332598751812146d68", "size": 129838},
@@ -3143,8 +3143,8 @@
     {"path": "config/random_pool.tab", "hash": "b0047cded420b4a4b34c321873c28ed1", "size": 2656},
     {"path": "config/script_formula.tab", "hash": "8ded9c6e84c2b934e6ddf033b11b120b", "size": 1041},
     {"path": "config/sfx.tab", "hash": "c79cc5a9e1ab9bc51ac9f9c72fed901a", "size": 1259},
-    {"path": "config/skill.tab", "hash": "45a9ed3ba7fb3f28a6db769757b25ea1", "size": 8345},
-    {"path": "config/skill_effect.tab", "hash": "40c1511e9b8c8039df7f915d074678f2", "size": 6347},
+    {"path": "config/skill.tab", "hash": "f5f4f4d34514f6a959f0fecfd715b582", "size": 8445},
+    {"path": "config/skill_effect.tab", "hash": "b729cb4fd0aac6b41f43b27b2ca09558", "size": 6357},
     {"path": "config/soldier_unlock.tab", "hash": "bbda889f5fc3a73cb09b06c0283a61c7", "size": 443},
     {"path": "config/task_def.tab", "hash": "feb62c23bccf99c169e1d21c2dab3a58", "size": 1141},
     {"path": "config/trait_synergy.tab", "hash": "d2944de9e1179bdf4a2448e63c341fa7", "size": 792},
