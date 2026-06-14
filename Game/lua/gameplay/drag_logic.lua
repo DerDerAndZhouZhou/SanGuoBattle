@@ -526,23 +526,24 @@ end
 
 -- ============ 全场 / bbox 高亮（调 Battle_SetCellHighlight）============
 
--- 2026-06-14 Q2/块1.5：拖卡片(inventory)放置时,单元格"静息"高亮 = 可放置区(己方区非营帐)淡绿(3),否则 base(0)。
---   块1.5 三色语义:绿=合法落点(部署/移动目标)、黄=移动途经路径、红=非法 → 部署区用绿,黄只留给移动路径(不再撞色)。
---   仅 inventory/card_inventory 拖拽显示满场可放置绿;场上单位 relocate(unit_field) 不显(保 R2 途经路径黄)。
---   拖拽中各处"清回静息态"统一调本函数(避免淡绿被光标走过 punch 成洞);drag end 必 Broadcast(0) 全清(行~399)→无残留。
+-- 2026-06-14 用户最终设计：拖卡片(inventory)放置时,单元格"静息"高亮 = 可放置"区域"(己方区非营帐)淡黄(1),否则 base(0)。
+--   高亮区分(用户拍板):黄=可放置"区域"(部署范围提示,满场) / 绿=光标当前"目标格"(确切落点,Place_EvalCell→bbox 显绿) / 红=非法。
+--   即"黄=哪里能放、绿=放这一格",两色同屏区分开。移动(unit_field)的途经路径也用黄(同属"范围"语义,与部署不同时出现)。
+--   仅 inventory/card_inventory 拖拽显示满场可放置黄;场上单位 relocate(unit_field) 不显(走 R2 途经路径黄 + 目标格绿)。
+--   拖拽中各处"清回静息态"统一调本函数(避免淡黄被光标走过 punch 成洞);drag end 必 Broadcast(0) 全清(行~399)→无残留。
 function Drag_CellRestState(r, c)
     local s = Drag_State.source
     if s == nil then return 0 end
     if s.kind ~= "inventory" and s.kind ~= "card_inventory" then return 0 end
     local in_camp = (Battle_IsCellInCamp ~= nil) and Battle_IsCellInCamp(r, c) or false
     if in_camp then return 0 end
-    if Battle_IsCellInOwnZone ~= nil then return Battle_IsCellInOwnZone(r, c) and 3 or 0 end
-    return 3   -- 无三区 API 时回退:非营帐即可放(旧全场行为)
+    if Battle_IsCellInOwnZone ~= nil then return Battle_IsCellInOwnZone(r, c) and 1 or 0 end
+    return 1   -- 无三区 API 时回退:非营帐即可放(旧全场行为)
 end
 
 -- 广播全场高亮态。
--- state_enum: 0=none(清回 base), 1=可放置区"满场提示模式"(块1.5:部署合法点→painted 绿3), 2=darkYellow, 3=green, 4=red
--- 2026-06-14 Q2/块1.5:拖卡 begin 调 1 → 己方区非营帐刷淡绿(部署合法落点);场上单位 relocate begin 调 0(黄只留给移动途经路径,不撞色)。
+-- state_enum: 0=none(清回 base), 1=可放置"区域"满场提示(用户设计:部署范围→painted 黄1,区别于目标格的绿), 2=darkYellow, 3=green, 4=red
+-- 2026-06-14 用户设计:拖卡 begin 调 1 → 己方区非营帐刷淡黄(可放置"区域"提示);光标"目标格"由 bbox 转绿(黄区域/绿目标 区分);relocate begin 调 0(走移动途经路径黄+目标绿)。
 function Drag_BroadcastHighlight(state_enum)
     if Battle_SetCellHighlight == nil then return end
     -- 审查 G：GridState 未初始化时 rows/cols=0（Lua 0 为 truthy，`or` 兜底是死分支）→ 显式 <=0 兜底 8×10
@@ -555,13 +556,13 @@ function Drag_BroadcastHighlight(state_enum)
             if state_enum == 0 then
                 Battle_SetCellHighlight(r, c, 0)
             elseif state_enum == 1 then
-                -- 可放置区域 = 己方区非营帐格 淡绿(块1.5 绿=合法落点,满场提示);有三区 API 用之,否则回退非营帐即亮
+                -- 可放置"区域" = 己方区非营帐格 淡黄(用户设计:黄=可放置区域,区别于光标目标格的绿);有三区 API 用之,否则回退非营帐即亮
                 local in_camp = (Battle_IsCellInCamp ~= nil) and Battle_IsCellInCamp(r, c) or false
                 local placeable
                 if in_camp then placeable = false
                 elseif Battle_IsCellInOwnZone ~= nil then placeable = Battle_IsCellInOwnZone(r, c)
                 else placeable = true end
-                Battle_SetCellHighlight(r, c, placeable and 3 or 0)
+                Battle_SetCellHighlight(r, c, placeable and 1 or 0)
             end
         end
     end
