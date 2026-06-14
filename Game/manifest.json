@@ -1,6 +1,6 @@
 {
-  "version": "20260614-153406",
-  "generated_at": "2026-06-14T15:34:06",
+  "version": "20260614-155646",
+  "generated_at": "2026-06-14T15:56:46",
   "files": [
     {"path": "art/atlas/_example_hero_lv_bu.xml.disabled", "hash": "f65dc051d3e25edb74645deacd9b48b7", "size": 3393},
     {"path": "art/bg/chapter_10_yiling_fire.jpg", "hash": "1a4d8cea4aac63332598751812146d68", "size": 129838},
@@ -3133,7 +3133,7 @@
     {"path": "config/grid.tab", "hash": "79f7fc3eeb4d6bf0b0ac94bb436b5869", "size": 573},
     {"path": "config/hero_synergy.tab", "hash": "da4a09c26facba16746f0791534fd915", "size": 790},
     {"path": "config/lane.tab", "hash": "7895005ab10e03234ac96170ce5fec63", "size": 3485},
-    {"path": "config/level.tab", "hash": "4c831801e5cd4a9bd4266a20b6a830b1", "size": 4858},
+    {"path": "config/level.tab", "hash": "458e0da4da1b35ddd65d638ab4061adf", "size": 4870},
     {"path": "config/merge_rule.tab", "hash": "64af80941220d9a8ee50dee1f716dca5", "size": 499},
     {"path": "config/monster.tab", "hash": "e7a3c31ea8f7d6df00e413a574df40cc", "size": 22872},
     {"path": "config/monster_ai.tab", "hash": "00005f2350283e7bde991599412ca79f", "size": 813},
@@ -3144,7 +3144,7 @@
     {"path": "config/script_formula.tab", "hash": "8ded9c6e84c2b934e6ddf033b11b120b", "size": 1041},
     {"path": "config/sfx.tab", "hash": "c79cc5a9e1ab9bc51ac9f9c72fed901a", "size": 1259},
     {"path": "config/skill.tab", "hash": "bac8b66912e17c7b5269f3049060a51d", "size": 9608},
-    {"path": "config/skill_effect.tab", "hash": "1ebc0d437923d361117c311460c61bb3", "size": 6216},
+    {"path": "config/skill_effect.tab", "hash": "a396e35a96e665ca05eb40596d4a6196", "size": 6219},
     {"path": "config/soldier_unlock.tab", "hash": "bbda889f5fc3a73cb09b06c0283a61c7", "size": 443},
     {"path": "config/task_def.tab", "hash": "feb62c23bccf99c169e1d21c2dab3a58", "size": 1141},
     {"path": "config/trait_synergy.tab", "hash": "d2944de9e1179bdf4a2448e63c341fa7", "size": 792},
