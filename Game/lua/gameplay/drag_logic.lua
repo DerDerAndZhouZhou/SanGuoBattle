@@ -87,11 +87,11 @@ function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
                 if Feedback_VibrateReject ~= nil then Feedback_VibrateReject() end
                 return  -- Drag_State.source 仍 nil，后续 OnDragMove/End 自动 no-op
             end
-            -- R2 (2026-06-11)：行走中的单位不可再拖（占格已先行转移到目标格，再拖语义混乱）
-            if u.moving then
-                print(string.format("[drag] 拒绝起拖: handle=%d 正在移动中", src_id))
-                if Feedback_VibrateReject ~= nil then Feedback_VibrateReject() end
-                return
+            -- 2026-06-14 用户：移动中的单位也能被再拖 → 先停下当前行走(snap 回逻辑格=walk 目标),再进入拖拽。
+            -- 落手时若落新格 → 正常 instant/walk(即"先停下来然后再移动")；停在抓取时,语义清晰。
+            if u.moving and Unit_StopWalk ~= nil then
+                Unit_StopWalk(src_id)
+                u = (Unit_GetByHandle and Unit_GetByHandle(src_id)) or u
             end
             -- 批2 (2026-06-14)：施法前摇态单位不可拖（释技中位置锁定，拖走会丢落点/动画错位）
             if u.cast_state ~= nil then

@@ -541,9 +541,10 @@ end
 function Unit_RecallToStash(handle)
     local u = Unit_State.unit_by_handle[handle]
     if u == nil then return false end
-    if u.moving then
-        print("[unit] recall rejected: moving handle=" .. tostring(handle))
-        return false
+    -- 2026-06-14 用户：移动中也能双击回背包 → 先停下当前行走,再回收(不再拒绝)
+    if u.moving and Unit_StopWalk ~= nil then
+        Unit_StopWalk(handle)
+        u = Unit_State.unit_by_handle[handle] or u
     end
     if u.state == "die" or (u.hp or 0) <= 0 then return false end
     if u.is_building or Unit_GetKind(u.npc_id) >= 2 then
@@ -715,6 +716,23 @@ function Unit_OnWalkArrived(handle)
         Battle_SetWorldPosition(handle, Battle_CellToWorldX(u.row, u.col), Battle_CellToWorldY(u.row, u.col))
     end
     if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, "idle") end
+end
+
+-- 2026-06-14 用户：移动中的单位也能被再拖 / 双击回收 → 先"停下当前行走"。
+-- 逻辑格(row/col)在 Unit_WalkTo 起步时已转移到 walk 目标 → snap 回 row/col = 停在"它正要去的那格";
+-- 清 moving + 递增 walk_seq(作废在途 watchdog 与 GridMover 迟到回调) + Battle_SetWorldPosition(停 GridMover) + 切 idle。幂等。
+function Unit_StopWalk(handle)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil then return false end
+    if not u.moving then return true end
+    u.moving = nil
+    u.walk_seq = (u.walk_seq or 0) + 1
+    if Battle_SetWorldPosition ~= nil and Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil then
+        Battle_SetWorldPosition(handle, Battle_CellToWorldX(u.row, u.col), Battle_CellToWorldY(u.row, u.col))
+    end
+    if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, "idle") end
+    print(string.format("[unit] stop walk handle=%d snap@(%d,%d)", handle, u.row, u.col))
+    return true
 end
 
 -- ============ 受伤（被攻击）============
