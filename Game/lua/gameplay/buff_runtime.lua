@@ -181,8 +181,10 @@ function Buff_ClearBySourceHandle(src_handle)
         local i = 1
         while i <= #list do
             local rec = list[i]
-            if rec.source_handle == src_handle then
-                if rec.rollback_fn ~= nil then pcall(rec.rollback_fn) end  -- 有 rollback 的（罕见，永续光环多为聚合式）跑一次还原
+            -- 激活批3：只清「永续光环」(end_time==math.huge) 的 source 匹配记录；
+            --   临时 debuff/buff（有限 end_time）应走完自己时长，不随施法者离场提前清。
+            if rec.source_handle == src_handle and rec.end_time == math.huge then
+                if rec.rollback_fn ~= nil then pcall(rec.rollback_fn) end  -- 永续聚合读取式多无 rollback，有则跑
                 table.remove(list, i)
             else
                 i = i + 1

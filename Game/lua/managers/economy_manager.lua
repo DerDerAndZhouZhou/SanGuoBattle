@@ -169,17 +169,18 @@ end
 -- 简化版：按 monster_type 给定默认值（drop.txt 详查 Agent B 已填）
 function Economy_OnEnemyKill(monster_row)
     if monster_row == nil then return end
-    local mtype = Row_GetString(monster_row, "monster_type", "mtGrunt")
+    -- 修bug(2026-06-14)：monster_type 是 Enum_MONSTER_TYPE → Row_GetString 返「int 字符串形式」("4")，旧 ==\"mtBoss\" 永不命中 → 精英/Boss 经验恒落默认 5（gold 被 kill_gold 覆盖侥幸无感，exp 真坏）。改 tonumber 按 int 比对。
+    local mt = tonumber(Row_GetString(monster_row, "monster_type", "0")) or 0
     local gold, exp = 8, 5
-    if     mtype == "mtGrunt"    then gold, exp = math.random(6, 10),  math.random(3, 6)
-    elseif mtype == "mtFast"     then gold, exp = math.random(6, 10),  math.random(3, 6)
-    elseif mtype == "mtTank"     then gold, exp = math.random(12, 18), math.random(8, 12)
-    elseif mtype == "mtElite"    then gold, exp = math.random(20, 30), math.random(15, 25)
-    elseif mtype == "mtBoss"     then gold, exp = math.random(80, 120), math.random(80, 150)
-    elseif mtype == "mtMiniBoss" then gold, exp = math.random(40, 60), math.random(30, 50)
-    elseif mtype == "mtMegaBoss" then gold, exp = math.random(150, 200), math.random(150, 250)
-    elseif mtype == "mtRanged"   then gold, exp = math.random(10, 14), math.random(6, 10)
-    elseif mtype == "mtFlying"   then gold, exp = math.random(12, 16), math.random(8, 12)
+    if     mt == 0  then gold, exp = math.random(6, 10),   math.random(3, 6)    -- mtGrunt
+    elseif mt == 1  then gold, exp = math.random(6, 10),   math.random(3, 6)    -- mtFast
+    elseif mt == 2  then gold, exp = math.random(12, 18),  math.random(8, 12)   -- mtTank
+    elseif mt == 3  then gold, exp = math.random(20, 30),  math.random(15, 25)  -- mtElite
+    elseif mt == 4  then gold, exp = math.random(80, 120), math.random(80, 150) -- mtBoss
+    elseif mt == 11 then gold, exp = math.random(40, 60),  math.random(30, 50)  -- mtMiniBoss
+    elseif mt == 12 then gold, exp = math.random(150, 200),math.random(150, 250)-- mtMegaBoss
+    elseif mt == 5  then gold, exp = math.random(10, 14),  math.random(6, 10)   -- mtRanged
+    elseif mt == 6  then gold, exp = math.random(12, 16),  math.random(8, 12)   -- mtFlying
     end
     -- Phase4：monster.kill_gold（已按类型填值）优先覆盖 gold；exp 仍按类型 random
     local kg = Row_GetInt and Row_GetInt(monster_row, "kill_gold", 0) or 0
@@ -192,7 +193,7 @@ function Economy_OnEnemyKill(monster_row)
     else
         gold = math.max(1, math.floor(gold + 0.5))
     end
-    Economy_AddGold(gold, "kill_" .. mtype)
+    Economy_AddGold(gold, "kill_" .. tostring(mt))
     Economy_AddExp(exp)
 end
 

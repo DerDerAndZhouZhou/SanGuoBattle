@@ -399,7 +399,9 @@ function Enemy_Spawn(monster_id, lane_id, level_id, modifier)
     Event_Emit(Events.ENEMY_SPAWNED, handle, monster_id)
 
     -- Boss 入场表现：屏震 + sfx
-    if enemy.monster_type == "mtBoss" or enemy.monster_type == "mtMegaBoss" then
+    -- 修bug(2026-06-14)：monster_type 是 Enum int 字符串("4"/"12")，旧 ==\"mtBoss\" 永不命中=Boss 从不屏震。改 tonumber。
+    local _mt = tonumber(enemy.monster_type)
+    if _mt == 4 or _mt == 12 then
         if Feedback_ScreenShakeGlobal ~= nil then
             Feedback_ScreenShakeGlobal()
         end

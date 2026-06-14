@@ -126,6 +126,8 @@ function Skill_Cast(caster_handle, skill_id, target_hint)
             aim_type      = (Row_GetInt and Row_GetInt(srow, "aim_type", 2)) or 2,
             projectile_key = (Row_GetString and Row_GetString(srow, "projectile_key", "")) or "",
             targets       = {},
+            -- 激活批3：on_kill 叠层缩放快照（Skill_OnKill 前置 caster._kill_stack_scale；ctx 入闭包存活前摇）
+            kill_stack_scale = (caster and caster._kill_stack_scale) or 1,
         }
         -- 批2 五段式：[2]起手 —— 选落点/目标快照 + 进施法态 + 播 cast_anim/cast_vfx/预警圈，
         -- 排 cast_time 后 [3]投放（Skill_OnCastRelease）。无施法者(技能卡)直接结算（无前摇）。
@@ -223,11 +225,30 @@ function Skill_OnAttackHit(caster_handle)
     Skill_DispatchTrigger(caster_handle, unit.skill_ids, "on_attack")
 end
 
+-- on_kill 滚雪球叠层 cap 表（占位，可后挪 GameConfig）：skill_id → 最高层数。不在表=扁平不叠层（取高刷新）。
+Skill_OnKillStackCap = Skill_OnKillStackCap or { [355] = 7, [367] = 5 }
+
 -- [A.3] 击杀触发（普攻致死帧；attack_logic.Attack_ApplyDamageWithSnap 调）
 function Skill_OnKill(caster_handle)
     local unit = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(caster_handle) or nil
     if unit == nil then return end
+    -- 激活批3：叠层技按击杀次数递增 scale（cap 封顶）→ caster._kill_stack_scale，Skill_Cast 闭包快照入 ctx。
+    unit.kill_stacks = unit.kill_stacks or {}
+    if unit.skill_ids ~= nil then
+        for _, sid in ipairs(unit.skill_ids) do
+            local cap = Skill_OnKillStackCap[sid]
+            if cap ~= nil then
+                local srow = Skill_GetRow and Skill_GetRow(sid)
+                if srow and (Row_GetString and Row_GetString(srow, "trigger", "")) == "on_kill" then
+                    local s = math.min(cap, (unit.kill_stacks[sid] or 0) + 1)
+                    unit.kill_stacks[sid] = s
+                    unit._kill_stack_scale = s
+                end
+            end
+        end
+    end
     Skill_DispatchTrigger(caster_handle, unit.skill_ids, "on_kill")
+    unit._kill_stack_scale = nil
 end
 
 -- [A.4] 受击战法（受击且存活；unit_logic.Unit_TakeDamage 调）
@@ -605,7 +626,10 @@ function SkillEffect_Heal(erow, ctx)
         return
     end
     for _, h in ipairs(targets) do
-        local cm = (h and (h.max_hp or h.maxhp)) or SKILL_BASE_DMG   -- 受体 max_hp，守卫 nil
+        -- 修bug(2026-06-14)：ctx.targets 是 handle(数字)非 unit 表 → 须 Unit_GetByHandle 解析再读 max_hp
+        --   (旧 h.max_hp 索引数字会报错 → 治疗恒失效;batch2 max_hp% 改动当时只 code-verify 未直测)
+        local tu = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(h) or nil
+        local cm = (tu and (tu.max_hp or tu.maxhp)) or SKILL_BASE_DMG
         local heal = math.floor(cm * mul)
         if heal <= 0 then
             -- skip：无效目标
@@ -727,9 +751,12 @@ end
 function SkillEffect_BuffAtkSpd(erow, ctx)
     local val = (Row_GetFloat and Row_GetFloat(erow, "value", 0)) or 0
     local dur = (Row_GetFloat and Row_GetFloat(erow, "duration", 5.0)) or 5.0
+    -- 激活批3：on_kill 叠层缩放（第 s 层=单层值×s；非 on_kill 时 scale=1 无影响）。同名取高归并自然保留最高层。
+    val = val * ((ctx and ctx.kill_stack_scale) or 1)
     print(string.format("[fx:BuffAtkSpd] +%.0f%% dur=%.1f", val * 100, dur))
     for _, h in ipairs(ctx.targets or {}) do
-        Buff_Add(h, 9, val, dur, nil, 0, "fx:BuffAtkSpd")
+        -- 激活批3：传 source_handle=ctx.caster_handle → on_deploy 永续光环可被 Buff_ClearBySourceHandle(施法者) 清
+        Buff_Add(h, 9, val, dur, nil, 0, "fx:BuffAtkSpd", ctx.caster_handle)
     end
 end
 
@@ -760,7 +787,9 @@ function SkillEffect_Shield(erow, ctx)
     for _, h in ipairs(ctx.targets or {}) do
         local hp = val
         if val > 0 and val < 1 then
-            local cm = (h and (h.max_hp or h.maxhp)) or 0   -- 受体 max_hp，守卫 nil
+            -- 修bug(2026-06-14)：h 是 handle 非 unit 表 → Unit_GetByHandle 解析再读 max_hp(同 Heal)
+            local tu = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(h) or nil
+            local cm = (tu and (tu.max_hp or tu.maxhp)) or 0
             hp = math.floor(cm * val)
         end
         if hp > 0 then Unit_AddShield(h, hp, dur) end
@@ -784,7 +813,8 @@ function SkillEffect_DamageAmp(erow, ctx)
     local dur = (Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0
     print(string.format("[fx:DamageAmp] %+.0f%% dur=%.1f targets=%d", val * 100, dur, #(ctx.targets or {})))
     for _, h in ipairs(ctx.targets or {}) do
-        Buff_Add(h, 14, val, dur, nil, 0, "fx:DamageAmp")
+        -- 激活批3：传 source_handle → on_deploy 永续减伤光环可被施法者离场清
+        Buff_Add(h, 14, val, dur, nil, 0, "fx:DamageAmp", ctx.caster_handle)
     end
 end
 
