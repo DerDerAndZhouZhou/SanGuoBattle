@@ -1,6 +1,3 @@
-# monster_ai.txt - 怪物 AI 类型（v3 AI 独立）
-# 8 AI 类型，对应 planner-levels §3.3
-
 ai_id	name	behavior	speed_modifier	pathfinding_tag	description
 int	string	string	float	string	string
 

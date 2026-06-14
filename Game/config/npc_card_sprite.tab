@@ -1,14 +1,4 @@
-# npc_card_sprite.txt - 背包卡图键映射表（2026-05-20 新增 / 用户拍板）
-#
-# 目的：背包卡片显示与战场/拖拽显示用不同图片：
-#   - 战场显示 + 拖拽 ghost：走 npc.txt `sprite_key`（按 occupy 占位格出图，正式美术 256×192 起步）
-#   - 背包卡显示：走本表 `card_sprite_key`（独立 PNG，可用更大/更精细的卡面立绘）
-# 未在本表注册的 npc_id → 背包卡退回 sprite_key 的 idle_0 兜底（与历史行为兼容）
-#
-# 路径约定：card_sprite_key 直接给资源根相对路径（不带 art/ 前缀），如 `unit/spearman_card`、`hero/guan_yu_card`。
-
 npc_id	card_sprite_key
 int	string
 
 NPC ID	背包卡图键
-# 数据行（正式美术按需逐项填入；空表 = 全部走 sprite_key 兜底）

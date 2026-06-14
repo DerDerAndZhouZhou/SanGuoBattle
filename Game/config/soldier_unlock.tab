@@ -1,7 +1,3 @@
-# soldier_unlock.txt - 兵种解锁表
-# 关 1 解锁刀盾兵(2) / 关 2 工兵(4) / 关 3 术士(5) / 关 4 谋士(6) / 关 5 羁绊系统
-# default_unlocked: 默认开局已有的兵种 ID 列表
-
 key	value_type	value	note
 string	string	string	string
 

@@ -1,8 +1,3 @@
-# drop.txt - 怪物掉落表
-# drop_table_id 对应 monster.txt drop_table_id
-# 1=grunt/fast / 2=elite/精英 / 3=武将怪 / 4=mini_boss / 5=boss
-# 数值参考 planner-numbers §3.2
-
 drop_table_id	gold_min	gold_max	gold_avg	loot_pool_json	xp_drop_min	xp_drop_max
 int	int	int	int	json	int	int
 				[]		

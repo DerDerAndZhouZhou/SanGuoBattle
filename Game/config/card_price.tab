@@ -1,0 +1,8 @@
+rarity	buy_base	recycle_ratio	buyable	recyclable	note
+Enum_RARITY	int	float	bool	bool	string
+rRare	0	0	false	true	-
+稀有度	购买基价	回收比例	可购买	可回收	说明
+rRare	28	0.60	true	true	蓝(第四)
+rEpic	55	0.70	true	true	紫(第三)
+rLegend	80	0.80	true	true	橙(第二)
+rMythic	-1	1.00	false	false	红(第一)只合成,禁回收防套利

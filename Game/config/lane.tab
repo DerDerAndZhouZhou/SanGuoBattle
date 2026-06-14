@@ -1,8 +1,3 @@
-# lane.txt - 寻路 lane 表（2026-05-22 修复：补全 1001-1020 每关 3 lane）
-# waypoints_json: [[col,row],...] 从右往左；col 13 = 网格外入场点（cols=12）
-# wave.txt 用 lane 1/2/3 → 本表必须为 20 关每关定义 3 条 lane
-# 【关键】C# ResolveWaypointsForLane 找不到 lane 会返回空 waypoints → EnemyMover 怪原地不动 → 波次卡死
-# waypoints row 是基准，C# 按 spawn_row 平移整条路径（T212）；营帐点 C# 替换为营帐真实坐标
 level_id	lane_id	lane_type	waypoints_json	spawn_x_offset	spawn_y_jitter	lane_color_debug
 int	int	Enum_LANE_TYPE	json	float	float	string
 			[]

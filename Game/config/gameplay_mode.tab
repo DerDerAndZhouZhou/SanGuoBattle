@@ -1,18 +1,8 @@
-# gameplay_mode.txt - 玩法模式表（T195/T196 设计 / 2026-05-21）
-# 模式 1：快速通关 — 全格解锁 / 抽 10 张 / 怪血量低 / 金币奖励高 / 可重打
-# 模式 2：PVE 竞技 — preset 解锁 / 抽 5 张 / 怪血量高 / 局内可加 3 卡 / 时间排行 / 单通
-# 模式 3：组队 PVE — 同 mode 2 + 联机（网络功能延后）
-# 模式 4：PVP — 同 mode 2 + 对抗（网络功能延后）
-#
-# grid_unlock_mode: full=所有 cell 初始解锁；preset=按 grid.txt init_unlocked_cells；config=按 level 自定义
-# refreshable_in_battle: 是否允许局内通过按钮再抽 N 张（mode 2 用，不洗背包，append in_battle_refresh_add_n 张）
-# cell_visual_style (T202): transparent=cell 全透明（mode 1 普通，看不到格子）；unlocked_shown=unlocked cell alpha=0.35 显出，unlocking 中 alpha 0→0.35 线性渐变
-
-id	name	draw_count	monster_hp_mul	monster_count_mul	monster_speed_mul	gold_drop_mul	elite_rate	refresh_cost	refreshable_in_battle	in_battle_refresh_add_n	repeatable	grid_unlock_mode	time_ranking	cell_visual_style
-int	string	int	float	float	float	float	float	int	bool	int	bool	string	bool	string
-0		5	1.0	1.0	1.0	1.0	0.0	15	false	0	false	preset	false	transparent
-模式ID	名称	抽卡张数	怪HP乘子	怪数量乘子	怪速度乘子	金币掉落乘子	精英率	刷新费用	局内可刷新	局内刷新加卡数	可重打	网格解锁模式	时间排行	格子视觉样式
-1	快速通关	10	0.85	1.0	1.0	1.2	0.05	7	false	0	true	full	false	transparent
-2	PVE竞技	5	2.0	1.0	1.0	1.0	0.3	15	true	3	true	preset	true	unlocked_shown
-3	组队PVE	5	1.0	1.0	1.0	1.0	0.1	15	false	0	false	preset	false	unlocked_shown
-4	PVP	5	1.0	1.0	1.0	1.0	0.0	15	false	0	false	preset	false	unlocked_shown
+id	name	draw_count	monster_hp_mul	monster_count_mul	monster_speed_mul	gold_drop_mul	elite_rate	refresh_cost	refreshable_in_battle	in_battle_refresh_add_n	repeatable	time_ranking	cell_visual_style
+int	string	int	float	float	float	float	float	int	bool	int	bool	bool	string
+0		5	1.0	1.0	1.0	1.0	0.0	15	false	0	false	false	transparent
+模式ID	名称	抽卡张数	怪HP乘子	怪数量乘子	怪速度乘子	金币掉落乘子	精英率	刷新费用	局内可刷新	局内刷新加卡数	可重打	时间排行	格子视觉样式
+1	快速通关	10	0.85	1.0	1.0	1.2	0.05	7	false	0	true	false	transparent
+2	PVE竞技	5	2.0	1.0	1.0	1.0	0.3	15	true	3	true	true	unlocked_shown
+3	组队PVE	5	1.0	1.0	1.0	1.0	0.1	15	false	0	false	false	unlocked_shown
+4	PVP	5	1.0	1.0	1.0	1.0	0.0	15	false	0	false	false	unlocked_shown

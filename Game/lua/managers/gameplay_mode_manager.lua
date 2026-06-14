@@ -32,13 +32,12 @@ function Mode_Init(mode_id)
     Mode_State.current = row
 
     local name = (Row_GetString and Row_GetString(row, "name", "?")) or "?"
-    print(string.format("[mode] init mode_id=%d name=%s draw=%d hp_mul=%.2f count_mul=%.2f gold_mul=%.2f grid_unlock=%s",
+    print(string.format("[mode] init mode_id=%d name=%s draw=%d hp_mul=%.2f count_mul=%.2f gold_mul=%.2f",
         Mode_State.current_id, name,
         Mode_GetInt("draw_count", 5),
         Mode_GetFloat("monster_hp_mul", 1.0),
         Mode_GetFloat("monster_count_mul", 1.0),
-        Mode_GetFloat("gold_drop_mul", 1.0),
-        Mode_GetString("grid_unlock_mode", "preset")))
+        Mode_GetFloat("gold_drop_mul", 1.0)))
 end
 
 -- ============ Getter（带 default fallback）============
@@ -74,7 +73,6 @@ function Mode_GetMonsterSpeedMul() return Mode_GetFloat("monster_speed_mul", 1.0
 function Mode_GetGoldDropMul()     return Mode_GetFloat("gold_drop_mul",     1.0) end
 function Mode_GetDrawCount()       return Mode_GetInt(  "draw_count",        5) end
 function Mode_GetRefreshCost()     return Mode_GetInt(  "refresh_cost",      15) end
-function Mode_GetGridUnlockMode()  return Mode_GetString("grid_unlock_mode", "preset") end
 function Mode_GetEliteRate()       return Mode_GetFloat("elite_rate",        0.0) end
 function Mode_IsRefreshableInBattle() return Mode_GetBool("refreshable_in_battle", false) end
 function Mode_GetInBattleRefreshAddN() return Mode_GetInt("in_battle_refresh_add_n", 0) end

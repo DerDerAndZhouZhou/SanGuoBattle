@@ -88,44 +88,36 @@ end
 
 function Camp_TickRegen()
     if not Camp_State.ready then return end
-    if Camp_State.hp <= 0 then return end
-    if Camp_State.regen <= 0 then return end
-    if Camp_State.hp >= Camp_State.max_hp then return end
-    Camp_State.hp = math.min(Camp_State.hp + Camp_State.regen, Camp_State.max_hp)
-    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+    if (Camp_State.regen or 0) <= 0 then return end
+    -- R1e：回血走基地格（单一血量源）；满血/已亡则跳过
+    if GridState_GetBaseHp == nil or GridState_GetBaseMaxHp == nil then return end
+    local hp, maxhp = GridState_GetBaseHp("own"), GridState_GetBaseMaxHp("own")
+    if hp <= 0 or hp >= maxhp then return end
+    if GridState_RefillBase ~= nil then GridState_RefillBase("own", hp + Camp_State.regen) end
 end
 
 -- ============ 受伤 ============
 
--- 怪到达营地时调（C# EnemyMover 调 Lua 全局 Battle_OnEnemyReachCamp(handle, atk) → battle_manager 转给本表）
+-- R1e (2026-06-10)：基地血量已迁到 grid_state 己方基地目标格（单一真相源 Base_State.left）。
+-- 本函数保留为受伤反馈门面（怪 reach 末点 / 近战 仍调它），实际扣血+失败分流路由到 GridState_DamageBase('own')。
 function Camp_TakeDamage(dmg)
-    if not Camp_State.ready then return end
-    if Camp_State.hp <= 0 then return end
     dmg = math.floor(dmg or 0)
     if dmg <= 0 then return end
-    Camp_State.hp = math.max(0, Camp_State.hp - dmg)
-    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+    if GridState_IsBaseAlive ~= nil and not GridState_IsBaseAlive("own") then return end
     Event_Emit("CampDamaged", dmg)
-    -- 触觉 + 屏震反馈（红色受伤）
-    if Feedback_RedDenied ~= nil then
-        Feedback_RedDenied()
-    end
-    if Camp_State.hp <= 0 then
-        print("[camp] camp hp == 0 → battle failed")
-        if Battle_OnFailed ~= nil then
-            Battle_OnFailed("camp_destroyed")
-        end
-    end
+    if Feedback_RedDenied ~= nil then Feedback_RedDenied() end
+    if GridState_DamageBase ~= nil then GridState_DamageBase("own", dmg) end  -- 内部扣 Base_State + hp<=0→Battle_OnFailed
 end
 
 -- 营帐回血（技能 9003 救援令 / 后续治疗类技能用）。封顶 max_hp。
 function Camp_Heal(amount)
-    if not Camp_State.ready then return end
-    if Camp_State.hp <= 0 then return end
     amount = math.floor(amount or 0)
     if amount <= 0 then return end
-    Camp_State.hp = math.min(Camp_State.max_hp or 1, Camp_State.hp + amount)
-    Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
+    if GridState_IsBaseAlive ~= nil and not GridState_IsBaseAlive("own") then return end
+    -- R1e：回血路由到己方基地格（单一血量源）
+    if GridState_RefillBase ~= nil and GridState_GetBaseHp ~= nil then
+        GridState_RefillBase("own", GridState_GetBaseHp("own") + amount)
+    end
 end
 
 -- ============ 升级 ============
@@ -166,6 +158,7 @@ function Camp_TryUpgrade()
     Camp_Reload_FromConfig()
     -- 升级后回满血
     Camp_State.hp = Camp_State.max_hp
+    Camp_SyncBaseMaxHp(true)  -- R1e：同步基地格 max_hp + 回满
     print(string.format("[camp] upgrade to lv=%d hp=%d/%d aura=%d cost=%d",
         Camp_State.level, Camp_State.hp, Camp_State.max_hp, Camp_State.aura_range, cost))
     Event_Emit("CampUpgraded", Camp_State.level, Camp_State.max_hp)
@@ -196,11 +189,27 @@ function Camp_IsInAura(row, col)
     return col >= base_col and (col - base_col) <= Camp_State.aura_range
 end
 
+-- R1e：升级后同步己方基地格 max_hp（配置上限增长）+ 按需回满（base 未就位时跳过）。
+function Camp_SyncBaseMaxHp(refill_full)
+    if Base_State == nil or (Base_State.left_max_hp or 0) <= 0 then return end
+    Base_State.left_max_hp = Camp_State.max_hp
+    local newhp = refill_full and Camp_State.max_hp or math.min(Base_State.left_hp or 0, Camp_State.max_hp)
+    if GridState_RefillBase ~= nil then GridState_RefillBase("own", newhp) end
+end
+
 -- 营地查询接口（给 attack_logic / unit_logic 用）
-function Camp_GetHp() return Camp_State.hp or 0 end
-function Camp_GetMaxHp() return Camp_State.max_hp or 1 end
+-- R1e：基地血量真相在 grid_state 己方基地格（Base_State.left）；base 未就位时回退 Camp_State.hp（init 期）
+local function _base_ready() return Base_State ~= nil and (Base_State.left_max_hp or 0) > 0 end
+function Camp_GetHp()
+    if _base_ready() and GridState_GetBaseHp ~= nil then return GridState_GetBaseHp("own") end
+    return Camp_State.hp or 0
+end
+function Camp_GetMaxHp() return Camp_State.max_hp or 1 end  -- 配置上限（= Base_State.left_max_hp 镜像源）
 function Camp_GetLevel() return Camp_State.level or 1 end
-function Camp_IsAlive() return (Camp_State.hp or 0) > 0 end
+function Camp_IsAlive()
+    if _base_ready() and GridState_IsBaseAlive ~= nil then return GridState_IsBaseAlive("own") end
+    return (Camp_State.hp or 0) > 0
+end
 
 -- ============ Phase 2 Task 2.6：营帐升级（camp_level.txt 驱动） ============
 -- 与 Camp_TryUpgrade（camp.txt 全战场参数升级）并列：
@@ -237,6 +246,7 @@ function Camp_Upgrade()
     Camp_State._base_hp = Camp_State._base_hp or Camp_State.max_hp or 300
     Camp_State.max_hp = math.floor(Camp_State._base_hp * hp_mul)
     Camp_State.hp = math.min(Camp_State.hp or Camp_State.max_hp, Camp_State.max_hp)
+    Camp_SyncBaseMaxHp(false)  -- R1e：基地格 max_hp 随升级增长（hp 不回满）
     Event_Emit("CampUpgraded", next_lv, Camp_State.max_hp)
     Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
     return true, next_lv, "升级成功"
@@ -258,4 +268,14 @@ function Camp_GetUpgradeInfo()
         gacha_boost   = Row_GetInt(row, "gacha_legendary_boost", 0),
         reward_boost  = Row_GetInt(row, "levelup_reward_boost", 0),
     }
+end
+
+-- R1c (2026-06-10) 结构重设计·块1-D1.1：己方区列数 = 基地等级驱动（camp_level.own_zone_cols）
+-- 调用方：battle_manager.Battle_RefreshZones（init + CampUpgraded 时），接 GridMap.InitZones。
+-- 取值（各档列数）= 数值，留块5/R7；当前 camp_level.tab lv1=2/lv2=3/lv3=4 占位。
+function Camp_GetOwnZoneCols()
+    local lv = Camp_State.level or 1
+    local row = _LookupCampLevelRow(lv)
+    if row == nil then return 2 end  -- 兜底默认 2 列（与 GridMap.OwnZoneCols 默认一致）
+    return (Row_GetInt and Row_GetInt(row, "own_zone_cols", 2)) or 2
 end

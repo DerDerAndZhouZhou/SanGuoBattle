@@ -1,9 +1,3 @@
-# script_formula.txt - 脚本公式表（统一随机池门控引擎）
-# 设计文档：Docs/plans/2026-05-16-unified-pool-system.md 架构师 §1.2 / §2.1（Round 14 规格修订）
-# id 被 random_pool.txt 的 formula_list 子项引用；func_name 是 Lua 全局函数（script_formula.lua），ScriptFormula_Check 据此 _G[func_name] 派发。
-# Round 14：删 ret_kind 列（全 bool 硬门控，无软门控）。公式参数由 formula_list 子项的 p1/p2/p3 提供，公式从 ctx 读抽池上下文。
-# 求值语义：true → 进候选 / false → 出局。一行 formula_list 多公式 AND（全 true 才进候选）。
-
 id	func_name	note
 int	string	string
 0

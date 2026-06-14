@@ -1,11 +1,3 @@
-# chapter.txt - 20 章三国题材（v5 +3 字段 T233 / 2026-05-22）
-# 主题色:章 1=黄金 / 章 2=暗红 / 章 3=紫 / 章 4=蓝 / 章 5=橙红 / 6-20 各章自定
-# unlock_condition: json, {}=默认开放 / {"prev_chapter_clear":N}=需通关前章
-# Phase6-B (2026-06-01)：删 difficulty_mul / monster_hp_mul / monster_atk_mul 三列（死配置:spawn 从不读取）。
-#   怪物难度爬升已自含在 monster.tab raw HP/ATK 逐章递增；难度赏金走 level.difficulty_gold_mul（同曲线防死亡螺旋）。
-#   保留 monster_hero_ratio：该章怪物"武将类"出现占比（供 wave 编排参考）。
-# 章节 BGM bgm_id 101-120;章 1 沿用原 101
-
 id	name_cn	theme_color	unlock_condition	start_level_id	final_level_id	chapter_bgm_id	chapter_intro_text	chapter_finish_text	chapter_reward_pool_id	chapter_attribute_modifier	castle_skin	monster_hero_ratio
 int	string	string	json	int	int	int	string	string	int	json	string	float
 				{}						{}		0.1

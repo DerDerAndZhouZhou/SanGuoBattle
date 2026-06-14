@@ -15,11 +15,21 @@
 
 Feedback_State = Feedback_State or {
     ready = false,
+    -- 触觉震动总开关（2026-06-07）：微信 WebGL 包曾因缺 HapticBridge.jslib → 调 Device_Vibrate
+    --   触发 Emscripten abort（missing function）→ WXUncaughtException → 点/拖卡片必崩。
+    --   jslib 已补（Assets/Plugins/WebGL/HapticBridge.jslib），但需**重新出包**才生效。
+    --   在重新出包前先置 false：走 Lua 热更绕过崩溃（震动暂时不响，不影响玩）。
+    --   带 jslib 重新出包后把这里改回 true 即恢复真震动（纯 Lua 热更，无需再出包）。
+    haptic_enabled    = false,
     -- 触觉震动 4 档时长（ms），与 GameConfig.txt haptic_* 同步
     haptic_pickup_ms  = 10,
     haptic_green_ms   = 15,
     haptic_success_ms = 25,
     haptic_red_ms     = 5,
+    -- 屏幕震动(屏震)总开关（2026-06-07 排障）：用户要求关掉所有"震动/抖动反馈"做干净基线，
+    --   确认"整屏拉大缩小"脉冲与震动无关（脉冲实为微信画布层重缩放，见 findings.md）。
+    --   false = Boss入场/开波/拖红格/暴击 都不再抖相机。要恢复改回 true（纯 Lua 热更）。
+    shake_enabled     = false,
 }
 
 -- 飘字 type 枚举（与 DamageNumberManager.cs 内部 type 对齐）
@@ -74,13 +84,15 @@ function Feedback_Hit(handle, isCritical, isKill)
     if isKill then
         hit_type = HIT_TYPE_DIE
     elseif isCritical then
-        hit_type = HIT_TYPE_CRIT
+        -- shake 关闭时暴击降级为普通命中：C# 端 CRIT(type1) 会触发屏震+顿帧，NORMAL 只闪白
+        hit_type = Feedback_State.shake_enabled and HIT_TYPE_CRIT or HIT_TYPE_NORMAL
     end
     HitFeedback_Play(handle, hit_type)
 end
 
 -- 屏震（全局，无需 unit；用于拖拽红色态、Boss 入场、大招等）
 function Feedback_ScreenShakeGlobal()
+    if not Feedback_State.shake_enabled then return end  -- 见 Feedback_State.shake_enabled（排障期关屏震）
     if HitFeedback_Play == nil then return end
     HitFeedback_Play(0, HIT_TYPE_SCREEN_SHAKE)
 end
@@ -154,6 +166,7 @@ end
 
 -- 通用接口（ms 由业务定）
 function Feedback_Vibrate(ms)
+    if not Feedback_State.haptic_enabled then return end  -- 见 Feedback_State.haptic_enabled 注释：缺 jslib 时绕过崩溃
     if Device_Vibrate == nil then return end
     Device_Vibrate(ms or 15)
 end

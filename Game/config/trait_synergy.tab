@@ -1,0 +1,8 @@
+trait_id	name	tag_field	tag_value	break_n	effect	value	note
+int	string	string	string	int	string	float	string
+0	-	faction	shu	3	eAtkPct	0	-
+羁绊ID	名称	计数列	目标值	触发数	效果	数值	说明
+1	蜀汉同心	faction	shu	3	eAtkPct	0.10	蜀阵营3将+10%攻
+2	骑阵突袭	troop_type	ttCavalry	3	eAtkPct	0.12	骑兵3+12%攻
+3	盾墙坚壁	troop_type	ttShield	3	eHpPct	0.15	盾兵3+15%血
+4	弓阵齐射	troop_type	ttBow	3	eAtkSpdPct	0.12	弓兵3+12%攻速

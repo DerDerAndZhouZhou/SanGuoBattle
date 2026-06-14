@@ -1,14 +1,7 @@
-# buff.txt - 局内 3 选 1 buff 池（v3 新建，从 reward_pool 拆分，28 条目）
-# 4 阶 rarity 60/25/12/3 权重；首版 ≤30 条目避免选择过载
-# duration: -1=永久 / 0=立即 / >0=持续秒数
-# stackable: true=可多次叠加 / false=仅取最新
-# 三国主题：汉室复兴 / 赤壁火攻 / 八阵图 等
-
 id	name	type	rarity	effect_json	duration	stackable	description	requires_chapter
 int	string	string	Enum_RARITY	json	float	bool	string	int
 				{}				0
 BuffID	Buff名	Buff类型	稀有度	效果JSON	持续秒数	可叠加	说明	需求章节
-# ===== Common 17 条目（权重 60%）=====
 1001	汉室复兴-ATK+10%	atk_percent	rCommon	{"target":"all_ally","atk_mul":1.1}	-1	true	全场友军攻击+10%	0
 1002	兵甲坚牢-HP+15%	hp_percent	rCommon	{"target":"all_ally","hp_mul":1.15}	-1	true	全场友军 HP+15%	0
 1003	粮草-瞬间+50金	instant_gold	rCommon	{"add_gold":50}	0	false	立即获得 50 金币	0
@@ -26,7 +19,6 @@ BuffID	Buff名	Buff类型	稀有度	效果JSON	持续秒数	可叠加	说明	需
 1015	粮道无阻-击杀金币+15%	gold_drop_mul	rCommon	{"gold_drop_mul":1.15}	-1	false	击杀金币+15%	0
 1016	布防加固-减伤+5%	dmg_reduce	rCommon	{"target":"all_ally","dmg_reduce":0.05}	-1	true	全场友军受到伤害-5%	0
 1017	全速行军-移速+10%	speed_percent	rCommon	{"target":"all_ally","speed_mul":1.10}	-1	true	友军移速+10%（建筑无效）	0
-# ===== Rare 8 条目（权重 25%）=====
 2001	全场暴击+5%	crit_add	rRare	{"target":"all_ally","crit_add":0.05}	-1	true	全场友军暴击率+5%	0
 2002	刷新成本-3金	gold_econ	rRare	{"gacha_refresh_discount":3}	-1	false	抽卡刷新费用永久-3金	0
 2003	苦肉计-HP低于50%时ATK+30%	conditional_atk	rRare	{"target":"all_ally","hp_threshold":0.5,"atk_mul":1.3}	-1	false	HP<50% 时 ATK+30%	0
@@ -35,7 +27,6 @@ BuffID	Buff名	Buff类型	稀有度	效果JSON	持续秒数	可叠加	说明	需
 2006	风火轮-弹射+1次	bounce_count	rRare	{"target":"all_ally","bounce_add":1}	-1	true	全场弹射类技能+1次	0
 2007	草船借箭-瞬间获得1张稀有兵种	instant_card	rRare	{"card_id":"random_soldier","rarity":"rCommon","count":2}	0	false	立即获得2张随机1级兵种卡	0
 2008	八阵图-周围 ATK+20%	aura_buff	rRare	{"target":"adjacent_ally","atk_mul":1.20,"aoe_radius":2.5}	-1	false	友军周围 2.5 格 ATK+20%	0
-# ===== Epic 8 条目（权重 12%）=====
 3001	全场冰冻3秒	instant_freeze	rEpic	{"freeze_all_enemies":3.0}	0	false	全场敌人冰冻 3 秒	0
 3002	赤壁火攻-全场烧伤	instant_burn	rEpic	{"burn_dmg_per_sec":80,"burn_dur":5,"target":"all_enemy"}	0	false	全场敌人烧伤 5s	0
 3003	羁绊预激活	bond_trigger	rEpic	{"random_bond_effect":true}	-1	false	随机激活 1 个未达成羁绊	3
@@ -44,7 +35,6 @@ BuffID	Buff名	Buff类型	稀有度	效果JSON	持续秒数	可叠加	说明	需
 3006	赵子龙模式-下次合成必产Legend	guaranteed_synth	rEpic	{"next_synth_legend":true}	-1	false	下次合成必产 Legend	0
 3007	空城计-全场敌减速50%	instant_slow	rEpic	{"slow_all_enemies":0.5,"duration":8}	0	false	全场敌人减速 50% 持续 8s	0
 3008	瞬间获得橙卡	instant_card	rEpic	{"card_id":"random_legend","rarity":"rLegend","count":1}	0	false	立即获得 1 张随机 Legend 武将卡	0
-# ===== Mythic 3 条目（权重 3%）=====
 4001	桃园三结义	bond_trigger	rMythic	{"bond_id":1}	-1	false	瞬间激活桃园三结义羁绊	3
 4002	五虎上将	bond_trigger	rMythic	{"bond_id":2}	-1	false	瞬间激活五虎上将羁绊	4
 4003	卧龙凤雏	bond_trigger	rMythic	{"bond_id":3}	-1	false	瞬间激活卧龙凤雏羁绊	3

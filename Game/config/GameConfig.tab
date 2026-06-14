@@ -1,28 +1,13 @@
-# GameConfig.txt - 全局游戏配置（2026-05-06 新建）
-# 替代原各 MonoBehaviour 中 [SerializeField] 的非 GameObject 数值/字符串字段
-# 4 行表头格式：key / value_type / value / note，与 economy.txt 同构
-# value_type: int / float / string / bool
-
 key	value_type	value	note
 string	string	string	string
 
 键名	值类型	值	说明
-
-# ==== Audio ====
 audio_default_bgm_volume	float	1.0	默认 BGM 音量（AudioManager._bgmVolume 起始值）
 audio_default_sfx_volume	float	1.0	默认 SFX 音量（AudioManager._sfxVolume 起始值）
-
-# ==== Ad ====
 ad_rewarded_video_id	string	your_ad_unit_id	抖音激励视频广告位 ID（小游戏发布前替换为真 unitId）
-
-# ==== Main Menu Tabs ====
 tab_default	string	battle	主菜单默认 Tab
 tab_names	string	shop,hero,battle,castle,dungeon	主菜单 5 Tab 名（顺序对应 Tab_Shop/Hero/Battle/Castle/Dungeon tag）
-
-# ==== Main Menu Background ====
 main_menu_bg_key	string	main_menu_bg	主菜单背景图键（art/bg/{key}.png 或 .jpg；空字符串=不显示）
-
-# ==== v3 新增 - UI sortingOrder（9 项）====
 ui_sort_pause	int	300	暂停面板最高
 ui_sort_camp_detail	int	250	营地详情
 ui_sort_reward_choose	int	250	3 选 1 奖励
@@ -32,8 +17,6 @@ ui_sort_unit_detail	int	150	单位详情
 ui_sort_dmg_stats	int	100	伤害统计
 ui_sort_countdown_toast	int	50	大军压境通告
 ui_sort_battle_root	int	0	对局根 UI
-
-# ==== v3 新增 - 打击四件套 + 飘字（8 项）====
 damage_num_pool_size	int	150	飘字池大小
 damage_num_life	float	0.6	飘字寿命
 hit_flash_duration	float	0.08	闪白时长（80ms）
@@ -42,8 +25,6 @@ screen_shake_amp	float	5	屏震振幅（px）
 screen_shake_dur	float	0.15	屏震时长（150ms）
 knockback_distance	float	10	击退距离（px）
 knockback_dur	float	0.1	击退时长（100ms）
-
-# ==== v3 新增 - 拖拽参数（12 项）====
 drag_press_threshold_ms	int	180	长按阈值
 drag_move_threshold_px	float	8	位移短路阈值
 drag_magnetic_radius_cell	float	0.45	磁吸半径（cell）
@@ -56,43 +37,44 @@ haptic_green_ms	int	15	绿态触觉
 haptic_success_ms	int	25	成功触觉
 haptic_red_ms	int	5	红态触觉
 drag_state_lerp_ms	int	60	高亮态切换插值
-
-# ==== v3 新增 - 紧急区降速 ====
 speed_emergency_zone_cells	int	3	接近营帐紧急区列数
 speed_emergency_scale	float	0.5	紧急区降速倍率
-
-# ==== v3 新增 - 平台 ====
+unit_move_speed	float	1.0	场上单位拖动移动速度(世界单位/秒;2026-06-12 用户调慢 2.5→1.0 显行走)
 current_platform	string	douyin	平台 ID（douyin / wechat）
-
-# ==== v3 新增 - 首屏 + Boot ====
 boot_async_parallel	bool	true	并行 Boot
 config_streaming_load	bool	true	流式加载配置表
 boot_target_seconds	float	8.0	首屏目标秒数
 ad_recovery_dialog	bool	true	失败时弹激励视频复活
-
-# ==== v3 新增 - 性能上限 ====
 max_active_units	int	200	单局最大友军单位
 max_enemies	int	60	单局最大同屏敌人
 max_projectiles	int	30	单局最大投射物
 shadow_distance_cull_units	int	5	远距离阴影 cull 单位数
 dynamic_quality_downgrade_fps	int	25	低 FPS 阈值（< 25 触发降质量）
 vfx_max_total_particles	int	1000	VFXManager 全局活动 VFX 实例上限（v3 锁定 Step 6.5 Agent E）
-
-# ==== Step 11 性能优化（Agent G） ====
 culling_enabled	bool	true	屏外 culling + 血条距离剔除总开关（UnitView / EnemyMover）
 hp_bar_cull_check_interval	float	0.5	血条距离 cull 检查间隔（秒，UnitView Update）
-
-# ==== 核心循环 P0-3 结算页文案（2026-05-18）====
 result_title_victory	string	凯旋！	胜利结算页标题
 result_title_fail	string	营帐失守	失败结算页标题
 revive_title	string	营地危急！	失败复活面板标题
 revive_desc	string	看广告召唤援军：营地恢复 50% 生命 + 全屏清场	失败复活面板说明文案
-
-# ==== 数值体系 v5（2026-05-23，value-system-design §10.1 梯度数值常量）====
-atk_range_by_tier	string	{"1":2,"2":3,"3":3,"4":5}	梯度→远程基础射程（格），§3.1；近战不分梯度=1
 dmg_shape_mul	string	{"asPoint":1.0,"asLine":0.7,"asArea":0.5,"asAround":0.5}	攻击形状→单目标到手伤害系数，§4.3
-skill_aspd_step	string	{"1":0.2,"2":0.5,"3":0.8,"4":1.0}	梯度→技能提攻速倍率（5s buff，乘法），§5.3
 skill_dmg_pct	string	{"1":0.5,"2":0.5,"3a":0.5,"3b":1.0,"4":1.0}	梯度→技能伤害%（3a紫主50%/3b橙主100%），§5.3
-skill_trigger_rate	string	{"1":0.15,"2":0.2,"3":0.25,"4":-1}	梯度→技能触发率，梯度4用CD不用概率（-1 sentinel），§5.3
 card_buy_lv_mul	json	{"1":1,"2":2,"3":4}	卡片购买等级倍率(Phase4)
-hero_lv_attr_mul	json	{"1":1.0,"2":1.6,"3":2.56}	武将升级属性倍率 §5.5 ×1.6/级
+hero_lv_hp_mul	json	{"1":1.0,"2":1.8,"3":3.24}	武将升级HP倍率 v2批2 2b §C ×1.8/级
+hero_lv_atk_mul	json	{"1":1.0,"2":1.5,"3":2.25}	武将升级ATK倍率 v2批2 2b §C ×1.5/级
+anim_fps_default	float	12	默认动画帧率(walk/attack基础;越小越慢)
+anim_fps_idle	float	6	休闲动画帧率(慢)
+anim_fps_die	float	6	死亡动画帧率(慢)
+double_tap_window_ms	int	250	双击时间窗(ms,R3 GestureArbiter)
+double_tap_radius_px	float	20	双击两点距上限(px,R3 GestureArbiter)
+enemy_move_mode	string	grid	怪移动模式(grid=greedy网格步进/lane=旧lane直走回退,R6)
+bot_difficulty_mul	float	1.0	bot难度系数(hp/atk缩放,E3,数值R7调)
+bot_deploy_col	int	9	bot部署列(敌方区,R6)
+enemy_speed_scale	float	0.5	怪/bot移动速度全局缩放(2026-06-12 用户调慢显行走,数值R7)
+proj_speed_default	float	8	普攻投射物默认速度(世界单位/秒;替代硬编码8)
+proj_speed_stone	float	5	投石机弹体速度(慢,石弹感)
+proj_speed_bolt	float	12	连弩弹体速度(快)
+proj_key_default	string	arrow	普攻投射物缺省贴图key(state_seq无proj时回退)
+proj_muzzle_dx	float	0.3	投射物出生点相对单位前向偏移(格;flipX时取反)
+proj_muzzle_dy	float	0.6	投射物出生点相对单位上方偏移(格;手部高度)
+skill_haste_per_hit	float	0.5	普攻命中减CD秒数(攻得越快放得越快;批1c减CD hook读取)

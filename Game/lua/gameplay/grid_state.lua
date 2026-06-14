@@ -1,41 +1,47 @@
 -- Game/lua/gameplay/grid_state.lua
--- T194 (2026-05-21) — 网格三状态系统
+-- 网格单格血量系统 + 基地目标格（R1d 删逐格解锁；R1e 加基地目标格+单一血量源 2026-06-10）
 --
--- 职责：维护每个格子的运行时状态：
---   - hp / max_hp：单格生命值（grid.txt cell_hp，0=不可破坏）
---   - locked：是否锁住（init_unlocked_cells 之外的全锁）
---   - unlocking：解锁中（解锁卡放入后到 timer 结束）
---   - attackable：怪是否可攻击此格（grid.txt attackable，false=怪无视）
+-- 职责：
+--   - in-grid 单格：hp / max_hp（grid.tab cell_hp，0=不可破）/ attackable / is_camp
+--   - 基地目标格（块1-D1.3）：网格外 rows5-6、己方 col=0 / 敌方 col=cols+1，每侧 2 格 1 逻辑血量池。
+--     是【唯一基地血量真相源】（R1e 把 Camp_State.hp 整体迁来；城墙图 poll Base_State 切帧；
+--     怪打空己方基地=失败、打空敌方基地=胜利）。
 --
 -- 接口：
---   GridState_Init(grid_id)        Battle_OnSceneReady 调
---   GridState_GetCell(r, c)        → {hp, max_hp, locked, unlocking, attackable}
---   GridState_IsUnlocked(r, c)     格子是否完全解锁（!locked && !unlocking）
---   GridState_IsUnlocking(r, c)    格子是否解锁中
---   GridState_CanPlace(r, c, w, h) 放置判定（unlocking 状态拒绝 w>1 / h>1）
---   GridState_StartUnlock(r, c)    解锁卡放入后调（启 timer）
---   GridState_TakeDamage(r, c, d)  怪打格子时调
+--   GridState_Init(grid_id)              Battle_OnSceneReady 调（内含基地格注入；需 Camp_Init 先行供 max_hp）
+--   GridState_GetCell(r, c)              → cell（含基地格 marker）
+--   GridState_IsAttackable(r, c)         怪是否可攻击此格
+--   GridState_TakeDamage(r, c, d)        怪打格（基地格 → 路由 GridState_DamageBase）
+--   GridState_DamageBase(side, d)        基地受伤单一入口（side='own'/'enemy'；Camp_TakeDamage 重定向到此）
+--   GridState_GetBaseHp(side) / GetBaseMaxHp(side) / IsBaseAlive(side) / RefillBase(side, hp)
+--   Base_State.{left,right}_{hp,max_hp}  城墙 CampVisualController poll 读
 --
--- 命名约定：CLAUDE.md §6
---   GridState_* 全局 / GridState_State 幂等
+-- 命名约定：CLAUDE.md §6  GridState_* 全局 / GridState_State 幂等
 
 GridState_State = GridState_State or {
     rows = 0,
     cols = 0,
     cells = {},              -- {[key] = cell}
-    unlock_timers = {},      -- {[key] = timer_id}
-    cell_hp_cfg = 0,         -- grid.txt cell_hp 缓存
-    attackable_cfg = false,  -- grid.txt attackable 缓存
-    unlock_time_cfg = 0,     -- grid.txt unlock_time 缓存
+    cell_hp_cfg = 0,
+    attackable_cfg = false,
+    own_base_col = 0,        -- 己方基地格列（网格外左，col=0）
+    enemy_base_col = 0,      -- 敌方基地格列（网格外右，col=cols+1）
+    base_rows = { 5, 6 },    -- 基地目标格所占行（块1-D1.3：rows5-6；数值/可配留 R7）
 }
 
-local function _key(r, c) return r * 100 + c end
+-- 城墙图 poll 源 + 基地血量真相（R1e）。CampVisualController 读 left_*/right_*。
+Base_State = Base_State or {
+    left_hp = 0, left_max_hp = 0,    -- 己方基地（左）
+    right_hp = 0, right_max_hp = 0,  -- 敌方基地（右）
+}
+
+-- _key 余量 r*1000+c：基地格 col=0 / col=cols+1 与 in-grid（cols<1000）无碰撞
+local function _key(r, c) return r * 1000 + c end
 
 -- ============ 初始化 ============
 
 function GridState_Init(grid_id)
     GridState_State.cells = {}
-    GridState_State.unlock_timers = {}
 
     if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then
         print("[grid_state] ConfigBridge 不可用，跳过 init")
@@ -52,72 +58,57 @@ function GridState_Init(grid_id)
     GridState_State.cols = (Row_GetInt and Row_GetInt(row, "cols", 12)) or 12
     GridState_State.cell_hp_cfg = (Row_GetInt and Row_GetInt(row, "cell_hp", 0)) or 0
     GridState_State.attackable_cfg = (Row_GetBool and Row_GetBool(row, "attackable", false)) or false
-    GridState_State.unlock_time_cfg = (Row_GetFloat and Row_GetFloat(row, "unlock_time", 0)) or 0
 
-    -- 解析 init_unlocked_cells JSON：[[r,c],[r,c],...]
-    local unlocked_set = {}
-    local raw = (Row_GetString and Row_GetString(row, "init_unlocked_cells", "[]")) or "[]"
-    for r_str, c_str in string.gmatch(raw, "%[(%-?%d+)%s*,%s*(%-?%d+)%]") do
-        local r = tonumber(r_str)
-        local c = tonumber(c_str)
-        if r and c then unlocked_set[_key(r, c)] = true end
-    end
-
-    -- 营帐格固定视为已解锁（camp_rect=4,1,2,2 → 用 Row_GetIntArray 读 1-based Lua sequence）
+    -- 营帐格固定标记（v7 双基地在网格外 → camp_rect 置空 → in_camp 恒 false → 全格可部署）
     local arr = Row_GetIntArray and Row_GetIntArray(row, "camp_rect") or {}
     local cx = arr[1] or 0
     local cy = arr[2] or 0
     local cw = arr[3] or 0
     local ch = arr[4] or 0
 
-    -- T195：玩法模式 grid_unlock_mode='full' → 所有 cell 初始解锁
-    local unlock_all = (Mode_GetGridUnlockMode and Mode_GetGridUnlockMode()) == "full"
-
-    -- T200 修：Lua 项目整体 1-based（与 C# GridMap.Cells[1..Rows, 1..Cols] / lane waypoints / enemy_manager CAMP_R0=4 一致）
+    -- in-grid 1..Rows×1..Cols
     for r = 1, GridState_State.rows do
         for c = 1, GridState_State.cols do
-            -- v7 双基地在网格外 → camp_rect 置空 → in_camp 恒 false → 80 格全可部署
             local in_camp = (r >= cx and r < cx + cw and c >= cy and c < cy + ch)
-            local locked = (not unlocked_set[_key(r, c)]) and (not in_camp)
-            if unlock_all then locked = false end
             GridState_State.cells[_key(r, c)] = {
                 hp         = GridState_State.cell_hp_cfg,
                 max_hp     = GridState_State.cell_hp_cfg,
-                locked     = locked,
-                unlocking  = false,
                 attackable = GridState_State.attackable_cfg,
                 is_camp    = in_camp,
             }
         end
     end
 
-    print(string.format("[grid_state] init grid_id=%s rows=%d cols=%d cell_hp=%d attackable=%s unlock_time=%.1fs unlocked_init=%d unlock_mode=%s",
+    _init_base_cells()
+
+    print(string.format("[grid_state] init grid_id=%s rows=%d cols=%d cell_hp=%d attackable=%s base_hp=%d(own col=%d/enemy col=%d)",
         tostring(grid_id), GridState_State.rows, GridState_State.cols,
         GridState_State.cell_hp_cfg, tostring(GridState_State.attackable_cfg),
-        GridState_State.unlock_time_cfg,
-        (function() local n=0; for _ in pairs(unlocked_set) do n=n+1 end; return n end)(),
-        unlock_all and "full" or "preset"))
+        Base_State.left_max_hp, GridState_State.own_base_col, GridState_State.enemy_base_col))
 
-    -- T202 修：把所有 Lua state 已 unlock（locked=false 且非 camp）的 cell 同步到 C# CellView。
-    -- 统一覆盖两种模式：① full 模式下所有非 camp 92 cell 全 unlock；② preset 模式下仅 init_unlocked_cells 8 个 unlock。
-    -- 以前只在 unlock_all=true 时调，导致 preset 模式的 init_unlocked_cells 没在 C# 端 IsUnlocked=true（视觉灰）。
-    if Battle_UnlockCell ~= nil then
-        for r = 1, GridState_State.rows do
-            for c = 1, GridState_State.cols do
-                local cell = GridState_State.cells[_key(r, c)]
-                if cell ~= nil and (not cell.locked) and (not cell.is_camp) then
-                    Battle_UnlockCell(r, c)
-                end
-            end
-        end
-    end
-
-    -- T202：把玩法模式 cell_visual_style 推给 C# 端 CellView（mode 1 transparent / mode 2-4 unlocked_shown）
-    -- 必须在 Battle_UnlockCell 之后，否则 CellView 还是默认 transparent 样式，IsUnlocked=true 也看不见
+    -- T202：cell 视觉样式推 C#（R1d 保留；R1f 三区淡色复用）
     if Battle_SetGridVisualStyle ~= nil then
         local style = (Mode_GetCellVisualStyle and Mode_GetCellVisualStyle()) or "transparent"
         Battle_SetGridVisualStyle(style)
     end
+end
+
+-- 注入基地目标格（网格外 rows5-6，己方 col=0 / 敌方 col=cols+1，每侧 1 逻辑血量池）
+-- 基地 max_hp 取 camp.tab（Camp_GetMaxHp，配置驱动）；Camp_Init 先于 GridState_Init 故已就位。
+function _init_base_cells()
+    local maxhp = (Camp_GetMaxHp and Camp_GetMaxHp()) or 0
+    if maxhp <= 0 then maxhp = 300 end  -- 兜底（camp 未就位时）
+    GridState_State.own_base_col = 0
+    GridState_State.enemy_base_col = GridState_State.cols + 1
+
+    for _, r in ipairs(GridState_State.base_rows) do
+        GridState_State.cells[_key(r, GridState_State.own_base_col)] =
+            { attackable = true, is_camp = false, is_base = true, side = "own" }
+        GridState_State.cells[_key(r, GridState_State.enemy_base_col)] =
+            { attackable = true, is_camp = false, is_base = true, side = "enemy" }
+    end
+    Base_State.left_hp  = maxhp; Base_State.left_max_hp  = maxhp
+    Base_State.right_hp = maxhp; Base_State.right_max_hp = maxhp
 end
 
 -- ============ 查询 ============
@@ -126,85 +117,80 @@ function GridState_GetCell(r, c)
     return GridState_State.cells[_key(r, c)]
 end
 
-function GridState_IsUnlocked(r, c)
-    local cell = GridState_GetCell(r, c)
-    if cell == nil then return false end
-    return (not cell.locked) and (not cell.unlocking)
-end
-
-function GridState_IsUnlocking(r, c)
-    local cell = GridState_GetCell(r, c)
-    if cell == nil then return false end
-    return cell.unlocking == true
-end
-
 function GridState_IsAttackable(r, c)
     local cell = GridState_GetCell(r, c)
     if cell == nil then return false end
+    if cell.is_base then return GridState_IsBaseAlive(cell.side) end
     return cell.attackable == true and (cell.hp or 0) > 0
 end
 
--- 放置判定：解锁中的格子只允许 1×1 单格卡
--- 多占位卡（w>1 或 h>1）拒绝；其它情况看 cell 是否锁
-function GridState_CanPlace(r, c, w, h)
-    local cell = GridState_GetCell(r, c)
-    if cell == nil then return false end
-    if cell.locked then return false end
-    if cell.unlocking then
-        return (w == 1 and h == 1)
-    end
-    return true
+-- ============ 基地血量（单一真相源；Camp_State.hp 已迁此）============
+
+function GridState_GetBaseHp(side)
+    if side == "enemy" then return Base_State.right_hp or 0 end
+    return Base_State.left_hp or 0
 end
 
--- ============ 解锁流程 ============
-
--- 内部：完成解锁（cell.locked=false + 调 Battle_UnlockCell 同步 C# cell view）
-local function _finalize_unlock(r, c)
-    local cell = GridState_GetCell(r, c)
-    if cell == nil then return end
-    cell.unlocking = false
-    cell.locked = false
-    GridState_State.unlock_timers[_key(r, c)] = nil
-    if Battle_UnlockCell ~= nil then Battle_UnlockCell(r, c) end
-    if Event_Emit ~= nil then Event_Emit("GridCellUnlocked", r, c) end
+function GridState_GetBaseMaxHp(side)
+    if side == "enemy" then return Base_State.right_max_hp or 0 end
+    return Base_State.left_max_hp or 0
 end
 
--- 解锁卡放入后调。若 grid.txt unlock_time>0 → 进 unlocking 态 + 启 timer；
--- =0 → 立即解锁。内部统一调 Battle_UnlockCell 同步 C# 端 cell view。
-function GridState_StartUnlock(r, c)
-    local cell = GridState_GetCell(r, c)
-    if cell == nil then return false end
-    if not cell.locked then return false end   -- 已解锁
-    if cell.unlocking then return false end    -- 解锁中
+function GridState_IsBaseAlive(side)
+    return GridState_GetBaseHp(side) > 0
+end
 
-    local t = GridState_State.unlock_time_cfg
-    if t <= 0 then
-        _finalize_unlock(r, c)
-        return true
+-- 基地受伤单一入口（side='own'/'enemy'）。怪打基地（reach 末点 / 近战）全经此（Camp_TakeDamage 重定向）。
+-- 己方基地打空 = 玩家失败；敌方基地打空 = 胜利（通关现无玩家攻击敌基地的途径，留 R5/R6）。
+function GridState_DamageBase(side, dmg)
+    side = side or "own"
+    dmg = dmg or 0
+    if dmg <= 0 then return end
+    local is_enemy = (side == "enemy")
+    local hp = is_enemy and (Base_State.right_hp or 0) or (Base_State.left_hp or 0)
+    if hp <= 0 then return end
+    hp = math.max(0, hp - dmg)
+    local maxhp
+    if is_enemy then Base_State.right_hp = hp; maxhp = Base_State.right_max_hp
+    else Base_State.left_hp = hp; maxhp = Base_State.left_max_hp end
+
+    -- 事件（城墙 poll Base_State，不依赖此事件；emit 供未来订阅 + 飘字/反馈）
+    if Event_Emit ~= nil then
+        local rep_r = GridState_State.base_rows[1] or 5
+        local rep_c = is_enemy and GridState_State.enemy_base_col or GridState_State.own_base_col
+        Event_Emit("GridCellDamaged", rep_r, rep_c, hp, maxhp or 0)
+        Event_Emit("CampHpChanged", hp, maxhp or 0)  -- 兼容旧 UI/监听（castle_hp 已废，但 HUD 可能仍订阅）
     end
 
-    cell.unlocking = true
-    if Event_Emit ~= nil then Event_Emit("GridCellUnlockStarted", r, c, t) end
-
-    -- T202：通知 C# CellView 启动 alpha 0→0.35 渐变动画（transparent 模式下 CellView 内部自动跳过视觉）
-    if Battle_StartCellUnlockAnim ~= nil then Battle_StartCellUnlockAnim(r, c, t) end
-
-    if Timer_After ~= nil then
-        local tid = Timer_After(t, function() _finalize_unlock(r, c) end)
-        if tid then GridState_State.unlock_timers[_key(r, c)] = tid end
-    else
-        -- 无 timer 系统：兜底立即完成
-        _finalize_unlock(r, c)
+    if hp <= 0 then
+        if Event_Emit ~= nil then Event_Emit("GridCellDestroyed", rep_r, rep_c) end
+        if is_enemy then
+            if Battle_OnVictory ~= nil then Battle_OnVictory() end
+        else
+            if Battle_OnFailed ~= nil then Battle_OnFailed("base_destroyed") end
+        end
     end
-    return true
+end
+
+-- 复活回血等用：直接设基地血量
+function GridState_RefillBase(side, hp)
+    local is_enemy = (side == "enemy")
+    local maxhp = is_enemy and Base_State.right_max_hp or Base_State.left_max_hp
+    hp = math.min(hp or maxhp, maxhp)
+    if is_enemy then Base_State.right_hp = hp else Base_State.left_hp = hp end
+    if Event_Emit ~= nil then Event_Emit("CampHpChanged", hp, maxhp or 0) end
 end
 
 -- ============ 攻击 / 伤害 ============
 
--- 怪攻击格子时调；只在 attackable 且 hp>0 时生效
+-- 怪攻击格子时调。基地格 → 路由 GridState_DamageBase（单一血量源）；普通格 → cell.hp。
 function GridState_TakeDamage(r, c, dmg)
     local cell = GridState_GetCell(r, c)
     if cell == nil then return end
+    if cell.is_base then
+        GridState_DamageBase(cell.side, dmg)
+        return
+    end
     if not cell.attackable then return end
     if (cell.hp or 0) <= 0 then return end
     cell.hp = math.max(0, cell.hp - dmg)
@@ -212,7 +198,6 @@ function GridState_TakeDamage(r, c, dmg)
         Event_Emit("GridCellDamaged", r, c, cell.hp, cell.max_hp)
     end
     if cell.hp <= 0 then
-        cell.locked = true   -- 0 血视为损毁回锁状态（用户后续可改语义）
         if Event_Emit ~= nil then Event_Emit("GridCellDestroyed", r, c) end
     end
 end
@@ -220,12 +205,5 @@ end
 -- ============ 清理 ============
 
 function GridState_ResetAll()
-    -- 取消所有解锁 timer
-    if Timer_Cancel ~= nil then
-        for _, tid in pairs(GridState_State.unlock_timers) do
-            Timer_Cancel(tid)
-        end
-    end
     GridState_State.cells = {}
-    GridState_State.unlock_timers = {}
 end

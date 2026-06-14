@@ -1,7 +1,3 @@
-# upgrade.txt - 同种升级表
-# gold_cost = 0（拖拽合并不耗金，保留字段以便后续武将"金币升级"扩展）
-# unit_type=utSoldier 兵种 max_lv=3，utHero 武将 max_lv=5
-
 unit_type	from_lv	to_lv	gold_cost	require_count	hp_mul	atk_mul	visual_scale	note
 Enum_UNIT_TYPE	int	int	int	int	float	float	float	string
 

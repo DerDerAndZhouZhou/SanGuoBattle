@@ -345,17 +345,20 @@ function Skill_Cast(caster_handle, skill_id, target_hint)
         local ctx = {
             caster_handle = caster_handle,
             caster        = caster,
+            skill_id      = skill_id,
+            srow          = srow,
+            eids          = eids,
             target_hint   = target_hint,
             landing_row   = (target_hint and target_hint.row) or (caster and caster.row) or 0,
             landing_col   = (target_hint and target_hint.col) or (caster and caster.col) or 0,
             primary_target = target_hint and target_hint.enemy_handle or 0,
+            aim_type      = (Row_GetInt and Row_GetInt(srow, "aim_type", 2)) or 2,
+            projectile_key = (Row_GetString and Row_GetString(srow, "projectile_key", "")) or "",
             targets       = {},
         }
-        -- TODO P1.5b: cast_anim / cast_vfx 播放（在 caster cell）
-        -- TODO P1.5b: aim_type 选 primary target / 落点
-        -- TODO P1.5b: projectile_key 非空 → Battle_SpawnProjectileXXX → 飞行 → Battle_OnProjectileHit
-        Skill_RunEffectIds(eids, ctx)
-        return true
+        -- 批2 五段式：[2]起手 —— 选落点/目标快照 + 进施法态 + 播 cast_anim/cast_vfx/预警圈，
+        -- 排 cast_time 后 [3]投放（Skill_OnCastRelease）。无施法者(技能卡)直接结算（无前摇）。
+        return Skill_BeginCast(ctx)
     end
 
     -- 兼容兜底：旧 effect_json 走旧入口
@@ -373,7 +376,229 @@ function Skill_Cast(caster_handle, skill_id, target_hint)
     return false
 end
 
--- 遍历 effect_ids 按顺序派发
+-- ============================================================================
+-- 批2 (2026-06-14) — 主动技能五段式时序
+--   [1]触发  scheduler/on_hit 调 Skill_Cast → Skill_BeginCast
+--   [2]起手  Skill_BeginCast：预选目标/落点快照 + 进施法态 cast_state + 播 cast_anim/cast_vfx/预警圈
+--             → Timer_After(cast_time, Skill_OnCastRelease)
+--   [3]投放  Skill_OnCastRelease：清前摇态/预警圈 → projectile_key 空则直接结算；非空则 spawn 投射物
+--   [4]命中  Skill_RunEffectIds（直接）/ Skill_TryResolveProjectile（投射物命中）→ 每 effect 按 delay 错峰结算
+--   [5]余韵  delay 到点的 handler 内播 hit_vfx（hit_vfx 在各 handler 自带；本期复用现有 print/Feedback）
+-- aim_type(Enum_TARGET_TYPE)：ttAroundCenter(1)/ttAreaAtEnemy(4)/ttLineToEnemy(5)=落点型 → 播预警圈；
+--   ttNearestEnemy(2)/ttTrackingEnemy(3)=单体型 → 快照最近敌人格为落点；其余(ttSelf/ttAll*)=以施法者为中心。
+-- cast_state 状态机字段：{ skill_id, t_end, landing_row, landing_col, primary_target, ring_id }
+-- ============================================================================
+
+-- 落点型 aim_type（需播落地预警圈）
+local _AIM_LANDING = { [1] = true, [4] = true, [5] = true }
+-- 单体型 aim_type（锁最近敌人）
+local _AIM_SINGLE  = { [2] = true, [3] = true }
+
+-- 按 aim_type 预选落点 cell（返回 row, col, primary_enemy_handle）
+function Skill_ResolveAim(ctx)
+    local caster = ctx.caster
+    local crow = (caster and caster.row) or ctx.landing_row or 0
+    local ccol = (caster and caster.col) or ctx.landing_col or 0
+    -- target_hint 已带落点（玩家手放卡）→ 直接用
+    if ctx.target_hint ~= nil and ctx.target_hint.row ~= nil then
+        return ctx.target_hint.row, ctx.target_hint.col, ctx.target_hint.enemy_handle or 0
+    end
+    local aim = ctx.aim_type or 2
+    -- 单体型 / 落点型(ttAreaAtEnemy/ttLineToEnemy)：取离施法者最近的存活敌人格当落点
+    if _AIM_SINGLE[aim] or aim == 4 or aim == 5 then
+        local best, bestd, brow, bcol = 0, nil, crow, ccol
+        if Enemy_GetAllAlive ~= nil then
+            for _, e in ipairs(Enemy_GetAllAlive()) do
+                local dr = (e.row or 0) - crow
+                local dc = (e.col or 0) - ccol
+                local d = dr * dr + dc * dc
+                if bestd == nil or d < bestd then bestd, best, brow, bcol = d, e.handle, e.row or crow, e.col or ccol end
+            end
+        end
+        return brow, bcol, best
+    end
+    -- ttAroundCenter / ttSelf / ttAll* → 以施法者为中心
+    return crow, ccol, 0
+end
+
+-- 按 aim_type 判断当前是否有合法目标（scheduler 前置检查 + Skill_BeginCast 复验共用）
+function Skill_HasValidTarget(caster_handle, srow)
+    local aim = (Row_GetInt and Row_GetInt(srow, "aim_type", 2)) or 2
+    -- ttSelf(0)/ttAllAllies(9)/ttLowestHpAlly(8)/ttAroundCenter(1) 友方或自身系 → 恒有目标（施法者自己）
+    if aim == 0 or aim == 1 or aim == 8 or aim == 9 then return true end
+    -- 敌方系（2/3/4/5/6/7）→ 需要场上有存活敌人
+    if Enemy_GetAllAlive == nil then return false end
+    local list = Enemy_GetAllAlive()
+    return list ~= nil and #list > 0
+end
+
+-- [2] 起手：进施法态 + 播 cast_anim / cast_vfx / 落点预警圈，排 cast_time 后投放。
+function Skill_BeginCast(ctx)
+    local caster = ctx.caster
+    -- 无施法者（技能卡，caster_handle=0）→ 无前摇，直接结算（保持旧技能卡行为）
+    if caster == nil then
+        Skill_RunEffectIds(ctx.eids, ctx)
+        return true
+    end
+    local srow = ctx.srow
+    local now = (Battle_GetGameTime and Battle_GetGameTime()) or 0
+    local cast_time = (Row_GetFloat and Row_GetFloat(srow, "cast_time", 0.4)) or 0.4
+
+    -- 预选落点 / 锁主目标（前摇期间敌人会移动；快照落点 = 起手那一刻）
+    local lrow, lcol, primary = Skill_ResolveAim(ctx)
+    ctx.landing_row    = lrow
+    ctx.landing_col    = lcol
+    ctx.primary_target = primary
+
+    -- 进施法态（attack_logic 跳过普攻、drag 拒绝拖拽、scheduler 互斥）
+    caster.cast_state = {
+        skill_id      = ctx.skill_id,
+        t_end         = now + cast_time,
+        landing_row   = lrow,
+        landing_col   = lcol,
+        primary_target = primary,
+        ring_id       = nil,
+    }
+
+    -- 播施法动画（无 cast 帧时引擎回退 attack/idle，照调）+ 起手特效（cast_vfx，时长=cast_time）
+    if Battle_PlayAnim ~= nil and caster.handle ~= nil then
+        local mult = (Attack_AtkSpdBuffMul ~= nil) and Attack_AtkSpdBuffMul(caster) or 1.0
+        Battle_PlayAnim(caster.handle, "cast", mult)
+    end
+    local cast_vfx = (Row_GetString and Row_GetString(srow, "cast_vfx", "")) or ""
+    if cast_vfx ~= "" and VFX_PlayOnUnit ~= nil and caster.handle ~= nil then
+        VFX_PlayOnUnit(caster.handle, cast_vfx, cast_time)   -- 第3参 durationOverride=cast_time
+    end
+
+    -- 落点型 aim → 播落地预警圈（无独立 warn_vfx 列 → 复用 cast_vfx 定点；待配置专用预警 art）
+    if (_AIM_LANDING[ctx.aim_type or 2]) and cast_vfx ~= "" and VFX_Play ~= nil and Battle_CellToWorldX ~= nil then
+        local wx = Battle_CellToWorldX(lrow, lcol)
+        local wy = Battle_CellToWorldY(lrow, lcol)
+        local ring = VFX_Play(cast_vfx, wx, wy, cast_time)
+        if ring ~= nil and ring ~= 0 then caster.cast_state.ring_id = ring end
+    end
+
+    -- 排 [3] 投放（cast_time 后）
+    if Timer_After ~= nil then
+        Timer_After(cast_time, function() Skill_OnCastRelease(ctx) end)
+    else
+        Skill_OnCastRelease(ctx)   -- 无 timer 兜底：退化为即时
+    end
+    return true
+end
+
+-- 清施法态 + 停预警圈（die/收回/正常投放 共用）。ring 用 VFX_StopById 定点清。
+function Skill_ClearCastState(caster)
+    if caster == nil or caster.cast_state == nil then return end
+    local ring = caster.cast_state.ring_id
+    if ring ~= nil and ring ~= 0 and VFX_StopById ~= nil then VFX_StopById(ring) end
+    caster.cast_state = nil
+end
+
+-- 外部取消施法（unit_logic 死亡/销毁调）：清前摇态 + 停预警圈（CD 不退还，投放 timer 到点会复验空跑）
+function Skill_CancelCast(caster)
+    Skill_ClearCastState(caster)
+end
+
+-- [3] 投放：cast_time 到点。施法者已死/已收回 → 全取消（CD 不退还）。
+--   projectile_key 空 → 直接结算 [4]；非空 → 按 aim_type spawn 投射物，命中走 Skill_TryResolveProjectile。
+function Skill_OnCastRelease(ctx)
+    local caster = ctx.caster
+    -- 复验：施法者已死 / 已被销毁（handle 失效）→ 取消（清掉可能残留的 ring）
+    local live = (Unit_GetByHandle ~= nil and ctx.caster_handle ~= nil and ctx.caster_handle ~= 0)
+        and Unit_GetByHandle(ctx.caster_handle) or nil
+    if caster == nil or live == nil or live ~= caster
+        or caster.state == "die" or (caster.hp ~= nil and caster.hp <= 0) then
+        if caster ~= nil then Skill_ClearCastState(caster) end
+        return
+    end
+
+    -- 前摇结束：清施法态 + 停预警圈（落点即将命中）
+    Skill_ClearCastState(caster)
+
+    local pkey = ctx.projectile_key or ""
+    if pkey == "" then
+        -- 无投射物（瞬发技能）→ 直接命中结算 [4]
+        Skill_RunEffectIds(ctx.eids, ctx)
+        return
+    end
+
+    -- 有投射物：按 aim_type 三模式 spawn → ctx 入 projectile_ctx，命中由 Battle_OnProjectileHit → Skill_TryResolveProjectile 取
+    local proj_h = Skill_SpawnProjectileForCast(caster, ctx, pkey)
+    if proj_h == nil or proj_h == 0 then
+        -- spawn 失败兜底：同帧结算（不丢这次技能伤害）
+        Skill_RunEffectIds(ctx.eids, ctx)
+        return
+    end
+    Skill_State.projectile_ctx[proj_h] = ctx
+end
+
+-- 按 aim_type 选投射物模式：
+--   ttAreaAtEnemy(4)/ttAroundCenter(1) 落点型 → ToCell（飞到落点格，落地结算）
+--   ttLineToEnemy(5) → LineStop（直线第一个挡住）
+--   ttNearestEnemy(2)/ttTrackingEnemy(3) 单体型 → Tracking（追踪锁定目标）
+--   其它 → 优先 Tracking(有 primary) 否则 ToCell
+function Skill_SpawnProjectileForCast(caster, ctx, pkey)
+    local aim = ctx.aim_type or 2
+    local speed = 8
+    if Attack_GameConfigFloat ~= nil then speed = Attack_GameConfigFloat("proj_speed_default", 8) end
+    local ch = caster.handle
+
+    if aim == 5 and Battle_SpawnProjectileLineStop ~= nil and Battle_CellToWorldX ~= nil then
+        -- 直线：自身 → 落点列方向（沿 +X，与 attack_logic 连弩同口径）
+        local x0 = Battle_CellToWorldX(caster.row, caster.col)
+        local dist = math.abs(Battle_CellToWorldX(caster.row, ctx.landing_col) - x0)
+        if dist <= 0 then dist = 1 end
+        local width = math.abs(Battle_CellToWorldY((caster.row or 1) + 1, caster.col)
+                              - Battle_CellToWorldY(caster.row, caster.col))
+        return Battle_SpawnProjectileLineStop(ch, 1, 0, dist, width, pkey, speed)
+    end
+
+    if (aim == 2 or aim == 3) and ctx.primary_target ~= nil and ctx.primary_target ~= 0
+       and Battle_SpawnProjectileTracking ~= nil then
+        -- 单体追踪锁定目标
+        return Battle_SpawnProjectileTracking(ch, ctx.primary_target, pkey, speed)
+    end
+
+    -- 落点型 / 兜底：飞到落点格
+    if Battle_SpawnProjectileToCell ~= nil then
+        return Battle_SpawnProjectileToCell(ch, ctx.landing_row, ctx.landing_col, pkey, speed)
+    end
+    -- 还有追踪可用就用追踪
+    if ctx.primary_target ~= nil and ctx.primary_target ~= 0 and Battle_SpawnProjectileTracking ~= nil then
+        return Battle_SpawnProjectileTracking(ch, ctx.primary_target, pkey, speed)
+    end
+    return nil
+end
+
+-- [4] 投射物命中单入口：attack_logic Battle_OnProjectileHit 末尾未命中普攻 stash 时调本函数。
+-- 命中 → 取 ctx + 走 RunEffectIds（含 delay 错峰）+ 清 ctx，返回 true；无则 false（不破普攻协议）。
+function Skill_TryResolveProjectile(proj_handle)
+    if Skill_State == nil or Skill_State.projectile_ctx == nil then return false end
+    local ctx = Skill_State.projectile_ctx[proj_handle]
+    if ctx == nil then return false end
+    Skill_State.projectile_ctx[proj_handle] = nil
+    Skill_RunEffectIds(ctx.eids, ctx)
+    return true
+end
+
+-- 单 effect 结算（target 选择 + handler 调）—— 命中帧/延迟到点都走此函数，
+-- 守方实判（目标存活/范围）在调用此刻发生（delay>0 时 = 延迟到点，目标此刻死则该 effect 落空，不报错）。
+function Skill_RunOneEffect(erow, etype, ctx)
+    local handler = SkillEffect_Handlers and SkillEffect_Handlers[etype] or nil
+    if handler == nil then
+        print(string.format("[skill_effect] no handler for etype=%s", tostring(etype)))
+        return
+    end
+    -- 按 erow.target_type/range/count 选目标 → ctx.targets（在结算此刻取 = 守方现值）
+    ctx.targets = Skill_SelectTargets(erow, ctx)
+    local ok, err = pcall(handler, erow, ctx)
+    if not ok then
+        print(string.format("[skill_effect] handler err etype=%s err=%s", tostring(etype), tostring(err)))
+    end
+end
+
+-- 遍历 effect_ids 按顺序派发（[4]命中结算；每 effect 按 delay 错峰到点结算 [5]余韵）
 function Skill_RunEffectIds(effect_ids, ctx)
     -- P1 (2026-06-01)：施法者等级（无施法者=技能卡 视为满级 99，全放行）
     local caster_lv = (ctx.caster and ctx.caster.lv) or 99
@@ -384,16 +609,14 @@ function Skill_RunEffectIds(effect_ids, ctx)
             local min_lv = (Row_GetInt and Row_GetInt(erow, "min_level", 1)) or 1
             if caster_lv >= min_lv then
                 local etype = (Row_GetInt and Row_GetInt(erow, "effect_type", 0)) or 0
-                local handler = SkillEffect_Handlers and SkillEffect_Handlers[etype] or nil
-                if handler ~= nil then
-                    -- P0 (2026-05-31)：按 erow.target_type/range/count 选目标 → ctx.targets（破 Break D）
-                    ctx.targets = Skill_SelectTargets(erow, ctx)
-                    local ok, err = pcall(handler, erow, ctx)
-                    if not ok then
-                        print(string.format("[skill_effect] handler err eid=%s etype=%s err=%s", tostring(eid), tostring(etype), tostring(err)))
-                    end
+                -- 批2：delay 错峰 —— delay<=0 同帧；delay>0 延迟到点再选目标+结算（对齐 AOE 爆点帧）
+                local delay = (Row_GetFloat and Row_GetFloat(erow, "delay", 0)) or 0
+                if delay <= 0 then
+                    Skill_RunOneEffect(erow, etype, ctx)
+                elseif Timer_After ~= nil then
+                    Timer_After(delay, function() Skill_RunOneEffect(erow, etype, ctx) end)
                 else
-                    print(string.format("[skill_effect] no handler for etype=%s (eid=%s)", tostring(etype), tostring(eid)))
+                    Skill_RunOneEffect(erow, etype, ctx)   -- 无 timer 兜底
                 end
             end
         end

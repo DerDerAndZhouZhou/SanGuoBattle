@@ -44,7 +44,6 @@ end
 function Task_Init()
     Task_State.counters = {
         refresh_count = 0,
-        unlock_cells  = 0,
         synth_count   = 0,
         synth_epic    = 0,
         synth_legend  = 0,
@@ -139,7 +138,6 @@ end
 function Task_BindListeners()
     if Event_On == nil then return end
     Event_On("InventoryRefreshed", function() Task_OnEvent("refresh_count", 1) end)
-    Event_On("GridUnlocked",       function(count) Task_OnEvent("unlock_cells", count or 1) end)
     -- UnitSynthesized 实参 = (handle, npc_id, rarity, pool_id)；rarity 是字符串 rEpic/rLegend
     Event_On("UnitSynthesized",    function(handle, npc_id, rarity)
         Task_OnEvent("synth_count", 1)

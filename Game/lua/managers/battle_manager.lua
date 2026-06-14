@@ -97,6 +97,8 @@ function Battle_OnSceneReady(level_id)
         if Mode_Init ~= nil then Mode_Init(mode_id) end
         Battle_ShowRightBase = (mode_id == 4)
         print(string.format("[battle] gameplay_mode=%d show_right_base=%s", mode_id, tostring(Battle_ShowRightBase)))
+        -- R6：假对局 bot（bot_playbook.tab 有该模式条目才激活；通关模式无条目=不启）
+        if Bot_TryStart ~= nil then Bot_TryStart(mode_id) end
     end
 
     -- 顺序初始化各 manager
@@ -116,6 +118,9 @@ function Battle_OnSceneReady(level_id)
         local grid_id = level_row and (Row_GetInt and Row_GetInt(level_row, "grid_id", 1) or 1) or 1
         GridState_Init(grid_id)
     end
+    -- R1c (2026-06-10) 结构重设计·块1-D1.2：按基地等级设三区列阈值（己方区=左起 N 列）。
+    --   需在 GridState_Init 后（网格 rows/cols 已就位）+ Camp_Init 后（Camp_GetLevel 可用）。
+    if Battle_RefreshZones ~= nil then Battle_RefreshZones() end
     if Drag_Init ~= nil then Drag_Init() end
     if Place_Init ~= nil then Place_Init() end
     if Merge_Init ~= nil then Merge_Init() end
@@ -155,6 +160,19 @@ function Battle_OnSceneReady(level_id)
     end
 end
 
+-- ============ R1c (2026-06-10) 三区列阈值刷新（块1-D1.2） ============
+-- 己方区 = 网格左起 N 列，N = 基地等级驱动（camp_level.own_zone_cols）。
+-- 敌方区列数 M：通关=关卡/地图配置固定值（数值阶段/R7 补，当前无数据→0）；假对局=对手 bot 基地等级镜像（R6）。
+-- 接入点：Battle_OnSceneReady 初始化 + CampUpgraded 事件（基地升级→己方区扩列）。
+function Battle_RefreshZones()
+    if Battle_SetZones == nil then return end
+    local own = (Camp_GetOwnZoneCols and Camp_GetOwnZoneCols()) or 2
+    local enemy = 0  -- 通关敌方区列数=关卡/地图配置（数值阶段/R7）；当前仅孙尚香测试态 → 0
+    Battle_SetZones(own, enemy)
+    print(string.format("[battle] zones refreshed own=%d enemy=%d (camp_lv=%d)",
+        own, enemy, (Camp_GetLevel and Camp_GetLevel()) or 1))
+end
+
 -- ============ 注册 hook（监听全场事件，同步 state） ============
 
 Battle_State.hooks_registered = Battle_State.hooks_registered or false
@@ -165,6 +183,10 @@ function Battle_RegisterEventHooks()
     Event_On("CampHpChanged", function(hp, max_hp)
         Battle_State.castle_hp = hp
         Battle_State.castle_max_hp = max_hp
+    end)
+    -- R1c：基地升级 → 己方区列数随之扩张（own_zone_cols 由 camp_level.tab 按等级配置）
+    Event_On("CampUpgraded", function(new_lv, max_hp)
+        if Battle_RefreshZones ~= nil then Battle_RefreshZones() end
     end)
     Event_On("GoldChanged", function(gold)
         Battle_State.gold_in_battle = gold
@@ -744,8 +766,10 @@ function Battle_TryRevive()
     if Battle_State.revive_used then return false end
     if Battle_State.phase ~= "Result" then return false end
     Battle_State.revive_used = true
-    -- camp hp 回 50%
-    if Camp_State then
+    -- R1e：复活基地回 50%（基地血量真相在 grid_state 己方基地格）
+    if GridState_RefillBase ~= nil and GridState_GetBaseMaxHp ~= nil then
+        GridState_RefillBase("own", math.floor(GridState_GetBaseMaxHp("own") * 0.5))
+    elseif Camp_State then
         Camp_State.hp = math.floor((Camp_State.max_hp or 300) * 0.5)
         Event_Emit("CampHpChanged", Camp_State.hp, Camp_State.max_hp)
     end

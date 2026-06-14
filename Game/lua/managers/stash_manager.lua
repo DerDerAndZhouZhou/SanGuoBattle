@@ -23,9 +23,6 @@ Stash_State = Stash_State or {
     capacity = 0,            -- 当前容量快照（init/升级刷新；阻塞判定走 Stash_GetCapacity() 实时计算）
     base_capacity = 8,       -- v6：初始容量（economy.inventory_base_capacity 覆盖）
     capacity_per_level = 2,  -- v6：基地每升 1 级 +格数（economy.inventory_capacity_per_camp_level 覆盖）
-    -- Phase 2.5 — 看广告抽解锁卡（每回合上限 1）
-    ad_unlock_used_this_round = false,
-    ad_unlock_per_round_limit = 1,
 }
 
 -- ============ 初始化（开战清零） ============
@@ -41,7 +38,6 @@ function Stash_Init()
         if p ~= nil then Stash_State.capacity_per_level = Row_GetInt(p, "value", 2) end
     end
     Stash_State.capacity = Stash_GetCapacity()
-    Stash_State.ad_unlock_used_this_round = false
     Stash_State.ready = true
     -- T195：用玩法模式参数覆盖 refresh 默认值
     if Mode_GetDrawCount ~= nil then Stash_State.refresh_count = Mode_GetDrawCount() end
@@ -202,27 +198,6 @@ function Stash_OnRefreshClicked()
     return true
 end
 
--- ============ P1-7 — 看广告抽解锁卡入口 ============
---
--- 由背包面板「看广告」按钮（InventoryController.Btn_Ad）调。
--- 流程：先播激励视频 → 成功回调 Stash_OnAdRewardFixed2Cell 发 1 张 2 格解锁卡。
--- 频次：Stash_OnAdRewardFixed2Cell 内已有每波 1 次上限（ad_unlock_used_this_round）。
-function Stash_OnAdUnlockClicked()
-    if not Stash_State.ready then return false end
-    if Stash_State.ad_unlock_used_this_round then
-        print("[stash] ad unlock already used this round")
-        return false
-    end
-    if Ad_Show ~= nil then
-        Ad_Show("ad_unlock_card", Stash_OnAdRewardFixed2Cell)
-    else
-        -- 桥未就位兜底（编辑器早期）→ 直接发卡
-        print("[stash] Ad_Show not injected, simulating unlock card reward")
-        Stash_OnAdRewardFixed2Cell()
-    end
-    return true
-end
-
 -- ============ Issue 4 — 背包内互换（A index <-> B index） ============
 -- 用于"背包内 A→B 拖拽互换位置"。返回 ok。
 -- index 1-based；越界返回 false。
@@ -270,148 +245,4 @@ end
 function Stash_IsFull()
     -- v6：背包恢复容量上限（初始 8，基地升级 +2/级）
     return Stash_GetCount() >= Stash_GetCapacity()
-end
-
--- ============ Phase 2.5 — 看广告抽解锁卡（每回合 1 次上限） ============
-
--- 由 AdManager Ad_OnReward callback 调（kind == "unlock_card"）
--- 流程：
---   1. 检查每回合上限
---   2. 滚 unlock_card.txt 按 gacha_weight 抽 1 variant
---   3. 加入暂存盘（table 形式：kind="unlock_card"）
-function Stash_OnAdReward()
-    if not Stash_State.ready then return false end
-    if Stash_State.ad_unlock_used_this_round then
-        print("[stash] ad unlock already used this round")
-        return false
-    end
-    if Stash_IsFull() then
-        print("[stash] full, ad unlock blocked")
-        return false
-    end
-    local variant = Gacha_RollUnlockVariant()
-    if variant == nil then
-        print("[stash] Gacha_RollUnlockVariant returned nil")
-        return false
-    end
-    local ok = Stash_AddCard({
-        kind       = "unlock_card",
-        card_id    = variant.card_id,
-        occupy_id  = variant.occupy_id,
-        sprite_key = variant.sprite_key,
-        source     = "ad_reward",
-    })
-    if ok then
-        Stash_State.ad_unlock_used_this_round = true
-        print(string.format("[stash] ad reward unlock card %s (occupy=%d)",
-            tostring(variant.card_id), variant.occupy_id))
-    end
-    return ok
-end
-
--- 波次开始时重置 per-round flag（每回合恢复 1 次广告机会）
-function Stash_OnWaveStart()
-    Stash_State.ad_unlock_used_this_round = false
-end
-
--- Round 6 (2026-05-15) — 看广告固定发 2 格解锁卡（确定型奖励，与 Stash_OnAdReward 不冲突）
---   - 复用 ad_unlock_used_this_round 每回合 1 次上限
---   - 从 unlock_card.txt 过滤 occupy_id ∈ {101, 102}（2 格横/竖）
---   - 在过滤池内随机选 1 个 → Stash_AddCard table 形式
-function Stash_OnAdRewardFixed2Cell()
-    if not Stash_State.ready then return false end
-    if Stash_State.ad_unlock_used_this_round then
-        print("[stash] ad unlock already used this round")
-        return false
-    end
-    if Stash_IsFull() then
-        print("[stash] full, ad fixed-2cell blocked")
-        return false
-    end
-    if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then
-        print("[stash] ConfigBridge not ready")
-        return false
-    end
-    local cfg = CS.HeroDefense.Config.ConfigBridge
-    local rows_clr = cfg.GetTableList("unlock_card")
-    if rows_clr == nil then
-        print("[stash] unlock_card table not found")
-        return false
-    end
-    local candidates = {}
-    local n = (rows_clr.Count ~= nil) and rows_clr.Count or 0
-    for i = 0, n - 1 do
-        local r = rows_clr[i]
-        if r ~= nil then
-            local occ = (Row_GetInt ~= nil) and Row_GetInt(r, "occupy_id", 0) or 0
-            if occ == 101 or occ == 102 then
-                candidates[#candidates + 1] = r
-            end
-        end
-    end
-    if #candidates == 0 then
-        print("[stash] no 2-cell unlock_card variants found (occupy 101/102)")
-        return false
-    end
-    local pick = candidates[math.random(1, #candidates)]
-    local card_id    = (Row_GetString ~= nil) and Row_GetString(pick, "card_id", "") or ""
-    local occupy_id  = (Row_GetInt ~= nil) and Row_GetInt(pick, "occupy_id", 101) or 101
-    local sprite_key = (Row_GetString ~= nil) and Row_GetString(pick, "sprite_key", "") or ""
-    local ok = Stash_AddCard({
-        kind       = "unlock_card",
-        card_id    = card_id,
-        occupy_id  = occupy_id,
-        sprite_key = sprite_key,
-        source     = "ad_fixed_2cell",
-    })
-    if ok then
-        Stash_State.ad_unlock_used_this_round = true
-        print(string.format("[stash] ad fixed-2cell reward unlock card %s (occupy=%d)",
-            tostring(card_id), occupy_id))
-    end
-    return ok
-end
-
--- Phase 2.5 — 按 gacha_weight 抽 1 张 unlock_card variant
--- 返回 { card_id, occupy_id, sprite_key, gacha_weight } 或 nil（查不到表/总权重 0）
-function Gacha_RollUnlockVariant()
-    if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then return nil end
-    local cfg = CS.HeroDefense.Config.ConfigBridge
-    local rows_clr = cfg.GetTableList("unlock_card")
-    if rows_clr == nil then return nil end
-
-    -- xLua C# List<Dictionary> → 遍历需用 .Count + 下标
-    local total = 0
-    local rows = {}
-    local n = (rows_clr.Count ~= nil) and rows_clr.Count or 0
-    for i = 0, n - 1 do
-        local r = rows_clr[i]
-        if r ~= nil then
-            local w = (Row_GetInt ~= nil) and Row_GetInt(r, "gacha_weight", 0) or 0
-            if w > 0 then
-                rows[#rows + 1] = { row = r, weight = w }
-                total = total + w
-            end
-        end
-    end
-    if total <= 0 or #rows == 0 then return nil end
-
-    local pick = math.random(1, total)
-    local acc = 0
-    for _, item in ipairs(rows) do
-        acc = acc + item.weight
-        if pick <= acc then
-            local r = item.row
-            local card_id    = (Row_GetString ~= nil) and Row_GetString(r, "card_id", "") or ""
-            local occupy_id  = (Row_GetInt ~= nil) and Row_GetInt(r, "occupy_id", 100) or 100
-            local sprite_key = (Row_GetString ~= nil) and Row_GetString(r, "sprite_key", "") or ""
-            return {
-                card_id      = card_id,
-                occupy_id    = occupy_id,
-                sprite_key   = sprite_key,
-                gacha_weight = item.weight,
-            }
-        end
-    end
-    return nil
 end

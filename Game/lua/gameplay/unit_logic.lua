@@ -94,6 +94,15 @@ function Unit_EnumName(raw, name_map)
     return name_map[tostring(raw)] or raw
 end
 
+-- 批1c：从 state_seq json 串解出投射物贴图 key（"proj" 键）。
+-- 例：{"idle":..,"attack":..,"proj":"proj_stone",..} → "proj_stone"；无 "proj" 键 → ""（C# 回退 arrow）
+function Unit_ParseProjKey(state_seq_raw)
+    if state_seq_raw == nil then return "" end
+    local raw = tostring(state_seq_raw)
+    if raw == "" then return "" end
+    return string.match(raw, '"proj"%s*:%s*"([^"]*)"') or ""
+end
+
 -- 读 npc.txt（缓存）
 function Unit_GetNpcRow(npc_id)
     if Unit_State.npc_rows_cache[npc_id] then
@@ -136,30 +145,45 @@ end
 -- 兵种 max_lv=3：HP 1.0/1.8/3.2 × ATK 1.0/1.6/2.5
 -- 武将 max_lv=5：HP 1.0/1.4/1.8/2.3/3.0 × ATK 1.0/1.5/2.0/2.5/3.0（线性外推）
 -- 建筑 max_lv=3：同兵种
--- Phase4 (§5.5) 武将升级单源 = GameConfig.hero_lv_attr_mul {1:1.0,2:1.6,3:2.56}（HP=ATK 同曲线 ×1.6/级）。
+-- v2 批2 2b (§C) 武将升级拆双键：HP 走 GameConfig.hero_lv_hp_mul {1:1.0,2:1.8,3:3.24}，
+--   ATK 走 GameConfig.hero_lv_atk_mul {1:1.0,2:1.5,3:2.25}（原 hero_lv_attr_mul 单键 ×1.6 已作废）。
 -- 兵种(已删卡片)/建筑仍走旧 max_lv≤3 线性表；按 is_hero 分流，防误伤建筑。
-Unit_HeroLvMulCache = Unit_HeroLvMulCache or nil
-function Unit_GetHeroLvMul()
-    if Unit_HeroLvMulCache == nil then
-        local tbl = { 1.0, 1.6, 2.56 }
-        local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
-        if Bridge ~= nil then
-            local row = Bridge.GetTableInfo("GameConfig", "key", "hero_lv_attr_mul")
-            if row ~= nil and Row_GetString ~= nil then
-                local parsed = {}
-                for k, v in string.gmatch(Row_GetString(row, "value", ""), '"([%w]+)"%s*:%s*([%d%.]+)') do
-                    parsed[tonumber(k)] = tonumber(v)
-                end
-                if parsed[1] then tbl = { parsed[1] or 1.0, parsed[2] or 1.6, parsed[3] or 2.56 } end
+Unit_HeroLvHpMulCache = Unit_HeroLvHpMulCache or nil
+Unit_HeroLvAtkMulCache = Unit_HeroLvAtkMulCache or nil
+
+-- 通用读取：从 GameConfig 某 key 读 {"1":..,"2":..,"3":..} → 数组；读不到用 fallback。
+local function Unit_LoadHeroLvMul(cfg_key, fallback)
+    local tbl = { fallback[1], fallback[2], fallback[3] }
+    local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
+    if Bridge ~= nil then
+        local row = Bridge.GetTableInfo("GameConfig", "key", cfg_key)
+        if row ~= nil and Row_GetString ~= nil then
+            local parsed = {}
+            for k, v in string.gmatch(Row_GetString(row, "value", ""), '"([%w]+)"%s*:%s*([%d%.]+)') do
+                parsed[tonumber(k)] = tonumber(v)
             end
+            if parsed[1] then tbl = { parsed[1] or fallback[1], parsed[2] or fallback[2], parsed[3] or fallback[3] } end
         end
-        Unit_HeroLvMulCache = tbl
     end
-    return Unit_HeroLvMulCache
+    return tbl
+end
+
+function Unit_GetHeroHpLvMul()
+    if Unit_HeroLvHpMulCache == nil then
+        Unit_HeroLvHpMulCache = Unit_LoadHeroLvMul("hero_lv_hp_mul", { 1.0, 1.8, 3.24 })
+    end
+    return Unit_HeroLvHpMulCache
+end
+
+function Unit_GetHeroAtkLvMul()
+    if Unit_HeroLvAtkMulCache == nil then
+        Unit_HeroLvAtkMulCache = Unit_LoadHeroLvMul("hero_lv_atk_mul", { 1.0, 1.5, 2.25 })
+    end
+    return Unit_HeroLvAtkMulCache
 end
 
 function Unit_GetHpMul(lv, max_lv, is_hero)
-    if is_hero then local t = Unit_GetHeroLvMul(); return t[lv] or t[#t] end
+    if is_hero then local t = Unit_GetHeroHpLvMul(); return t[lv] or t[#t] end
     if max_lv <= 3 then
         local tbl = { 1.0, 1.8, 3.2 }
         return tbl[lv] or tbl[#tbl]
@@ -170,7 +194,7 @@ function Unit_GetHpMul(lv, max_lv, is_hero)
 end
 
 function Unit_GetAtkMul(lv, max_lv, is_hero)
-    if is_hero then local t = Unit_GetHeroLvMul(); return t[lv] or t[#t] end  -- 武将 HP=ATK 同曲线
+    if is_hero then local t = Unit_GetHeroAtkLvMul(); return t[lv] or t[#t] end  -- 武将 ATK 独立曲线（拆键）
     if max_lv <= 3 then
         local tbl = { 1.0, 1.6, 2.5 }
         return tbl[lv] or tbl[#tbl]
@@ -210,8 +234,6 @@ function Unit_CanFit(row, col, w, h)
         for c = col, col + w - 1 do
             if not Battle_IsCellInBounds(r, c) then return false end
             if Battle_IsCellInCamp ~= nil and Battle_IsCellInCamp(r, c) then return false end
-            -- Round 11：补解锁检查（合成产物 / 单位 spawn / swap 不得落未解锁格）
-            if Battle_IsCellUnlocked ~= nil and not Battle_IsCellUnlocked(r, c) then return false end
         end
     end
     return true
@@ -370,6 +392,8 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp)
     local _UT        = _G.UNIT_TYPE or {}
     local is_building= (utype_int == (_UT.utBuilding or 2))
     local is_hero    = (utype_int == (_UT.utHero or 1))
+    -- R4 (2026-06-11) 块2.1：器械 utEquipment=3（正交梯度，不进 tier；工兵合成产出）
+    local is_equipment = (utype_int == (_UT.utEquipment or 3))
     local hp_mul     = Unit_GetHpMul(lv, max_lv, is_hero)
     local atk_mul    = Unit_GetAtkMul(lv, max_lv, is_hero)
 
@@ -427,6 +451,11 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp)
         crit_rate = Unit_RowGetFloat(npc, "crit_rate", 0.05),
         armor_pierce = Unit_RowGetFloat(npc, "armor_pierce", 0),
         atk_range = atk_range,
+        vs_building = Unit_RowGetFloat(npc, "vs_building", 1.0),  -- R5：对建筑/基地伤害乘子（块2.1）
+        -- 批1c 三段式：出手帧→命中帧延迟比例（npc.atk_hit_pct，默认0.5；近战=结算帧/远程=发射帧）
+        atk_hit_pct = Unit_RowGetFloat(npc, "atk_hit_pct", 0.5),
+        -- 批1c：投射物贴图 key（state_seq 的 "proj" 键解出；缺省 "" → C# 回退 proj_key_default=arrow）
+        proj_key  = Unit_ParseProjKey(Unit_RowGetString(npc, "state_seq", "")),
         atk_cd    = 0,
         state     = "idle",
         sprite_key= Unit_RowGetString(npc, "sprite_key", ""),
@@ -434,6 +463,7 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp)
         troop_type = Unit_RowGetInt(npc, "troop_type", 0),   -- Phase4 计数羁绊（Enum→int）
         is_building = is_building,
         is_hero   = is_hero,
+        is_equipment = is_equipment,   -- R4：器械（正交不进 tier；不可收回/不可作素材）
         target_handle = 0,
     }
     Unit_State.unit_by_handle[handle] = unit
@@ -471,6 +501,10 @@ end
 function Unit_Destroy(handle)
     local u = Unit_State.unit_by_handle[handle]
     if u == nil then return end
+    -- 批1c：销毁（合成/出售/回收/死亡延迟）前取消挂起的出手，防 timer 在 handle 复用后误触
+    if Attack_CancelPending ~= nil then Attack_CancelPending(u) end
+    -- 批2 (2026-06-14)：销毁前取消施法前摇（清施法态 + 停落点预警圈，防 ring vfx 泄漏）
+    if Skill_CancelCast ~= nil then Skill_CancelCast(u) end
     -- 清占位
     Unit_ForEachOccupyCell(u.row, u.col, u.width, u.height, function(r, c)
         if Unit_State.cells_occupied[Unit_Cell_Key(r, c)] == handle then
@@ -490,9 +524,41 @@ function Unit_Destroy(handle)
     if Synergy_Recalc then Synergy_Recalc() end   -- Phase4 计数羁绊
 end
 
+-- ============ R3b 双击收回（2026-06-11，设计块2.3 能力矩阵）============
+-- 角色(武将/工兵=utSoldier/utHero)可双击收回背包；建筑/器械(kind>=2)不可。
+-- 行走中 / 死亡窗口 / 背包满 → 拒绝。收回保留当前血量（Stash_AddCard hp 参数，
+-- 2026-05-22 卡片血量持久化语义——重新上场不回血，堵"收回奶血"漏洞）。
+function Unit_RecallToStash(handle)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil then return false end
+    if u.moving then
+        print("[unit] recall rejected: moving handle=" .. tostring(handle))
+        return false
+    end
+    if u.state == "die" or (u.hp or 0) <= 0 then return false end
+    if u.is_building or Unit_GetKind(u.npc_id) >= 2 then
+        print("[unit] recall rejected: not recallable kind npc=" .. tostring(u.npc_id))
+        if Feedback_RedDenied ~= nil then Feedback_RedDenied() end
+        return false
+    end
+    if Stash_AddCard == nil then return false end
+    local ok = Stash_AddCard(u.npc_id, u.lv or 1, u.source, u.hp)
+    if not ok then
+        print("[unit] recall rejected: stash full")
+        if Feedback_RedDenied ~= nil then Feedback_RedDenied() end
+        return false
+    end
+    Unit_Destroy(handle)
+    if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
+    print(string.format("[unit] recall npc=%d lv=%s hp=%s -> stash", u.npc_id or 0, tostring(u.lv), tostring(u.hp)))
+    return true
+end
+
 -- ============ 移动（合成后重定位用，不含动画过渡）============
 
-function Unit_MoveTo(handle, new_row, new_col)
+-- skip_snap=true（R2 玩家移动 2026-06-11）：只做占格转移 + row/col 更新，不瞬移视觉位置
+--   （视觉由 C# GridMover 沿路径走，见 Unit_WalkTo）。默认 nil/false = 原瞬移行为。
+function Unit_MoveTo(handle, new_row, new_col, skip_snap)
     local u = Unit_State.unit_by_handle[handle]
     if u == nil then return false end
     if not Unit_CanFit(new_row, new_col, u.width, u.height) then return false end
@@ -518,13 +584,103 @@ function Unit_MoveTo(handle, new_row, new_col)
     Unit_ForEachOccupyCell(new_row, new_col, u.width, u.height, function(r, c)
         Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = handle
     end)
-    -- 同步 C# 位置
-    if Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil and Battle_SetWorldPosition ~= nil then
-        local wx = Battle_CellToWorldX(new_row, new_col)
-        local wy = Battle_CellToWorldY(new_row, new_col)
-        Battle_SetWorldPosition(handle, wx, wy)
+    -- 同步 C# 位置（skip_snap=true 时跳过：视觉交给 GridMover 行走）
+    if not skip_snap then
+        -- 瞬移 = 行走取消（审查 D：升级/合成等即时重定位打断行走，C# 端 Battle_SetWorldPosition 同步停 GridMover）
+        u.moving = nil
+        if Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil and Battle_SetWorldPosition ~= nil then
+            local wx = Battle_CellToWorldX(new_row, new_col)
+            local wy = Battle_CellToWorldY(new_row, new_col)
+            Battle_SetWorldPosition(handle, wx, wy)
+        end
     end
     return true
+end
+
+-- ============ R2 玩家移动：沿路径行走（2026-06-11，设计块2.2）============
+
+-- 寻路 blocked 判定：排除 self_handle 自己的占位，其余单位占的格不可通行。
+function Unit_PathBlockedFn(self_handle)
+    return function(r, c)
+        local occ = Unit_State.cells_occupied[Unit_Cell_Key(r, c)]
+        return occ ~= nil and occ ~= self_handle
+    end
+end
+
+-- 行走版移动（拖拽落手用）。占格时序（findings「R2 占格时序」）：
+--   起步即把占格 + row/col 转移到目标格（Unit_MoveTo skip_snap，目标格立刻被自己锁住、防他人落子），
+--   视觉由 C# GridMover 沿路径逐格走（GameConfig.unit_move_speed），到达回调 Unit_OnWalkArrived。
+--   MVP 简化：行走期间战斗按目标格判定（攻击/被索敌用 row/col）；逐格占格/撞停留 R2 收尾（需敌方卡，R6）。
+-- 返回 false = 原地不动（无路径/占格失败/正在移动）。
+function Unit_WalkTo(handle, new_row, new_col)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil then return false end
+    if u.moving then return false end
+    if u.state == "die" or (u.hp or 0) <= 0 then return false end  -- 审查 B：die 窗口（0.6s 延迟销毁）尸体不可走
+    local from_r, from_c = u.row, u.col
+    if from_r == new_row and from_c == new_col then return true end
+    -- 多格单位不走寻路（设计块2.4-(2) 可移动卡全 1×1；建筑 movable=false 不进拖拽）→ 退回瞬移
+    if Path_Find == nil or u.width ~= 1 or u.height ~= 1 then
+        return Unit_MoveTo(handle, new_row, new_col)
+    end
+    local path = Path_Find(from_r, from_c, new_row, new_col, Unit_PathBlockedFn(handle))
+    if path == nil then return false end                       -- 不可达 → 拒绝（eval 已显红，此为兜底）
+    if not Unit_MoveTo(handle, new_row, new_col, true) then return false end  -- 占格先行转移
+    if Battle_UnitWalkPath ~= nil then
+        u.moving = true
+        -- 批1c：开始行走 → 取消挂起的出手（行走期间不应在 t_hit 隔空结算）
+        if Attack_CancelPending ~= nil then Attack_CancelPending(u) end
+        u.walk_seq = (u.walk_seq or 0) + 1
+        local seq = u.walk_seq
+        if Battle_SetUnitFacing ~= nil then Battle_SetUnitFacing(handle, new_col >= from_c) end
+        if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, "walk") end
+        local parts = {}
+        for i = 2, #path do parts[#parts + 1] = string.format("%d,%d", path[i].r, path[i].c) end
+        Battle_UnitWalkPath(handle, table.concat(parts, ";"))
+        -- 审查 A：watchdog 兜底——C# 回调缺席（桥静默失败/回调异常）时清 moving，防单位永久不可拖。
+        -- 预算 1s/格（2.5 u/s 下 ~2x 余量）+3s；walk_seq 防 stale watchdog 误清后续行走。
+        if Timer_After ~= nil then
+            Timer_After(#path * 1.0 + 3.0, function()
+                local uu = Unit_State.unit_by_handle[handle]
+                if uu ~= nil and uu.moving and uu.walk_seq == seq then
+                    print(string.format("[unit] walk watchdog: handle=%d 回调缺席，强制落位", handle))
+                    Unit_OnWalkArrived(handle)
+                end
+            end)
+        end
+    elseif Battle_SetWorldPosition ~= nil and Battle_CellToWorldX ~= nil then
+        -- 桥不可用（热更老包）→ 占格已转移，视觉直接 snap 兜底
+        Battle_SetWorldPosition(handle, Battle_CellToWorldX(new_row, new_col), Battle_CellToWorldY(new_row, new_col))
+    end
+    print(string.format("[unit] walk handle=%d (%d,%d)->(%d,%d) len=%d", handle, from_r, from_c, new_row, new_col, #path))
+    return true
+end
+
+-- C# GridMover 段方向回调（2026-06-11 四方向移动）：dir 0=右 1=左 2=上 3=下（段主轴判定，拐弯才调）。
+-- 上下段播 walk_up/walk_down（缺帧时 Battle_PlayAnim 自动回退侧面 walk）；左右段播 walk + flipX 镜像。
+-- 上下行走不改 facing（沿用上一横向段朝向，竖直帧本身无左右语义）。
+function Unit_OnWalkSegment(handle, dir)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil or not u.moving or u.state == "die" then return end
+    local anim = "walk"
+    if dir == 2 then anim = "walk_up"
+    elseif dir == 3 then anim = "walk_down" end
+    if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, anim) end
+    if (dir == 0 or dir == 1) and Battle_SetUnitFacing ~= nil then
+        Battle_SetUnitFacing(handle, dir == 0)
+    end
+end
+
+-- C# GridMover 到达回调：清 moving + 精确落位（消 MoveTowards 残差）+ 切回 idle
+function Unit_OnWalkArrived(handle)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil then return end
+    u.moving = nil
+    if u.state == "die" then return end  -- 审查 H：途中死亡的单位不 snap 不切 idle（保 die 动画到销毁）
+    if Battle_SetWorldPosition ~= nil and Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil then
+        Battle_SetWorldPosition(handle, Battle_CellToWorldX(u.row, u.col), Battle_CellToWorldY(u.row, u.col))
+    end
+    if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, "idle") end
 end
 
 -- ============ 受伤（被攻击）============
@@ -563,10 +719,19 @@ function Unit_TakeDamage(handle, dmg, is_crit, attacker_handle)
     end
     if u.hp <= 0 then
         u.state = "die"
+        -- 批1c 军规6：死亡先取消挂起的出手（pending_strike），避免尸体在 t_hit 仍结算
+        if Attack_CancelPending ~= nil then Attack_CancelPending(u) end
+        -- 批2 (2026-06-14)：死亡取消施法前摇（投放 timer 到点会复验死亡空跑；此处先清预警圈）
+        if Skill_CancelCast ~= nil then Skill_CancelCast(u) end
         if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, "die") end
         Event_Emit("UnitKilled", handle, u.npc_id)
-        -- 延迟销毁（让死亡动画跑 0.6s）
-        Timer_After(0.6, function()
+        -- 延迟销毁（让死亡动画播完）：批1c 用 die 动画实播秒数，GetAnimLen 返 0/缺桥 → 回落 0.6s
+        local die_delay = 0.6
+        if Battle_GetAnimLen ~= nil then
+            local d = Battle_GetAnimLen(handle, "die", 1) or 0
+            if d > 0 then die_delay = d end
+        end
+        Timer_After(die_delay, function()
             Unit_Destroy(handle)
         end)
     end
@@ -648,6 +813,7 @@ local function _kind_by_id_range(npc_id)
     if npc_id >= 1 and npc_id <= 99 then return 0 end       -- uSoldier
     if npc_id >= 100 and npc_id <= 199 then return 1 end    -- uHero
     if npc_id >= 200 and npc_id <= 299 then return 2 end    -- uBuilding
+    if npc_id >= 300 and npc_id <= 399 then return 3 end    -- uEquipment（R4 器械段）
     return 0
 end
 
@@ -675,6 +841,7 @@ local _RARITY_TO_TIER = {
 function Unit_GetTier(unit)
     if unit == nil then return 0 end
     if unit.is_building then return 0 end
+    if unit.is_equipment then return 0 end   -- R4 块2.1：器械正交梯度，不进 tier 1-4（与建筑同）
     if not unit.is_hero then return 1 end
     local npc = Unit_GetNpcRow(unit.npc_id)
     if npc == nil then return 0 end

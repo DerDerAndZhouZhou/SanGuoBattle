@@ -20,10 +20,11 @@ Merge_State = Merge_State or {
 
 function Merge_Init()
     Merge_State.ready = true
+    Merge_State.rules = nil   -- R4：每局重读 merge_rule.tab（配置热更/调参生效）
     print("[merge] init done")
 end
 
--- 统一随机池迁移（2026-05-16）：合成走 Pool_Generate(1001)，rarity 不再由池返回。
+-- R4 (2026-06-11)：合成产物由颜色模型决定（Merge_RollColorModel，块2.5.3），不再走 Pool_Generate(1001)。
 -- 下游（vfx / 角标 / UnitSynthesized 事件）需稀有度时，用产物 npc_id 查 npc.txt rarity。
 -- npc.txt rarity 是 Enum_RARITY → int；转回名字给事件消费方。
 local _RARITY_INT_TO_NAME = { [0] = "rNone", [1] = "rCommon", [2] = "rRare", [3] = "rEpic", [4] = "rLegend", [5] = "rMythic" }
@@ -94,12 +95,143 @@ function Merge_Upgrade(overlap_unit, source)
     return true
 end
 
--- ============ 合成规则门（2026-05-20 用户拍板）============
--- 仅 6 兵种（unit_kind = uSoldier = 0，对应 npc id 1-6）之间可合成。
--- 武将 / 建筑 / 解锁卡 / 任何 mixed 组合 → 不合成 → 上游走 Place_ReplaceAll 把目标入包。
+-- ============ R4 合成颜色模型（2026-06-11，块2.5.3 · 取代旧 1001 池产稀有度模型）============
+-- 规则：同色升阶（蓝→紫→橙→红，逐档概率 merge_rule.promote；失败=同色随机一张）
+--       红+红 = 同色随机一张红（红为顶无升阶规则 → 100% 同色随机；用户 2026-06-11 改：可合成）
+--       异色 = 两张里最高稀有度档的随机一张（不升阶）
+--       工兵+工兵 = 概率出器械（merge_rule.engineer_equipment）；失败回落「蓝+蓝→紫」
+--       建筑·器械不可作素材（块2.3）→ 门控拒，上游走 Replace 入包
+-- 合成只看颜色、与 lv 解耦（产物恒 lv=1）。概率/候选集全在 merge_rule.tab（数值 R7 调）。
+
+local _RARITY_NAME_TO_INT = { rNone = 0, rCommon = 1, rRare = 2, rEpic = 3, rLegend = 4, rMythic = 5 }
+
+local function _cfg()
+    if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then return nil end
+    return CS.HeroDefense.Config.ConfigBridge
+end
+
+-- merge_rule.tab 缓存：{ promote = { [in_rarity_int] = {out_int=, prob=} }, engineer = {prob=, candidates={}} }
+function Merge_GetRules()
+    if Merge_State.rules ~= nil then return Merge_State.rules end
+    local rules = { promote = {}, engineer = nil }
+    local cfg = _cfg()
+    if cfg ~= nil then
+        local pr = Row_ListToArray(cfg.GetTableInfoList("merge_rule", "rule_type", "promote"))
+        for _, r in ipairs(pr) do
+            local in_int = _RARITY_NAME_TO_INT[Row_GetString(r, "in_rarity", "")] or -1
+            if in_int >= 0 then
+                rules.promote[in_int] = {
+                    out_int = _RARITY_NAME_TO_INT[Row_GetString(r, "out_rarity", "")] or in_int,
+                    prob    = Row_GetFloat(r, "prob", 1.0),
+                }
+            end
+        end
+        local er = Row_ListToArray(cfg.GetTableInfoList("merge_rule", "rule_type", "engineer_equipment"))
+        if er[1] ~= nil then
+            rules.engineer = {
+                prob       = Row_GetFloat(er[1], "prob", 0),
+                candidates = (Row_GetIntArray and Row_GetIntArray(er[1], "candidate_ids")) or {},
+            }
+        end
+    end
+    Merge_State.rules = rules
+    return rules
+end
+
+-- 工兵判定（npc.tab is_engineer 列；R4 取代旧 npc_id==4 硬编码）
+function Merge_IsEngineerNpc(npc_id)
+    local row = Unit_GetNpcRow and Unit_GetNpcRow(npc_id) or nil
+    if row == nil then return false end
+    return (Row_GetBool and Row_GetBool(row, "is_engineer", false)) == true
+end
+
+-- 工兵对判定：双方都是工兵 → 唯一允许"同 npc_id 走合成"的组合
+-- （工兵 max_lv=1 不可升级，同 id 同 lv 的常规升级路由对它失效；块2.5.3 工兵+工兵=概率出器械）
+function Merge_IsEngineerPair(npc_a, npc_b)
+    return Merge_IsEngineerNpc(npc_a) and Merge_IsEngineerNpc(npc_b)
+end
+
+-- npc_id → rarity int（查不到 = 0）
+function Merge_GetRarityIntByNpcId(npc_id)
+    local row = Unit_GetNpcRow and Unit_GetNpcRow(npc_id) or nil
+    if row == nil then return 0 end
+    return (Row_GetInt and Row_GetInt(row, "rarity", 0)) or 0
+end
+
+-- 合成门控（块2.3 能力矩阵）：仅角色(uHero，含工兵)+角色 可合成。
+-- 红+红 也可合成（2026-06-11 用户改）：走同色分支，无 rMythic 升阶规则 → 100% 同色随机红。
+-- 建筑(uBuilding=2)/器械(uEquipment=3)/兵种遗留(uSoldier=0) → 拒 → 上游 Place_ReplaceAll 入包。
 function Merge_CanSynthesize(npc_a, npc_b)
     if Unit_GetKind == nil then return false end
-    return Unit_GetKind(npc_a) == 0 and Unit_GetKind(npc_b) == 0
+    if Unit_GetKind(npc_a) ~= 1 or Unit_GetKind(npc_b) ~= 1 then return false end
+    return true
+end
+
+-- 按颜色模型掷产物。返回 { npc_id=N, rarity_int=R, via="equipment"/"promote"/"promote_fail"/"highest" } 或 nil。
+-- 随机来源：器械=merge_rule.candidate_ids 等概率；武将=Pool_PickHeroByRarity（npc.tab 按 rarity 索引，已排除工兵）。
+function Merge_RollColorModel(npc_a, npc_b)
+    local rules = Merge_GetRules()
+    -- 1) 工兵+工兵 → 概率出器械；失败落到同色(蓝+蓝)升阶
+    if Merge_IsEngineerNpc(npc_a) and Merge_IsEngineerNpc(npc_b) then
+        local eng = rules.engineer
+        if eng ~= nil and #eng.candidates > 0 and math.random() < eng.prob then
+            local pick = eng.candidates[math.random(1, #eng.candidates)]
+            return { npc_id = pick, rarity_int = 0, via = "equipment" }
+        end
+    end
+    local ra = Merge_GetRarityIntByNpcId(npc_a)
+    local rb = Merge_GetRarityIntByNpcId(npc_b)
+    if ra <= 0 or rb <= 0 then return nil end
+    if ra == rb then
+        -- 2) 同色升阶（概率失败 → 同色随机一张；红+红无升阶规则 → via="same" 同色随机）
+        local rule = rules.promote[ra]
+        local out_int = ra
+        local via = (rule ~= nil) and "promote_fail" or "same"
+        if rule ~= nil and math.random() < rule.prob then
+            out_int = rule.out_int
+            via = "promote"
+        end
+        local pick = Pool_PickHeroByRarity and Pool_PickHeroByRarity(out_int) or nil
+        if pick == nil then return nil end
+        return { npc_id = pick, rarity_int = out_int, via = via }
+    end
+    -- 3) 异色 = 最高档随机一张（不升阶）
+    local hi = (ra > rb) and ra or rb
+    local pick = Pool_PickHeroByRarity and Pool_PickHeroByRarity(hi) or nil
+    if pick == nil then return nil end
+    return { npc_id = pick, rarity_int = hi, via = "highest" }
+end
+
+-- 概率公示（合成 UI 用，如实列举所有可能产出及概率）。
+-- 返回数组 { {kind="equipment"/"hero", rarity_int=R, prob=P, candidates=N}, ... }，不可合成返回 {}。
+function Merge_DryRunColorModel(npc_a, npc_b)
+    if not Merge_CanSynthesize(npc_a, npc_b) then return {} end
+    local rules = Merge_GetRules()
+    local out = {}
+    local base = 1.0
+    if Merge_IsEngineerNpc(npc_a) and Merge_IsEngineerNpc(npc_b) then
+        local eng = rules.engineer
+        if eng ~= nil and #eng.candidates > 0 and eng.prob > 0 then
+            out[#out + 1] = { kind = "equipment", rarity_int = 0, prob = eng.prob, candidates = #eng.candidates }
+            base = 1.0 - eng.prob   -- 剩余概率走同色升阶
+        end
+    end
+    local ra = Merge_GetRarityIntByNpcId(npc_a)
+    local rb = Merge_GetRarityIntByNpcId(npc_b)
+    if ra == rb then
+        local rule = rules.promote[ra]
+        local p = (rule ~= nil) and rule.prob or 0
+        if rule ~= nil and p > 0 then
+            out[#out + 1] = { kind = "hero", rarity_int = rule.out_int, prob = base * p }
+        end
+        if p < 1.0 then
+            out[#out + 1] = { kind = "hero", rarity_int = ra, prob = base * (1.0 - p) }
+        end
+    else
+        local hi = (ra > rb) and ra or rb
+        out[#out + 1] = { kind = "hero", rarity_int = hi, prob = base }
+    end
+    return out
 end
 
 -- ============ 合成（异种）============
@@ -108,30 +240,23 @@ end
 -- target_row/col: 落位 cell
 function Merge_Synth(overlap_unit, source, target_row, target_col)
     if overlap_unit == nil or source == nil then return false end
-    if Pool_Generate == nil then return false end
-    -- 用户拍板：仅 6 兵种之间可合成
+    -- R4 (2026-06-11)：颜色模型门控（角色+角色可合，含红+红；建筑/器械拒）
     if not Merge_CanSynthesize(source.id, overlap_unit.npc_id) then
-        print(string.format("[merge] synth gate fail: %d+%d 非兵种对，拒合成 → 上游 replace", source.id, overlap_unit.npc_id))
+        print(string.format("[merge] synth gate fail: %d+%d 不可合成 → 上游 replace", source.id, overlap_unit.npc_id))
         return false
     end
 
-    -- 模拟 a / b 单位 table（统一随机池 1001 合成池需 npc_id + lv + occupy_id）
-    local a = { npc_id = overlap_unit.npc_id, lv = overlap_unit.lv, occupy_id = overlap_unit.occupy_id }
-    local b = { npc_id = source.id, lv = source.lv or 1, occupy_id = source.occupy_id or 1 }
-    -- 统一随机池迁移（2026-05-16）：合成走 1001 池，工兵/等级分流由池条目 formula_ids 实现
-    local result = Pool_Generate(1001, {
-        inputs = {
-            { npc_id = a.npc_id, lv = a.lv, occupy_id = a.occupy_id },
-            { npc_id = b.npc_id, lv = b.lv, occupy_id = b.occupy_id },
-        },
-    })
-    local output_npc_id = result and result.npc_id or nil
+    local a = { npc_id = overlap_unit.npc_id, lv = overlap_unit.lv }
+    local b = { npc_id = source.id, lv = source.lv or 1 }
+    -- R4：颜色模型取代 1001 池（同色升阶/异色取高/工兵出器械，块2.5.3）
+    local roll = Merge_RollColorModel(a.npc_id, b.npc_id)
+    local output_npc_id = roll and roll.npc_id or nil
     if output_npc_id == nil then
-        print("[merge] synth fail: pool 1001 empty")
+        print("[merge] synth fail: color model no candidate")
         return false
     end
     local output_rarity = Merge_GetRarityByNpcId(output_npc_id)
-    local pool_id = 1001
+    local pool_id = 0   -- 颜色模型产出（兼容旧事件签名，0=非池）
 
     -- 1. 删原两单位（overlap 在场 / source 视 kind 处理）
     if Unit_Destroy then Unit_Destroy(overlap_unit.handle) end
@@ -229,7 +354,6 @@ end
 -- 合成失败（rule miss）返回 false，让 Place_StashDrop 退化为 swap
 function Merge_SynthInStash(src_idx, target_slot)
     if Stash_State == nil or Stash_State.cards == nil then return false end
-    if Pool_Generate == nil then return false end
     local cards = Stash_State.cards
     if src_idx < 1 or src_idx > #cards then return false end
     if target_slot < 1 or target_slot > #cards then return false end
@@ -238,34 +362,26 @@ function Merge_SynthInStash(src_idx, target_slot)
     local tgt_card = cards[target_slot]
     if src_card == nil or tgt_card == nil then return false end
     if src_card.npc_id == nil or tgt_card.npc_id == nil then return false end
-    if src_card.npc_id == tgt_card.npc_id then return false end
-    -- 用户拍板：仅 6 兵种之间可合成（背包内同款门控）
+    -- R4：同 npc_id 默认拒（走升级路由）——唯工兵对例外（不可升级，同 id 也走合成出器械）
+    if src_card.npc_id == tgt_card.npc_id and not Merge_IsEngineerPair(src_card.npc_id, tgt_card.npc_id) then
+        return false
+    end
+    -- R4：颜色模型门控（背包内同款）
     if not Merge_CanSynthesize(src_card.npc_id, tgt_card.npc_id) then
         return false
     end
 
-    -- 用 occupy_id 占位（背包卡没存 occupy_id，按 npc.txt 查）
-    local function get_occupy(npc_id)
-        local row = Unit_GetNpcRow and Unit_GetNpcRow(npc_id) or nil
-        if row and Row_GetInt then return Row_GetInt(row, "occupy_id", 1) end
-        return 1
-    end
-    local a = { npc_id = src_card.npc_id, lv = src_card.lv or 1, occupy_id = get_occupy(src_card.npc_id) }
-    local b = { npc_id = tgt_card.npc_id, lv = tgt_card.lv or 1, occupy_id = get_occupy(tgt_card.npc_id) }
-    -- 统一随机池迁移（2026-05-16）：背包内合成同样走 1001 池
-    local result = Pool_Generate(1001, {
-        inputs = {
-            { npc_id = a.npc_id, lv = a.lv, occupy_id = a.occupy_id },
-            { npc_id = b.npc_id, lv = b.lv, occupy_id = b.occupy_id },
-        },
-    })
-    local output_npc_id = result and result.npc_id or nil
+    local a = { npc_id = src_card.npc_id, lv = src_card.lv or 1 }
+    local b = { npc_id = tgt_card.npc_id, lv = tgt_card.lv or 1 }
+    -- R4：颜色模型取代 1001 池（块2.5.3）
+    local roll = Merge_RollColorModel(a.npc_id, b.npc_id)
+    local output_npc_id = roll and roll.npc_id or nil
     if output_npc_id == nil then
-        print("[merge] stash synth fail: pool 1001 empty")
+        print("[merge] stash synth fail: color model no candidate")
         return false
     end
     local output_rarity = Merge_GetRarityByNpcId(output_npc_id)
-    local pool_id = 1001
+    local pool_id = 0
 
     -- 删 src + 把 tgt 改为合成产物
     if Stash_RemoveAt ~= nil then

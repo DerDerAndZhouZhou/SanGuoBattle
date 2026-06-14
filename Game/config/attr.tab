@@ -1,7 +1,3 @@
-# attr.txt - 属性表
-# cost: 该属性占用词条预算（限制单位最多绑 N 词条预算，防数值膨胀）
-# stack_type: replace=取最大 / add=叠加 / mul=乘积
-
 id	name	icon_key	value_type	default_value	cost	stack_type	description
 int	string	string	string	float	int	string	string
 

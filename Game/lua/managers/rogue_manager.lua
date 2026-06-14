@@ -80,7 +80,6 @@ function Rogue_ProductKey(r)
     if r.kind == "buff" then return "buff:" .. tostring(r.buff_id) end
     if r.kind == "skill_card" then return "skill:" .. tostring(r.skill_card_id) end
     if r.kind == "unit" then return "unit:" .. tostring(r.npc_id) end
-    if r.kind == "unlock_card" then return "unlock:" .. tostring(r.card_id) end
     if r.kind == "gold" or r.kind == "exp" or r.kind == "diamond" then
         return "amt:" .. tostring(r.kind)
     end
@@ -128,10 +127,6 @@ function Rogue_WrapPoolProduct(r)
             end
         end
         if card.name == "?" then card.name = "【武将】武将卡" end
-    elseif r.kind == "unlock_card" then
-        card.id = 0
-        card.name = "【解锁卡】扩展格子"
-        card.description = "落地解锁网格"
     elseif r.kind == "gold" then
         card.name = "金币 +" .. tostring(r.amount or 0)
         card.description = "立即获得金币"
@@ -367,11 +362,6 @@ function Rogue_DispatchPoolReward(product)
         -- hero/兵种/建筑卡 → 进暂存盘
         if Stash_AddCard ~= nil then
             Stash_AddCard({ kind = "unit", npc_id = product.npc_id, lv = product.lv or 1, source = "levelup_reward" })
-        end
-    elseif kind == "unlock_card" then
-        if Stash_AddCard ~= nil then
-            product.source = product.source or "levelup_reward"
-            Stash_AddCard(product)
         end
     elseif kind == "gold" then
         if Economy_AddGold ~= nil then Economy_AddGold(product.amount or 0, "levelup_reward") end

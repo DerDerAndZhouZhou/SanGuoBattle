@@ -233,19 +233,19 @@ function Formula_InputLvCondition(p1, p2, p3, ctx)
     return false
 end
 
--- id 15：工兵合成 — 输入含工兵(npc_id=4) 且工兵 lv 满足 p1、另一卡 npc_id 匹配 p2
+-- id 15：工兵合成 — 输入含工兵(is_engineer，R4 取代旧 npc_id=4 硬编码) 且工兵 lv 满足 p1、另一卡 npc_id 匹配 p2
 -- p1：0=不限 / 1-3=工兵恰好该等级
 -- p2：0=另一卡不限 / 其他=另一卡 npc_id 必须等于该值
+-- 注：合成主链已迁颜色模型（merge_logic.Merge_RollColorModel，块2.5.3），本公式仅供存量池条目门控复用。
 function Formula_EngineerSynth(p1, p2, p3, ctx)
     ctx = ctx or {}
     local inputs = ctx.inputs
     if inputs == nil or #inputs < 2 then return false end
-    local engineer_id = 4
-    -- 定位工兵卡与另一张卡
+    -- 定位工兵卡与另一张卡（is_engineer 由 pool.Pool_BuildContext 查 npc.tab 列补全）
     local eng = nil
     local other = nil
     for _, u in ipairs(inputs) do
-        if eng == nil and u.npc_id == engineer_id then
+        if eng == nil and u.is_engineer == true then
             eng = u
         else
             other = u

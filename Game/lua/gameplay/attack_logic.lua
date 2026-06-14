@@ -3,11 +3,16 @@
 --
 -- 职责：
 --   - Attack_Tick 0.1s 一次（Timer_Every 驱动）
---   - 选目标优先级：amMelee 取相邻 cell 怪 / amRanged + amMix 取射程内最近怪 / atHeroFirst 优先打武将
+--   - 选目标优先级：R5/B2 敌方基地在射程内 → 任何卡无条件优先打基地；否则
+--     amMelee 取相邻 cell 怪 / amRanged + amMix 取射程内最近怪（D3：本期目标=怪∪基地格）
 --   - 伤害公式：dmg = base_atk × element_mul × crit_mul × atk_type_mul × (1 - phys_reduce × (1 - armor_pierce))
+--     对建筑/基地：dmg = atk × vs_building（无暴击/元素，npc.tab 单列乘子）
+--   - R5 器械三形态（块2.1，不追踪）：投石=FlyToPoint 落格 S×S / 连弩=直线第一个目标挡住(D1) / 冲车=通用近战
 --   - 元素克制查 element_resist.txt（atk_elem, def_elem）→ multiplier
 --   - 攻击触发 Feedback_Hit + Feedback_DamageXxx + Feedback_VFX
---   - 投射物：amRanged 调 Battle_SpawnProjectile，命中由 Battle_OnProjectileHit 回调（本表实现）
+--   - 投射物：amRanged 调 Battle_SpawnProjectileTracking/ToCell/LineStop，命中由 Battle_OnProjectileHit 回调（本表实现）
+--   - 批1c 三段式：出手帧 t0(Attack_FireT0 锁目标+播动画+排timer) → 命中帧 t_hit(Attack_OnStrike 复验+结算/发弹)；
+--     CD 锚定 t0 立即重置；伤害公式拆 Attacker(攻方半快照)/Defender(守方半命中帧现值)；远程单体 t_hit 才 spawn 追踪弹 snap 随弹携带
 --
 -- 命名约定：CLAUDE.md §6
 --   - Attack_* 全局函数
@@ -34,6 +39,22 @@ Attack_State = Attack_State or {
     -- 暴击全局开关
     crit_dmg_mul   = 1.5,
 }
+
+-- ============ GameConfig 读取（批1c 三段式投射物速度/默认 key 等）============
+-- GameConfig 是 key/value 表；缓存避免每次出手都查表。
+function Attack_GameConfigFloat(key, default_val)
+    Attack_State._gc_cache = Attack_State._gc_cache or {}
+    local c = Attack_State._gc_cache[key]
+    if c ~= nil then return c end
+    local v = default_val
+    local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
+    if Bridge ~= nil and Row_GetFloat ~= nil then
+        local row = Bridge.GetTableInfo("GameConfig", "key", key)
+        if row ~= nil then v = Row_GetFloat(row, "value", default_val) end
+    end
+    Attack_State._gc_cache[key] = v
+    return v
+end
 
 -- ============ 初始化 ============
 
@@ -171,25 +192,69 @@ end
 
 -- ============ 伤害公式 ============
 
-function Attack_CalcDamage(attacker, target_enemy)
-    if attacker == nil or target_enemy == nil then return 0, false end
-    -- 基础攻击
+-- ---- 批1c 拆两半：攻方半快照（t_hit 调，与目标当前值无关的部分一次性 roll）+ 守方半（命中帧 target 现值）----
+--
+-- 攻方半 Attack_CalcDamage_Attacker(u, target)：base_atk × shape × crit roll × 羁绊增伤
+--   → 返回 snap = { dmg, is_crit, atk_elem_list, atk_type, armor_pierce }（攻方一次性快照随弹携带）。
+--   注：暴击在攻方半 roll 定（远程弹飞行途中不再变）；元素 list / atk_type / armor_pierce 也随快照，
+--       守方半才用它们对 target 当前 element/reduce 算最终。
+-- 守方半 Attack_ApplyDamage_Defender(target, snap)：元素免疫/克制/weak + phys/magic reduce
+--   按命中帧 target 现值算 → 扣血。
+--
+-- 原 Attack_CalcDamage 保留为薄包装（Attacker→Defender），避免别处调用回归。
+
+function Attack_CalcDamage_Attacker(attacker, target_for_facing)
+    if attacker == nil then return { dmg = 0, is_crit = false } end
     local base_atk = attacker.atk or 0
     -- attacker.element 是 int[] list（npc.element 字段 v3 int[] 升级）
     local atk_elem_list = attacker.element
     if type(atk_elem_list) ~= "table" then
-        -- 兼容旧路径：若仍是字符串（unit 创建未走新路径），转为单元素 list
         atk_elem_list = (atk_elem_list ~= nil and atk_elem_list ~= "elNone") and { atk_elem_list } or {}
     end
+    -- 暴击（攻方一次性 roll）
+    local crit_rate = (attacker.crit_rate or 0) + (Attack_State.all_ally_crit_add or 0)
+    local is_crit   = math.random() < crit_rate
+    local crit_mul  = is_crit and (Attack_State.crit_dmg_mul or 1.5) or 1.0
+    -- v5 §4.3：攻方侧 = base_atk × shape_mul × crit_mul（元素/减伤留守方半）
+    local shape_mul = Attack_GetShapeMul(attacker.atk_shape)
+    local dmg = base_atk * shape_mul * crit_mul
+    -- Task 2.8 羁绊 atk_pct（桃园结义=+10% 等）
+    if Bond_GetBuffs ~= nil then
+        local b = Bond_GetBuffs()
+        if b and b.atk_pct and b.atk_pct > 0 then dmg = dmg * (1 + b.atk_pct) end
+    end
+    -- Phase4 计数羁绊 atk_pct（与 bond 加法叠加）
+    if Synergy_GetBuffs ~= nil then
+        local s = Synergy_GetBuffs()
+        if s and s.atk_pct and s.atk_pct > 0 then dmg = dmg * (1 + s.atk_pct) end
+    end
+    return {
+        dmg          = dmg,            -- 攻方侧未取整原始值（守方半再乘元素/减伤后取整）
+        is_crit      = is_crit,
+        atk_elem_list= atk_elem_list,
+        atk_type     = attacker.atk_type or "atPhysical",
+        armor_pierce = attacker.armor_pierce or 0,
+    }
+end
+
+-- 守方半（规格命名入口）：按命中帧 target 现值算元素/免疫/减伤 → 扣血 + 被击反馈。
+-- attacker 上下文可选（传 nil → 跳过攻方绿字/统计）；实现委托 Attack_ApplyDamageWithSnap。
+function Attack_ApplyDamage_Defender(target_enemy, snap, attacker)
+    Attack_ApplyDamageWithSnap(attacker, target_enemy, snap)
+end
+
+-- 守方计算（纯函数，不扣血）：snap（攻方半）× target 现值元素/减伤 → (final_dmg, is_crit)
+function Attack_ResolveDefense(target_enemy, snap)
+    local atk_elem_list = snap.atk_elem_list or {}
     -- 元素 immune（任一 attacker 元素命中 immune → 整次免疫）
     if target_enemy.element_immune ~= nil
        and Attack_ElementListContains(atk_elem_list, target_enemy.element_immune) then
-        return 0, false
+        return 0, snap.is_crit
     end
-    -- 物理免疫（mtFlying 等 element_immune="elPhysical"，可能 string 名或 int 值 8）
-    if attacker.atk_type == "atPhysical"
+    -- 物理免疫（mtFlying 等 element_immune="elPhysical"）
+    if snap.atk_type == "atPhysical"
        and Attack_ElementIntToName(target_enemy.element_immune) == "elPhysical" then
-        return 0, false
+        return 0, snap.is_crit
     end
     -- 元素克制（list 取乘积）
     local elem_mul = Attack_GetElementMulList(atk_elem_list, target_enemy.element or "elNone")
@@ -198,45 +263,70 @@ function Attack_CalcDamage(attacker, target_enemy)
        and Attack_ElementListContains(atk_elem_list, target_enemy.element_weak) then
         elem_mul = elem_mul * 2.0
     end
-
-    -- 暴击
-    local crit_rate = (attacker.crit_rate or 0) + (Attack_State.all_ally_crit_add or 0)
-    local is_crit   = math.random() < crit_rate
-    local crit_mul  = is_crit and (Attack_State.crit_dmg_mul or 1.5) or 1.0
-
     -- 物理 / 法术减伤
-    local atk_type = attacker.atk_type or "atPhysical"
     local reduce = 0
-    if atk_type == "atPhysical" then
-        reduce = (target_enemy.phys_reduce or 0) * (1 - (attacker.armor_pierce or 0))
-    elseif atk_type == "atMagic" then
-        reduce = (target_enemy.magic_reduce or 0) * (1 - (attacker.armor_pierce or 0))
-    elseif atk_type == "atMix" then
+    local pierce = snap.armor_pierce or 0
+    if snap.atk_type == "atPhysical" then
+        reduce = (target_enemy.phys_reduce or 0) * (1 - pierce)
+    elseif snap.atk_type == "atMagic" then
+        reduce = (target_enemy.magic_reduce or 0) * (1 - pierce)
+    elseif snap.atk_type == "atMix" then
         local p = (target_enemy.phys_reduce or 0)
         local m = (target_enemy.magic_reduce or 0)
-        reduce = ((p + m) * 0.5) * (1 - (attacker.armor_pierce or 0))
+        reduce = ((p + m) * 0.5) * (1 - pierce)
     end
+    local dmg = (snap.dmg or 0) * elem_mul * (1 - reduce)
+    return math.max(1, math.floor(dmg)), snap.is_crit
+end
 
-    -- v5 §4.3：普攻伤害 = base_atk × shape_mul × elem_mul × crit_mul × (1 - reduce)
-    local shape_mul = Attack_GetShapeMul(attacker.atk_shape)
-    local dmg = base_atk * shape_mul * elem_mul * crit_mul * (1 - reduce)
+-- 薄包装：保留旧签名（先 Attacker 再 Defender），返回 (dmg, is_crit)。别处调用不回归。
+function Attack_CalcDamage(attacker, target_enemy)
+    if attacker == nil or target_enemy == nil then return 0, false end
+    local snap = Attack_CalcDamage_Attacker(attacker, target_enemy)
+    return Attack_ResolveDefense(target_enemy, snap)
+end
 
-    -- Task 2.8 羁绊：atk_pct 加成（桃园结义=+10% 等，激活时为 0.10，未激活为 0）
-    if Bond_GetBuffs ~= nil then
-        local b = Bond_GetBuffs()
-        if b and b.atk_pct and b.atk_pct > 0 then
-            dmg = dmg * (1 + b.atk_pct)
-        end
+-- ============ R5 (2026-06-11)：敌方基地目标（B2 无条件 base-first · D3 本期目标=怪∪基地格）============
+
+-- 敌方基地当前可被攻击？（v6：右基地仅 PVP 模式(mode 4)显示；隐藏 / 已破 = 不可打）
+function Attack_EnemyBaseTargetable()
+    if Battle_ShowRightBase ~= true then return false end
+    return GridState_IsBaseAlive ~= nil and GridState_IsBaseAlive("enemy") == true
+end
+
+-- 单位 → 敌方基地（整列墙）的水平格距（基地在网格右外一列）
+function Attack_BaseDistance(u)
+    local base_col = (GridState_State ~= nil and GridState_State.enemy_base_col) or 0
+    if base_col <= 0 then return 9999 end
+    return base_col - (u.col or 1)
+end
+
+-- B2：基地格在攻击距离内？（melee 相邻 / ranged atk_range，与 PickPoint 同口径）
+function Attack_BaseInRange(u)
+    local d = Attack_BaseDistance(u)
+    if u.atk_mode == "amMelee" then return d <= 1.6 end
+    local range = (u.atk_range or 0) + (Attack_State.all_ally_range_add or 0)
+    return d <= range + 0.5
+end
+
+-- 对建筑/基地伤害（vs_building 单列乘子，块2.1：投石+加成/连弩−降低/冲车与角色同；
+-- 结构是死物 → 无暴击/元素/减伤；数值占位 R7 调）
+function Attack_CalcBuildingDamage(u)
+    return math.max(1, math.floor((u.atk or 0) * (u.vs_building or 1.0)))
+end
+
+-- 基地伤害结算单入口（attacker 可为 nil = 弹已出膛但攻击者中途死亡，伤害照算）
+function Attack_ApplyBaseDamage(attacker, dmg)
+    if dmg == nil or dmg <= 0 then return end
+    if not Attack_EnemyBaseTargetable() then return end   -- 飞行途中基地已破 → 不再结算
+    if GridState_DamageBase ~= nil then GridState_DamageBase("enemy", dmg) end
+    if attacker ~= nil and DamageStats_OnDamage ~= nil then
+        DamageStats_OnDamage(attacker.handle, attacker.npc_id, attacker.lv, dmg)
     end
-    -- Phase4 计数羁绊：trait_synergy atk_pct（与 bond 加法叠加）
-    if Synergy_GetBuffs ~= nil then
-        local s = Synergy_GetBuffs()
-        if s and s.atk_pct and s.atk_pct > 0 then
-            dmg = dmg * (1 + s.atk_pct)
-        end
+    if attacker ~= nil and Feedback_DamageDealt ~= nil and Battle_CellToWorldX ~= nil and attacker.row ~= nil then
+        Feedback_DamageDealt(Battle_CellToWorldX(attacker.row, attacker.col),
+                             Battle_CellToWorldY(attacker.row, attacker.col), dmg)
     end
-
-    return math.max(1, math.floor(dmg)), is_crit
 end
 
 -- ============ 选目标 ============
@@ -258,10 +348,13 @@ end
 -- 按 attacker.atk_shape / atk_shape_param 选所有命中怪，返回 enemy[] 列表（可空）。
 -- 距离单位 = 网格（1 cell = 1）。Chebyshev 半边长比较防 round 误差用 0.5 buffer。
 
-function Attack_PickAffectedEnemies(attacker)
+-- enemies 可选（R5 热点：Attack_Tick 每 tick 取一次快照传入；不传则自取，兼容旧调用）
+function Attack_PickAffectedEnemies(attacker, enemies)
     if attacker == nil then return {} end
-    if Enemy_GetAllAlive == nil then return {} end
-    local enemies = Enemy_GetAllAlive()
+    if enemies == nil then
+        if Enemy_GetAllAlive == nil then return {} end
+        enemies = Enemy_GetAllAlive()
+    end
     if #enemies == 0 then return {} end
 
     local shape = attacker.atk_shape or "asPoint"
@@ -275,17 +368,36 @@ function Attack_PickAffectedEnemies(attacker)
 end
 
 -- asPoint(N): 攻击距离内最近 N 个目标
+-- R5 热点优化：平方距离免 sqrt + 行差剪枝；n==1（普攻绝大多数）min 扫描免建表免排序
 function Attack_PickPointTargets(attacker, enemies, n)
     n = (n and n > 0) and n or 1
     local range = (attacker.atk_range or 0) + (Attack_State.all_ally_range_add or 0)
     local melee = (attacker.atk_mode == "amMelee")
     -- amMelee 视为相邻 cell（Chebyshev 1.5），amRanged/amMix 用 atk_range
     local max_d = melee and 1.6 or (range + 0.5)
+    local max_d2 = max_d * max_d
+    local ar = attacker.row or 4
+    local ac = attacker.col or 1
+    if n == 1 then
+        local best, best_d2 = nil, math.huge
+        for _, e in ipairs(enemies) do
+            local dr = (e.row or 4) - ar
+            if dr <= max_d and dr >= -max_d then   -- 行差剪枝（最廉价的先筛）
+                local dc = (e.col or 10) - ac
+                local d2 = dr * dr + dc * dc
+                if d2 <= max_d2 and d2 < best_d2 then best, best_d2 = e, d2 end
+            end
+        end
+        if best == nil then return {} end
+        return { best }
+    end
     local cand = {}
     for _, e in ipairs(enemies) do
-        local d = Attack_CellDistance(attacker.row, attacker.col, e.row or 4, e.col or 10)
-        if d <= max_d then
-            cand[#cand + 1] = { e = e, d = d }
+        local dr = (e.row or 4) - ar
+        local dc = (e.col or 10) - ac
+        local d2 = dr * dr + dc * dc
+        if d2 <= max_d2 then
+            cand[#cand + 1] = { e = e, d = d2 }
         end
     end
     table.sort(cand, function(a, b) return a.d < b.d end)
@@ -362,16 +474,27 @@ function Attack_Tick()
 
     if Unit_GetAllOnField == nil then return end
     local units = Unit_GetAllOnField()
+    if #units == 0 then return end
+
+    -- R5 热点：敌人快照每 tick 取一次（旧版每单位各取一次 Enemy_GetAllAlive → O(units×enemies) 表构建）
+    local enemies = (Enemy_GetAllAlive ~= nil) and Enemy_GetAllAlive() or {}
+    local base_targetable = Attack_EnemyBaseTargetable()
+    if #enemies == 0 and not base_targetable then return end
+
     for _, u in ipairs(units) do
-        if u.state ~= "die" and (u.atk_speed or 0) > 0 then
-            -- 冷却递减
+        -- R2 收尾 (2026-06-11)：行走中不自动攻击（设计块2.2「仅当被非己方卡物理阻拦时停下攻击」——
+        -- 自由行走中不出手；row/col 已先行转移到目标格，行走中开打会从目标格隔空结算，视觉错位）。
+        -- 撞停开打（被非己方卡阻拦）留 R6 敌方卡片化后实装。
+        -- 批2 (2026-06-14) 施法态门控：前摇中（u.cast_state ~= nil）不普攻（释技与普攻互斥）。
+        if u.state ~= "die" and not u.moving and u.cast_state == nil and (u.atk_speed or 0) > 0 then
+            -- 冷却递减（CD 锚定出手节拍，每 tick 该减就减，避免高攻速丢拍）
             if u.atk_cd > 0 then
                 u.atk_cd = u.atk_cd - Attack_State.tick_interval
-            else
-                -- T192 (2026-05-21)：按 atk_shape 选所有命中目标列表（可多个）
-                local targets = Attack_PickAffectedEnemies(u)
-                if #targets > 0 then
-                    Attack_DoAttack(u, targets)
+            -- 批1c 军规5：上一拍出手尚未命中（pending_strike 未结算）→ 本拍不重复出手；CD 仍继续递减。
+            elseif u.pending_strike == nil then
+                -- 批1c 三段式 — 出手帧 t0：锁定目标 + 播动画 + 排命中 timer；伤害/出弹延到 t_hit。
+                local fired = Attack_FireT0(u, enemies, base_targetable)
+                if fired then
                     -- 攻速：atk_cd = 1 / atk_speed × atk_interval（atk_speed=1.0 → 1s 一次）
                     local atk_speed = (u.atk_speed or 1.0) * (Attack_State.all_ally_atk_speed_mul or 1.0)
                     -- F5 (2026-06-01)：叠加单位级攻速 buff（etBuffAtkSpd/etDebuffAtkSpd，读时聚合）
@@ -383,6 +506,7 @@ function Attack_Tick()
                         local s = Synergy_GetBuffs()
                         if s and s.atk_spd_pct and s.atk_spd_pct > 0 then atk_speed = atk_speed * (1 + s.atk_spd_pct) end
                     end
+                    -- CD 在 t0 立即重置（锚定出手节拍，不等命中）
                     u.atk_cd = 1.0 / math.max(0.1, atk_speed)
                 end
             end
@@ -390,62 +514,338 @@ function Attack_Tick()
     end
 end
 
--- ============ 执行攻击（远程发射 / 近战立即结算 / T192 多目标）============
--- targets 参数：enemy[] 列表（长度 1 兼容老调用语义）
--- - 单目标 + amRanged：走 projectile（飞行后命中结算）
--- - 多目标（含 amRanged 多目标 AOE 等）：逐个立即结算（避免多 projectile 复杂度，
---   远程 AOE 视觉表现由 vfx 补；用户后续如需要每目标各发一个 projectile 可再扩展）
--- - amMelee / amMix：所有目标立即结算
-function Attack_DoAttack(attacker, targets)
-    -- 兼容老调用：传单 enemy 而非 list 时自动包成 1 元素 list
-    if targets ~= nil and targets.handle ~= nil then
-        targets = { targets }
+-- ============ 批1c 三段式出手 ============
+-- t0：选目标 + 切动画/朝向，记下"命中信息"快照(锁定的目标/格)，排 t_hit timer 调 Attack_OnStrike。
+-- 不在 t0 结算伤害、不在 t0 spawn 投射物（远程单体延到 t_hit）。
+-- 返回是否实际出手（决定进 CD）。
+function Attack_FireT0(u, enemies, base_targetable)
+    -- 命中延迟 = attack 动画实播秒数 × atk_hit_pct；GetAnimLen 返 0/缺桥 → 兜底 0.15s。
+    local t_hit
+    if Battle_GetAnimLen ~= nil then
+        local anim_len = Battle_GetAnimLen(u.handle, "attack", Attack_AtkSpdBuffMul(u)) or 0
+        t_hit = anim_len * (u.atk_hit_pct or 0.5)
     end
-    if targets == nil or #targets == 0 then return end
+    if t_hit == nil or t_hit <= 0 then t_hit = 0.15 end
 
-    -- 切动画（单次播放，不按目标数量多放）
-    attacker.state = "attack"
+    local strike_info
+    -- R5/B2 全局规则：敌方基地格在攻击距离内 → 任何卡无条件优先打基地
+    if base_targetable and Attack_BaseInRange(u) then
+        strike_info = Attack_PlanBaseStrike(u, enemies)
+    else
+        strike_info = Attack_PlanEnemyStrike(u, enemies)
+    end
+    if strike_info == nil then return false end
+
+    -- t0：切动画 + 朝向（视觉先行）
+    Attack_PlayAttackVisual(u, strike_info.face_row, strike_info.face_col)
+    if strike_info.emit_attacked and u.handle ~= nil then
+        Event_Emit(Events.TOWER_ATTACKED, u.handle, strike_info.target_handle or 0)
+    end
+
+    -- 排命中帧 timer（t_hit 后复验 + 结算 / 发射）
+    if Timer_After == nil then
+        -- 兜底：无 timer → 立即结算（退化为单段）
+        Attack_OnStrike(u, strike_info)
+        return true
+    end
+    u.pending_strike = Timer_After(t_hit, function() Attack_OnStrike(u, strike_info) end)
+    return true
+end
+
+-- t0 规划普攻命中信息（不结算、不 spawn）：按形态决定 kind + 锁定目标快照。
+-- 返回 strike_info table 或 nil（无目标 = 不出手）。
+function Attack_PlanEnemyStrike(u, enemies)
+    -- 器械形态分发（块2.1：攻击不追踪目标；冲车 amMelee 走通用近战）
+    if u.is_equipment then
+        if u.atk_mode == "amRanged" and u.atk_shape == "asArea" then
+            -- 投石：射程内最近怪所在格为落点（FlyToPoint，t_hit 才发射）
+            local picked = Attack_PickPointTargets(u, enemies, 1)
+            if #picked == 0 then return nil end
+            local p = picked[1]
+            return { kind = "catapult", row = p.row or 4, col = p.col or 10,
+                     face_row = p.row, face_col = p.col }
+        end
+        if u.atk_mode == "amRanged" and u.atk_shape == "asLine" then
+            -- 连弩：沿 +X 直线（t_hit 才发射）
+            local corridor = Attack_PickLineTargets(u, enemies, u.atk_shape_param or 1)
+            if #corridor == 0 then return nil end
+            return { kind = "crossbow", base_in_range = false,
+                     face_row = u.row, face_col = (u.col or 1) + 1 }
+        end
+    end
+
+    -- 通用：按 atk_shape 选所有命中目标列表
+    local targets = Attack_PickAffectedEnemies(u, enemies)
+    if #targets == 0 then return nil end
+    local primary = targets[1]
+    -- 单目标 + amRanged → t_hit 才 spawn 追踪弹；其余 t_hit 直接结算
+    local kind = (#targets == 1 and u.atk_mode == "amRanged") and "ranged_single" or "direct"
+    -- 锁定目标 handle 列表（t_hit 复验存活；direct 多目标全部锁定）
+    local handles = {}
+    for i, t in ipairs(targets) do handles[i] = t.handle end
+    return {
+        kind = kind,
+        target_handle = primary.handle,
+        target_handles = handles,
+        face_row = primary.row, face_col = primary.col,
+        emit_attacked = true,
+    }
+end
+
+-- t0 规划打基地命中信息（B2）。
+function Attack_PlanBaseStrike(u, enemies)
+    local base_col = (GridState_State ~= nil and GridState_State.enemy_base_col) or 0
+    if base_col <= 0 then return nil end
+    -- 连弩：弩矢飞向基地，途中第一个怪先挡（D1 阻挡体语义）
+    if u.is_equipment and u.atk_mode == "amRanged" and u.atk_shape == "asLine" then
+        return { kind = "crossbow", base_in_range = true,
+                 face_row = u.row, face_col = base_col }
+    end
+    -- 远程（投石 / 远程武将 / amMix）：飞固定格到基地墙
+    if u.atk_mode == "amRanged" or u.atk_mode == "amMix" then
+        return { kind = "base_ranged", row = u.row, col = base_col,
+                 face_row = u.row, face_col = base_col }
+    end
+    -- 近战（冲车 / 近战武将）：t_hit 立即结算基地
+    return { kind = "base_melee", row = u.row, col = base_col,
+             face_row = u.row, face_col = base_col }
+end
+
+-- ============ 批1c 命中帧结算 Attack_OnStrike ============
+-- t_hit 触发：复验（施法者/目标存活、目标仍在射程）→ 挥空丢弃 / 通过结算或发射投射物。
+-- CD 已在 t0 扣过，挥空不退还、不转移目标。末尾必清 u.pending_strike。
+function Attack_OnStrike(u, info)
+    -- 必清 pending（无论结算成败），避免卡死后续出手
+    u.pending_strike = nil
+    if u == nil or info == nil then return end
+    -- 复验①：施法者存活
+    if u.state == "die" or (u.hp ~= nil and u.hp <= 0) then return end
+
+    local kind = info.kind
+
+    -- ---- 打基地（基地存活在 Attack_ApplyBaseDamage / FireToCell 内部已复验）----
+    if kind == "base_melee" then
+        if not Attack_EnemyBaseTargetable() then return end
+        Attack_ApplyBaseDamage(u, Attack_CalcBuildingDamage(u))
+        Attack_OnHostHitHook(u)
+        return
+    end
+    if kind == "base_ranged" then
+        if not Attack_EnemyBaseTargetable() then return end
+        -- 远程武将/混合打基地：默认弹速 + 武将 proj_key（缺省 arrow）
+        Attack_FireToCell(u, info.row, info.col, Attack_CalcBuildingDamage(u))
+        Attack_OnHostHitHook(u)
+        return
+    end
+    if kind == "crossbow" then
+        -- 连弩 t_hit 发射（直线第一个目标挡住，命中由 Battle_OnProjectileHit 结算）
+        Attack_FireCrossbow(u, Enemy_GetAllAlive and Enemy_GetAllAlive() or {}, info.base_in_range)
+        Attack_OnHostHitHook(u)
+        return
+    end
+    if kind == "catapult" then
+        -- 投石 t_hit 发射到锁定落格（FlyToPoint，落地重取怪 = 真不追踪）；投石专属慢弹速
+        Attack_FireToCell(u, info.row, info.col, nil, u.proj_key or "", Attack_GameConfigFloat("proj_speed_stone", 5))
+        Attack_OnHostHitHook(u)
+        return
+    end
+
+    -- ---- 远程单体：t_hit 才 spawn 追踪弹，snap 随弹携带 ----
+    if kind == "ranged_single" then
+        local target = (Enemy_GetByHandle ~= nil) and Enemy_GetByHandle(info.target_handle) or nil
+        -- 复验②③：目标存活 + 仍在射程(+0.5 容差)；不过 = 挥空丢弃
+        if target == nil or (target.hp ~= nil and target.hp <= 0) then return end
+        if not Attack_TargetInRange(u, target) then return end
+        local snap = Attack_CalcDamage_Attacker(u, target)
+        local speed = Attack_GameConfigFloat("proj_speed_default", 8)
+        local proj_key = u.proj_key or ""
+        local proj_h = nil
+        if Battle_SpawnProjectileTracking ~= nil then
+            proj_h = Battle_SpawnProjectileTracking(u.handle, target.handle, proj_key, speed)
+        end
+        if proj_h ~= nil and proj_h ~= 0 then
+            Attack_State_StashDamage = Attack_State_StashDamage or {}
+            Attack_State_StashDamage[proj_h] = {
+                attacker_handle = u.handle,
+                target_handle   = target.handle,
+                snap            = snap,   -- 攻方半快照随弹携带，命中由 Battle_OnProjectileHit 取守方半
+            }
+        else
+            -- spawn 失败兜底：同帧用 snap 结算（无飞行视觉），不丢这次伤害
+            Attack_ApplyDamageWithSnap(u, target, snap)
+        end
+        Attack_OnHostHitHook(u)
+        return
+    end
+
+    -- ---- 直接命中（近战 / 混合 / 多目标 AOE）：t_hit 同帧结算 ----
+    -- direct：对锁定的每个 handle 逐个复验存活 + 结算（不再要求全员在射程，AOE 已在 t0 框定范围）。
+    -- 走全路径 Attack_ApplyDamage（含攻方绿字 + 伤害统计；snap 在此帧 roll = 命中帧现值，无回归）。
+    local hit_any = false
+    local handles = info.target_handles or { info.target_handle }
+    for _, h in ipairs(handles) do
+        local t = (Enemy_GetByHandle ~= nil) and Enemy_GetByHandle(h) or nil
+        if t ~= nil and (t.hp == nil or t.hp > 0) then
+            Attack_ApplyDamage(u, t)
+            hit_any = true
+        end
+    end
+    if hit_any then Attack_OnHostHitHook(u) end
+end
+
+-- 减CD hook（命中后调，guard 包裹——SkillActive_OnHostHit 批1d 实装，现在不报错）
+function Attack_OnHostHitHook(u)
+    if SkillActive_OnHostHit ~= nil and u ~= nil and u.handle ~= nil then
+        SkillActive_OnHostHit(u.handle)
+    end
+end
+
+-- 目标是否仍在 u 射程内（命中帧复验，+0.5 容差，与 PickPoint 同口径）
+function Attack_TargetInRange(u, target)
+    if u == nil or target == nil then return false end
+    local melee = (u.atk_mode == "amMelee")
+    local range = (u.atk_range or 0) + (Attack_State.all_ally_range_add or 0)
+    local max_d = melee and 1.6 or (range + 0.5)
+    local dr = (target.row or 4) - (u.row or 4)
+    local dc = (target.col or 10) - (u.col or 1)
+    return (dr * dr + dc * dc) <= (max_d * max_d)
+end
+
+-- 批1c：取消挂起的出手（die / 拖起 / reset 调）
+function Attack_CancelPending(u)
+    if u == nil then return end
+    if u.pending_strike then
+        if Timer_Cancel ~= nil then Timer_Cancel(u.pending_strike) end
+        u.pending_strike = nil
+    end
+end
+
+-- 批1c：旧 Attack_DoAttackPicked（t0 即时结算/spawn）已被三段式 Attack_FireT0 + Attack_PlanEnemyStrike 取代。
+
+-- ============ R5 (2026-06-11)：器械三形态 + 打基地（块2.1 / B2 / D1）============
+
+-- 攻击视觉（动画 + 朝向）抽取：单位目标与格目标共用
+function Attack_PlayAttackVisual(u, t_row, t_col)
+    u.state = "attack"
     -- 按目标相对行选挥击角度：目标在上方→attack_up / 下方→attack_down / 同行→attack 平挥
     local atk_anim = "attack"
-    if attacker.row ~= nil and targets[1].row ~= nil then
-        local dr = (targets[1].row or attacker.row) - attacker.row
+    if u.row ~= nil and t_row ~= nil then
+        local dr = t_row - u.row
         if dr <= -1 then atk_anim = "attack_up"
         elseif dr >= 1 then atk_anim = "attack_down" end
     end
     if Battle_PlayAnim ~= nil then
-        Battle_PlayAnim(attacker.handle, atk_anim)
+        Battle_PlayAnim(u.handle, atk_anim, Attack_AtkSpdBuffMul(u))
     end
-    -- 攻击时朝向主目标：目标 col ≥ 自身 col → 朝右；否则朝左（左右靠 flipX 镜像）
-    if Battle_SetUnitFacing ~= nil and attacker.col ~= nil then
-        Battle_SetUnitFacing(attacker.handle, (targets[1].col or 10) >= attacker.col)
-    end
-    Event_Emit(Events.TOWER_ATTACKED, attacker.handle, targets[1].handle)
-
-    -- 单目标 + amRanged：走原 projectile 流程
-    if #targets == 1 and attacker.atk_mode == "amRanged" and Battle_SpawnProjectile ~= nil then
-        Attack_State_StashDamage = Attack_State_StashDamage or {}
-        local proj_h = Battle_SpawnProjectile(attacker.handle, targets[1].handle, attacker.atk or 0)
-        if proj_h and proj_h ~= 0 then
-            Attack_State_StashDamage[proj_h] = {
-                attacker_handle = attacker.handle,
-                target_handle   = targets[1].handle,
-            }
-        end
-        return
-    end
-
-    -- 多目标 / 近战 / 混合：逐个立即结算
-    for _, t in ipairs(targets) do
-        Attack_ApplyDamage(attacker, t)
+    -- 攻击时朝向目标：目标 col ≥ 自身 col → 朝右；否则朝左（左右靠 flipX 镜像）
+    if Battle_SetUnitFacing ~= nil and u.col ~= nil then
+        Battle_SetUnitFacing(u.handle, (t_col or 10) >= u.col)
     end
 end
 
--- 实际结算（被命中 / 立即近战调用）
+-- 通用"飞固定格"出手（投石 vs 怪/基地、远程武将打基地 共用）。
+-- base_dmg ~= nil → 落地对敌方基地结算；asArea → 落点 S×S 内的怪落地时结算（开火后不追踪）。
+-- 批1c：t0 已播动画 → 此处（t_hit 调）不再重播；接通 proj_key/speed 传参（缺省走 GameConfig）。
+function Attack_FireToCell(u, row, col, base_dmg, proj_key, speed)
+    proj_key = proj_key or u.proj_key or ""
+    speed = speed or Attack_GameConfigFloat("proj_speed_default", 8)
+    if Battle_SpawnProjectileToCell == nil then
+        -- 桥接缺失兜底：立即结算（无飞行视觉）
+        Attack_ApplyBaseDamage(u, base_dmg)
+        return true
+    end
+    local proj_h = Battle_SpawnProjectileToCell(u.handle, row, col, proj_key, speed)
+    if proj_h == nil or proj_h == 0 then return false end
+    Attack_State_StashDamage = Attack_State_StashDamage or {}
+    Attack_State_StashDamage[proj_h] = {
+        kind = "cell",
+        attacker_handle = u.handle,
+        row = row, col = col,
+        aoe = (u.atk_shape == "asArea") and (u.atk_shape_param or 1) or 0,
+        base_dmg = base_dmg,
+    }
+    return true
+end
+
+-- 批1c：旧 Attack_FireCatapult（t0 选格 + 即时 spawn）已被 Attack_PlanEnemyStrike(kind=catapult) + OnStrike 取代。
+
+-- 连弩车：沿 +X 直线，第一个目标挡住即停（D1：怪/基地都算阻挡体，命中即回收）。
+-- base_in_range=true（B2 基地优先分支进入）→ 弩矢飞到基地列，途中怪先挡先吃；直达则结算基地。
+function Attack_FireCrossbow(u, enemies, base_in_range)
+    local corridor = Attack_PickLineTargets(u, enemies, u.atk_shape_param or 1)
+    if #corridor == 0 and not base_in_range then return false end
+    if Battle_SpawnProjectileLineStop == nil or Battle_CellToWorldX == nil then
+        -- 桥接缺失兜底：立即结算通道内 col 最近的一个（t0 已播动画，不重播）
+        if #corridor > 0 then
+            local first = corridor[1]
+            for _, e in ipairs(corridor) do
+                if (e.col or 99) < (first.col or 99) then first = e end
+            end
+            Attack_ApplyDamage(u, first)
+            return true
+        end
+        return false
+    end
+    local range = (u.atk_range or 0) + (Attack_State.all_ally_range_add or 0)
+    if range <= 0 then range = 1 end
+    local end_col = (u.col or 1) + range
+    local base_dmg = nil
+    if base_in_range then
+        end_col = (GridState_State ~= nil and GridState_State.enemy_base_col) or end_col
+        base_dmg = Attack_CalcBuildingDamage(u)
+    end
+    -- cell 距离 → world 距离（C# Line 模式用 world 单位）
+    local x0 = Battle_CellToWorldX(u.row, u.col)
+    local y0 = Battle_CellToWorldY(u.row, u.col)
+    local dist = math.abs(Battle_CellToWorldX(u.row, end_col) - x0)
+    local width = math.abs(Battle_CellToWorldY(u.row + 1, u.col) - y0) * (u.atk_shape_param or 1)
+    -- 批1c：t0 已播动画，t_hit 这里不重播；连弩专属快弹速 + 弩矢 proj_key（缺省 arrow）
+    local bolt_speed = Attack_GameConfigFloat("proj_speed_bolt", 12)
+    local proj_h = Battle_SpawnProjectileLineStop(u.handle, 1, 0, dist, width, u.proj_key or "", bolt_speed)
+    if proj_h == nil or proj_h == 0 then return false end
+    Attack_State_StashDamage = Attack_State_StashDamage or {}
+    Attack_State_StashDamage[proj_h] = {
+        kind = "line",
+        attacker_handle = u.handle,
+        base_dmg = base_dmg,
+    }
+    return true
+end
+
+-- 批1c：旧 Attack_DoAttackBase（t0 即时打基地）已被 Attack_PlanBaseStrike + OnStrike(kind=base_*) 取代。
+
+-- ============ 攻速加成倍率（动画 fps 缩放 + CD 同口径）============
+-- 攻速加成倍率(不含基础 atk_speed；基准 1.0)：全队攻速 buff × 单位攻速 buff(F5) × 羁绊攻速(Phase6-C)。
+-- 用于攻击动画 fps 缩放(攻速越高出手越快)，与攻击 CD 同一套加成口径。
+function Attack_AtkSpdBuffMul(u)
+    local m = (Attack_State.all_ally_atk_speed_mul or 1.0)
+    if Buff_GetAtkSpdMul ~= nil and u.handle ~= nil then
+        m = m * Buff_GetAtkSpdMul(u.handle)
+    end
+    if Synergy_GetBuffs ~= nil then
+        local s = Synergy_GetBuffs()
+        if s and s.atk_spd_pct and s.atk_spd_pct > 0 then m = m * (1 + s.atk_spd_pct) end
+    end
+    return m
+end
+
+-- 批1c：旧 Attack_DoAttack（t0 即时切动画 + 即时 spawn/结算，用旧 Battle_SpawnProjectile 非追踪弹）
+-- 已被三段式 Attack_FireT0 / Attack_OnStrike（用 Battle_SpawnProjectileTracking）取代。
+
+-- 实际结算（立即近战 / 直接命中调用）：攻方半在此帧 roll → 守方半。
 function Attack_ApplyDamage(attacker, target_enemy)
     if attacker == nil or target_enemy == nil then return end
     if target_enemy.hp == nil or target_enemy.hp <= 0 then return end
+    local snap = Attack_CalcDamage_Attacker(attacker, target_enemy)
+    Attack_ApplyDamageWithSnap(attacker, target_enemy, snap)
+end
 
-    local dmg, is_crit = Attack_CalcDamage(attacker, target_enemy)
+-- 用预滚 snap（攻方半）结算守方半 + 全反馈（被击红字 + 攻方绿字 + 伤害统计）。
+-- 批1c：远程单体投射物命中（snap 随弹携带）+ 近战 t_hit 立即命中 共用此入口。
+function Attack_ApplyDamageWithSnap(attacker, target_enemy, snap)
+    if target_enemy == nil or snap == nil then return end
+    if target_enemy.hp == nil or target_enemy.hp <= 0 then return end
+    local dmg, is_crit = Attack_ResolveDefense(target_enemy, snap)
     if dmg <= 0 then
         -- 免疫 → MISS 飘字
         if Feedback_Miss ~= nil and Battle_CellToWorldX ~= nil then
@@ -455,21 +855,18 @@ function Attack_ApplyDamage(attacker, target_enemy)
         end
         return
     end
-
     -- 调 enemy_manager 扣血（内部对被击方飘红字）
     if Enemy_TakeDamage ~= nil then
         Enemy_TakeDamage(target_enemy.handle, dmg, is_crit)
     end
-
     -- 测试观察：造成伤害方（attacker）自身位置飘绿字
-    if Feedback_DamageDealt ~= nil and Battle_CellToWorldX ~= nil and attacker.row ~= nil then
+    if attacker ~= nil and Feedback_DamageDealt ~= nil and Battle_CellToWorldX ~= nil and attacker.row ~= nil then
         local awx = Battle_CellToWorldX(attacker.row, attacker.col)
         local awy = Battle_CellToWorldY(attacker.row, attacker.col)
         Feedback_DamageDealt(awx, awy, dmg)
     end
-
     -- Phase 2.10 伤害统计 hook（attacker 持 handle / npc_id / lv 字段，由 unit_logic.lua 维护）
-    if DamageStats_OnDamage ~= nil and attacker ~= nil then
+    if attacker ~= nil and DamageStats_OnDamage ~= nil then
         DamageStats_OnDamage(attacker.handle, attacker.npc_id, attacker.lv, dmg)
     end
 end
@@ -477,17 +874,55 @@ end
 -- ============ Battle_OnProjectileHit 回调（C# 投射物命中时调 Lua 全局）============
 
 -- C# ProjectileTicker.Update 命中后调 Battle_OnProjectileHit(proj_h, target_h)
+-- stash.kind：nil/缺省=追踪单体（旧） / "cell"=固定落格（投石 AOE / 打基地） / "line"=连弩直线
 function Battle_OnProjectileHit(proj_handle, target_handle)
-    if Attack_State_StashDamage == nil then return end
-    local stash = Attack_State_StashDamage[proj_handle]
-    if stash == nil then return end
+    local stash = Attack_State_StashDamage and Attack_State_StashDamage[proj_handle] or nil
+    if stash == nil then
+        -- 批2 (2026-06-14) 单入口：非普攻弹 → 尝试技能投射物 ctx（skill_runtime stash）。
+        -- 普攻协议不破：普攻弹始终先命中上面的 stash 查找；只有未命中才走技能解析。
+        if Skill_TryResolveProjectile ~= nil then Skill_TryResolveProjectile(proj_handle) end
+        return
+    end
     Attack_State_StashDamage[proj_handle] = nil
     local attacker = Unit_GetByHandle(stash.attacker_handle)
-    local target   = nil
+
+    -- R5 kind="cell"：落地结算（基地伤害 + asArea 落点 S×S 内的怪；落地时重取怪 = 真"不追踪"）
+    if stash.kind == "cell" then
+        Attack_ApplyBaseDamage(attacker, stash.base_dmg)
+        if (stash.aoe or 0) > 0 and attacker ~= nil and Enemy_GetAllAlive ~= nil then
+            local half = ((stash.aoe or 1) - 1) * 0.5 + 0.5
+            for _, e in ipairs(Enemy_GetAllAlive()) do
+                if math.abs((e.row or 4) - stash.row) <= half
+                   and math.abs((e.col or 10) - stash.col) <= half then
+                    Attack_ApplyDamage(attacker, e)
+                end
+            end
+        end
+        return
+    end
+
+    -- R5 kind="line"：连弩（target_handle>0 = 第一个怪挡住 / 0 = 直达基地列）
+    if stash.kind == "line" then
+        if target_handle ~= nil and target_handle ~= 0 then
+            local t = (Enemy_GetByHandle ~= nil) and Enemy_GetByHandle(target_handle) or nil
+            if t ~= nil then Attack_ApplyDamage(attacker, t) end
+        else
+            Attack_ApplyBaseDamage(attacker, stash.base_dmg)
+        end
+        return
+    end
+
+    -- 追踪单体（批1c：snap 在 t_hit spawn 时已 roll 并随弹携带 → 命中取 snap 算守方半）
+    local target = nil
     if Enemy_GetByHandle ~= nil then target = Enemy_GetByHandle(target_handle) end
     -- target_handle 可能在 C# 投射物飞行途中已死 → silent return
     if target == nil then return end
-    Attack_ApplyDamage(attacker, target)
+    if stash.snap ~= nil then
+        Attack_ApplyDamageWithSnap(attacker, target, stash.snap)
+    else
+        -- 兜底（无 snap，如旧协议）：命中帧重 roll
+        Attack_ApplyDamage(attacker, target)
+    end
 end
 
 -- ============ 永久 buff 监听（rogue_manager 选中）============
@@ -538,6 +973,15 @@ end
 
 function Attack_ResetAll()
     Attack_StopTick()
+    -- 批1c：取消所有场上单位挂起的出手（pending_strike）+ 清攻击残留态，避免局间 timer 漏触
+    if Unit_GetAllOnField ~= nil then
+        for _, u in ipairs(Unit_GetAllOnField()) do
+            Attack_CancelPending(u)
+        end
+    end
+    -- 清 VFX 残留（批1c）
+    if VFX_ClearAll ~= nil then VFX_ClearAll() end
+    Attack_State._gc_cache = nil   -- 局间清 GameConfig 缓存（热更/改表后重读）
     Attack_State.all_ally_atk_mul = 1.0
     Attack_State.all_ally_hp_mul  = 1.0
     Attack_State.all_hero_atk_mul = 1.0

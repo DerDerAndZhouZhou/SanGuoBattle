@@ -1,0 +1,8 @@
+id	name	rule_type	in_rarity	out_rarity	prob	candidate_ids
+int	string	string	string	string	float	int[]
+					1.0	
+规则ID	规则名	promote=同色升阶/engineer_equipment=工兵出器械	输入稀有度(同色对)	产出稀有度	触发概率(失败时promote=同色随机/engineer=回落蓝升紫)	产出候选npc集(器械)
+1	蓝升紫	promote	rRare	rEpic	1.0	
+2	紫升橙	promote	rEpic	rLegend	1.0	
+3	橙升红	promote	rLegend	rMythic	0.5	
+4	工兵出器械	engineer_equipment			0.35	300,301,302

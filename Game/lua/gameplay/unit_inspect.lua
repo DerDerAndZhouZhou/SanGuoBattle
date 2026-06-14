@@ -13,9 +13,9 @@
 --   - Battle_GetInspectTarget()  返回 nil（无）或 table {kind=,id=,handle=}
 --   - Battle_ClearInspectTarget()  清除当前检视目标（关闭详情面板时调用）
 --
--- 接线说明：
---   Battle_SetInspectTarget 当前无人调用。「点击场上单位弹详情」需改 DragInputBridge
---   以区分点按 / 拖拽（详 progress.md #179），该改动留用户决策。本模块为「触发就绪、待接线」。
+-- 接线说明（R3b 2026-06-11 已接通）：
+--   C# GestureArbiter（UnitView/DragInputBridge 共用）分类出 tap/双击 →
+--   本模块 Battle_OnTap（轻点弹详情）/ Battle_OnDoubleTap（先清详情再收回背包）。
 --
 -- 命名约定 CLAUDE.md §6：全局 Battle_* 函数 + Inspect_State 幂等 table；无 module table。
 
@@ -55,4 +55,31 @@ end
 -- 清除当前检视目标（C# 详情面板关闭按钮调用）。
 function Battle_ClearInspectTarget()
     Inspect_State.target = nil
+end
+
+-- ============ R3b 手势业务入口（2026-06-11）：C# GestureArbiter 分类回调 ============
+-- 接线：UnitView/DragInputBridge → GestureArbiter → Battle_OnTap / Battle_OnDoubleTap。
+-- 「触发待接线」状态自此解除（旧注释 §接线说明 作废）。
+
+-- 轻点 → 弹详情（F1 拍板：tap 立即下发，详情秒弹，不等双击窗）。
+-- 仅处理场上单位；背包/商店卡 tap 暂无业务（详情面板按场上实体设计）。
+function Battle_OnTap(src_id_str, src_kind, sx, sy)
+    if src_kind ~= "unit_field" then return end
+    local handle = tonumber(src_id_str)
+    if handle == nil then return end
+    local u = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(handle) or nil
+    if u == nil or u.state == "die" then return end
+    local kind = u.is_building and "building" or "unit"
+    Battle_SetInspectTarget(kind, u.npc_id, handle)
+    print(string.format("[inspect] tap handle=%d npc=%d kind=%s", handle, u.npc_id or 0, kind))
+end
+
+-- 双击 → 先清详情（F1 竞态硬解：第一击弹出的面板立即收）→ 收回背包。
+-- 收回合法性（块2.3 矩阵：角色/工兵✅ 建筑/器械❌ + 行走/死亡/背包满）全在 Unit_RecallToStash 门控。
+function Battle_OnDoubleTap(src_id_str, src_kind, sx, sy)
+    if src_kind ~= "unit_field" then return end
+    local handle = tonumber(src_id_str)
+    if handle == nil then return end
+    Battle_ClearInspectTarget()
+    if Unit_RecallToStash ~= nil then Unit_RecallToStash(handle) end
 end

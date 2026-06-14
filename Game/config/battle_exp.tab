@@ -1,6 +1,3 @@
-# battle_exp.txt - 局内 levelup 经验需求（v3 改平方曲线 exp = 80 × level^1.5）
-# 关卡梯度 12/10/8 次 levelup（planner-numbers §5.3）
-
 level	exp_required	note
 int	int	string
 

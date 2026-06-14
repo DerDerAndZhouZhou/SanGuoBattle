@@ -1,35 +1,21 @@
-# economy.txt - 经济曲线（v3 新增）
-# key/value_type/value/note 4 列结构，与 GameConfig.txt 同构
-# 经济三货币：gold（局内）/ diamond（局外硬通货）/ stamina（体力）
-# 数值来自 planner-numbers §3
-
 key	value_type	value	note
 string	string	string	string
 
 键名	值类型	值	说明
-# ===== 起始金币：单源到 level.tab initial_gold 列（Phase6 删 economy 双源；battle_manager OnSceneReady 读 level）=====
-# ===== 刷新成本曲线（按波次）=====
 gacha_refresh_cost_curve	json	{"1":10,"2":10,"3":10,"4":15,"5":20,"6":15,"7":15,"8":15,"9":15,"10":20}	波次费用曲线
-# ===== 营地升级成本 =====
 camp_upgrade_cost_curve	json	{"1":80,"2":180}	营地升级金币(Phase6-A 上限3级:升2=80/升3=180,平滑+100,各≤cap300;升营帐=换更高稀有刷新池)
-# ===== 失败 / 胜利 =====
 fail_keep_gold_ratio	float	0.30	失败保留局内金币比
 victory_extra_gold_ratio	float	1.50	胜利额外奖励倍率
 ad_double_gold_ratio	float	2.0	看广告翻倍
-# ===== 暴击 =====
 crit_default	float	0.05	默认暴击率
 crit_dmg_mul	float	1.5	暴击伤害倍率
-# ===== 升级经验曲线（局内 levelup）=====
 levelup_exp_curve	json	{"1":80,"2":160,"3":280,"4":450,"5":680,"6":960,"7":1300,"8":1700,"9":2160,"10":2700}	等级经验需求
-# ===== 三货币初始 =====
 diamond_initial	int	100	新玩家钻石
 stamina_max	int	120	体力上限
 stamina_regen_min	int	5	体力恢复 1 点所需分钟
 stamina_cost_per_battle	int	5	单局体力消耗
-# ===== 保底机制 =====
 levelup_first_3_min_rare	bool	true	前 3 次 levelup 必出 ≥1 张稀有
 levelup_every_5_min_epic	bool	true	每 5 次 levelup 必出 ≥1 张史诗
-# ===== 看广告 =====
 ad_unlock_slot_per_battle	int	2	单局看广告解锁格数
 ad_revive_per_battle	int	1	单局复活次数
 gold_cap	int	300	局内金币上限(反通胀)

@@ -1,12 +1,7 @@
-# camp_level.txt - 营帐升级表（Phase6-A 2026-06-01：上限 5→3 提节奏 + 曲线平滑）
-# 3 级营帐：血量倍率 + 设计预留 boost；升级金币费用单源 economy.tab camp_upgrade_cost_curve
-# gacha_legendary_boost / levelup_reward_boost = value-system-design §6.3 设计预留（待接 pool/reward，暂未接通玩法）
-# 满级 = 3（next_lv 查不到 → is_max）；hp_mul 平滑 +0.3/级
-
-level_id	hp_mul	gacha_legendary_boost	levelup_reward_boost
-int	float	int	int
-0	1.0	0	0
-等级|血量倍率|传奇加成%|升级奖励加成%
-1	1.0	0	0
-2	1.3	4	8
-3	1.6	8	16
+level_id	hp_mul	gacha_legendary_boost	levelup_reward_boost	own_zone_cols
+int	float	int	int	int
+0	1.0	0	0	2
+等级|血量倍率|传奇加成%|升级奖励加成%|己方区列数
+1	1.0	0	0	2
+2	1.3	4	8	3
+3	1.6	8	16	4

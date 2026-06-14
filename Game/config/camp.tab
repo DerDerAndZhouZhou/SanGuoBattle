@@ -1,133 +1,102 @@
-# camp.txt - 营地表（v4 T234 5→20 营地 / 2026-05-22）
-# 营地阶梯（每营对应关 1001-1020,1:1 映射）:
-#   base_hp = 300 → 7000（与 level.recommended_power 0.4× 同步,详 Docs/level_design_20.md §4）
-#   level_step = base × 0.25（L1→L5 线性递增 0/+25%/+50%/+75%/+100%）
-# aura_effects 阶梯（L1-L5 各档统一）:
-#   L1: 无光环 / L2: 3 格盟友 atk+10% / L3: 3 格盟友 atk+20% hp+10% +regen0.5
-#   L4: 4 格盟友 atk+25% hp+15% atk_speed+10% +regen1.0 / L5: 全场 atk+30% +regen1.5
-# upgrade_cost_gold 阶梯：150/400/800/1500（来自 economy.txt,本表为(id,level)主键查询）
-# level_id_required 阶梯：L1-L5 = 0/1/2/3/4（解锁后第 N 关之后可升 L+1）
-# gacha_pool_id = camp_id（保持 1-20 一致）
-
 id	level	max_hp	regen	aura_range	aura_effects	upgrade_cost_gold	gacha_pool_id	reward_pool_modifier	level_id_required	description
 int	int	int	float	int	json	int	int	json	int	string
 0	1	0	0	3	{}	0	0	{}	0	-
 营地ID	等级	HP上限	回血	光环半径	光环效果JSON	升级金币	抽卡池ID	奖励池修饰	需求关卡	说明
-# ===== Camp 1（关 1001 营地,base 300）=====
 1	1	300	0	3	[]	150	1	{}	0	关1001营地：初始 HP 300
 1	2	375	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	1	{"rare_mul":1.3}	0	周围 3 格盟友 ATK+10%
 1	3	450	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	1	{"rare_mul":1.6,"epic_mul":1.2}	1	周围 3 格盟友 ATK+20% HP+10%
 1	4	525	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	1	{"epic_mul":1.5}	1	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 1	5	600	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	1	{"legend_mul":1.3}	2	全场 ATK+30%（解锁 Legend）
-# ===== Camp 2（关 1002,base 500）=====
 2	1	500	0	3	[]	150	2	{}	1	关1002营地：初始 HP 500
 2	2	625	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	2	{"rare_mul":1.3}	1	周围 3 格盟友 ATK+10%
 2	3	750	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	2	{"rare_mul":1.6,"epic_mul":1.2}	1	周围 3 格盟友 ATK+20% HP+10%
 2	4	875	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	2	{"epic_mul":1.5}	2	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 2	5	1000	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	2	{"legend_mul":1.3}	3	全场 ATK+30%
-# ===== Camp 3（关 1003,base 800）=====
 3	1	800	0	3	[]	150	3	{}	2	关1003营地：初始 HP 800
 3	2	1000	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	3	{"rare_mul":1.3}	2	周围 3 格盟友 ATK+10%
 3	3	1200	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	3	{"rare_mul":1.6,"epic_mul":1.2}	2	周围 3 格盟友 ATK+20% HP+10%
 3	4	1400	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	3	{"epic_mul":1.5}	3	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 3	5	1600	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	3	{"legend_mul":1.3}	4	全场 ATK+30%
-# ===== Camp 4（关 1004,base 1000）=====
 4	1	1000	0	3	[]	150	4	{}	3	关1004营地：初始 HP 1000
 4	2	1250	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	4	{"rare_mul":1.3}	3	周围 3 格盟友 ATK+10%
 4	3	1500	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	4	{"rare_mul":1.6,"epic_mul":1.2}	3	周围 3 格盟友 ATK+20% HP+10%
 4	4	1750	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	4	{"epic_mul":1.5}	4	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 4	5	2000	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	4	{"legend_mul":1.3}	5	全场 ATK+30%
-# ===== Camp 5（关 1005,base 1200）=====
 5	1	1200	0	3	[]	150	5	{}	4	关1005营地：初始 HP 1200
 5	2	1500	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	5	{"rare_mul":1.3}	4	周围 3 格盟友 ATK+10%
 5	3	1800	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	5	{"rare_mul":1.6,"epic_mul":1.2}	4	周围 3 格盟友 ATK+20% HP+10%
 5	4	2100	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	5	{"epic_mul":1.5}	5	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 5	5	2400	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	5	{"legend_mul":1.3}	5	全场 ATK+30%
-# ===== Camp 6（关 1006,base 1400）=====
 6	1	1400	0	3	[]	150	6	{}	5	关1006营地：初始 HP 1400
 6	2	1750	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	6	{"rare_mul":1.3}	5	周围 3 格盟友 ATK+10%
 6	3	2100	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	6	{"rare_mul":1.6,"epic_mul":1.2}	5	周围 3 格盟友 ATK+20% HP+10%
 6	4	2450	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	6	{"epic_mul":1.5}	6	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 6	5	2800	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	6	{"legend_mul":1.3}	6	全场 ATK+30%
-# ===== Camp 7（关 1007,base 1650）=====
 7	1	1650	0	3	[]	150	7	{}	6	关1007营地：初始 HP 1650
 7	2	2060	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	7	{"rare_mul":1.3}	6	周围 3 格盟友 ATK+10%
 7	3	2475	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	7	{"rare_mul":1.6,"epic_mul":1.2}	6	周围 3 格盟友 ATK+20% HP+10%
 7	4	2885	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	7	{"epic_mul":1.5}	7	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 7	5	3300	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	7	{"legend_mul":1.3}	7	全场 ATK+30%
-# ===== Camp 8（关 1008,base 1900）=====
 8	1	1900	0	3	[]	150	8	{}	7	关1008营地：初始 HP 1900
 8	2	2375	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	8	{"rare_mul":1.3}	7	周围 3 格盟友 ATK+10%
 8	3	2850	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	8	{"rare_mul":1.6,"epic_mul":1.2}	7	周围 3 格盟友 ATK+20% HP+10%
 8	4	3325	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	8	{"epic_mul":1.5}	8	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 8	5	3800	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	8	{"legend_mul":1.3}	8	全场 ATK+30%
-# ===== Camp 9（关 1009,base 2200）=====
 9	1	2200	0	3	[]	150	9	{}	8	关1009营地：初始 HP 2200
 9	2	2750	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	9	{"rare_mul":1.3}	8	周围 3 格盟友 ATK+10%
 9	3	3300	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	9	{"rare_mul":1.6,"epic_mul":1.2}	8	周围 3 格盟友 ATK+20% HP+10%
 9	4	3850	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	9	{"epic_mul":1.5}	9	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 9	5	4400	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	9	{"legend_mul":1.3}	9	全场 ATK+30%
-# ===== Camp 10（关 1010,base 2500）=====
 10	1	2500	0	3	[]	150	10	{}	9	关1010营地：初始 HP 2500
 10	2	3125	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	10	{"rare_mul":1.3}	9	周围 3 格盟友 ATK+10%
 10	3	3750	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	10	{"rare_mul":1.6,"epic_mul":1.2}	9	周围 3 格盟友 ATK+20% HP+10%
 10	4	4375	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	10	{"epic_mul":1.5}	10	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 10	5	5000	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	10	{"legend_mul":1.3}	10	全场 ATK+30%
-# ===== Camp 11（关 1011,base 2800）=====
 11	1	2800	0	3	[]	150	11	{}	10	关1011营地：初始 HP 2800
 11	2	3500	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	11	{"rare_mul":1.3}	10	周围 3 格盟友 ATK+10%
 11	3	4200	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	11	{"rare_mul":1.6,"epic_mul":1.2}	10	周围 3 格盟友 ATK+20% HP+10%
 11	4	4900	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	11	{"epic_mul":1.5}	11	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 11	5	5600	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	11	{"legend_mul":1.3}	11	全场 ATK+30%
-# ===== Camp 12（关 1012,base 3100）=====
 12	1	3100	0	3	[]	150	12	{}	11	关1012营地：初始 HP 3100
 12	2	3875	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	12	{"rare_mul":1.3}	11	周围 3 格盟友 ATK+10%
 12	3	4650	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	12	{"rare_mul":1.6,"epic_mul":1.2}	11	周围 3 格盟友 ATK+20% HP+10%
 12	4	5425	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	12	{"epic_mul":1.5}	12	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 12	5	6200	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	12	{"legend_mul":1.3}	12	全场 ATK+30%
-# ===== Camp 13（关 1013,base 3500）=====
 13	1	3500	0	3	[]	150	13	{}	12	关1013营地：初始 HP 3500
 13	2	4375	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	13	{"rare_mul":1.3}	12	周围 3 格盟友 ATK+10%
 13	3	5250	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	13	{"rare_mul":1.6,"epic_mul":1.2}	12	周围 3 格盟友 ATK+20% HP+10%
 13	4	6125	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	13	{"epic_mul":1.5}	13	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 13	5	7000	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	13	{"legend_mul":1.3}	13	全场 ATK+30%
-# ===== Camp 14（关 1014,base 3900）=====
 14	1	3900	0	3	[]	150	14	{}	13	关1014营地：初始 HP 3900
 14	2	4875	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	14	{"rare_mul":1.3}	13	周围 3 格盟友 ATK+10%
 14	3	5850	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	14	{"rare_mul":1.6,"epic_mul":1.2}	13	周围 3 格盟友 ATK+20% HP+10%
 14	4	6825	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	14	{"epic_mul":1.5}	14	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 14	5	7800	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	14	{"legend_mul":1.3}	14	全场 ATK+30%
-# ===== Camp 15（关 1015,base 4300）=====
 15	1	4300	0	3	[]	150	15	{}	14	关1015营地：初始 HP 4300
 15	2	5375	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	15	{"rare_mul":1.3}	14	周围 3 格盟友 ATK+10%
 15	3	6450	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	15	{"rare_mul":1.6,"epic_mul":1.2}	14	周围 3 格盟友 ATK+20% HP+10%
 15	4	7525	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	15	{"epic_mul":1.5}	15	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 15	5	8600	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	15	{"legend_mul":1.3}	15	全场 ATK+30%
-# ===== Camp 16（关 1016,base 4700）=====
 16	1	4700	0	3	[]	150	16	{}	15	关1016营地：初始 HP 4700
 16	2	5875	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	16	{"rare_mul":1.3}	15	周围 3 格盟友 ATK+10%
 16	3	7050	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	16	{"rare_mul":1.6,"epic_mul":1.2}	15	周围 3 格盟友 ATK+20% HP+10%
 16	4	8225	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	16	{"epic_mul":1.5}	16	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 16	5	9400	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	16	{"legend_mul":1.3}	16	全场 ATK+30%
-# ===== Camp 17（关 1017,base 5100）=====
 17	1	5100	0	3	[]	150	17	{}	16	关1017营地：初始 HP 5100
 17	2	6375	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	17	{"rare_mul":1.3}	16	周围 3 格盟友 ATK+10%
 17	3	7650	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	17	{"rare_mul":1.6,"epic_mul":1.2}	16	周围 3 格盟友 ATK+20% HP+10%
 17	4	8925	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	17	{"epic_mul":1.5}	17	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 17	5	10200	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	17	{"legend_mul":1.3}	17	全场 ATK+30%
-# ===== Camp 18（关 1018,base 5500）=====
 18	1	5500	0	3	[]	150	18	{}	17	关1018营地：初始 HP 5500
 18	2	6875	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	18	{"rare_mul":1.3}	17	周围 3 格盟友 ATK+10%
 18	3	8250	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	18	{"rare_mul":1.6,"epic_mul":1.2}	17	周围 3 格盟友 ATK+20% HP+10%
 18	4	9625	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	18	{"epic_mul":1.5}	18	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 18	5	11000	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	18	{"legend_mul":1.3}	18	全场 ATK+30%
-# ===== Camp 19（关 1019,base 6000）=====
 19	1	6000	0	3	[]	150	19	{}	18	关1019营地：初始 HP 6000
 19	2	7500	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	19	{"rare_mul":1.3}	18	周围 3 格盟友 ATK+10%
 19	3	9000	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	19	{"rare_mul":1.6,"epic_mul":1.2}	18	周围 3 格盟友 ATK+20% HP+10%
 19	4	10500	1.0	4	[{"target":"ally_in_range","atk_mul":1.25,"hp_mul":1.15,"atk_speed_mul":1.10}]	1500	19	{"epic_mul":1.5}	19	周围 4 格盟友 ATK+25% HP+15% 攻速+10%
 19	5	12000	1.5	99	[{"target":"all_ally","atk_mul":1.30}]	0	19	{"legend_mul":1.3}	19	全场 ATK+30%
-# ===== Camp 20（关 1020,base 7000 终极）=====
 20	1	7000	0	3	[]	150	20	{}	19	关1020营地：初始 HP 7000（终极）
 20	2	8750	0	3	[{"target":"ally_in_range","atk_mul":1.10}]	400	20	{"rare_mul":1.3}	19	周围 3 格盟友 ATK+10%
 20	3	10500	0.5	3	[{"target":"ally_in_range","atk_mul":1.20,"hp_mul":1.10}]	800	20	{"rare_mul":1.6,"epic_mul":1.2}	19	周围 3 格盟友 ATK+20% HP+10%

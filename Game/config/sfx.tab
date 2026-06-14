@@ -1,15 +1,8 @@
-# sfx.txt - SFX 中央登记表（v3 +13 三国音效）
-# pitch_min/pitch_max: 播放时随机俯仰范围（同 1.0 = 不随机；0.92-1.08 给战斗音添加变化感）
-# volume: 0.0-1.0；战斗主音效 0.5-0.7，警告/结算 0.85-0.95
-# 三国音效来自 planner-systems §6.4
-
 id	name	clip_key	volume	pitch_min	pitch_max
 string	string	string	float	float	float
 
 音效ID	音效名	音频资源键	音量	俯仰下限	俯仰上限
-# ===== 默认占位 =====
 default	default	audio/sfx/default.wav	1.0	1.0	1.0
-# ===== v3 新增：13 段三国音效 =====
 bgm_battle_prep	古琴备战	audio/bgm/guqin_prep_30s	0.6	1.0	1.0
 bgm_battle_combat	战鼓战斗	audio/bgm/wargun_combat_60s	0.65	1.0	1.0
 bgm_battle_boss	编钟Boss	audio/bgm/bianzhong_boss	0.7	1.0	1.0
@@ -24,6 +17,5 @@ sfx_wave_start	号角大军压境	audio/sfx/horn_battle	0.75	0.98	1.02
 sfx_victory	凯歌胜利	audio/sfx/triumph_horn	0.85	1.0	1.0
 sfx_failed	残破鼓失败	audio/sfx/broken_drum	0.8	1.0	1.0
 sfx_boss_warning	Boss 战鼓	audio/sfx/boss_drum	0.9	0.98	1.02
-# ===== 章节 BGM 别名 =====
 bgm_battle_ch1	章1对局BGM	audio/bgm/wargun_combat_60s	0.65	1.0	1.0
 bgm_battle_boss_zhangjiao	章1张角BGM	audio/bgm/bianzhong_boss	0.7	1.0	1.0

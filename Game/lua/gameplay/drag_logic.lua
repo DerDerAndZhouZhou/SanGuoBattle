@@ -43,6 +43,8 @@ function Drag_Init()
     Drag_State.ghost_handle = 0
     Drag_State.last_target_state = nil
     Drag_State.last_target_cell  = nil
+    Drag_State.last_bbox = nil   -- 审查 I：幂等表跨局/热重载残留兜底
+    Drag_State.last_path = nil
     Drag_State.ready = true
     print("[drag] init done")
 end
@@ -59,55 +61,6 @@ function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
     end
     local src_kind = tostring(src_kind_str or "card_inventory")
     local src_id
-
-    -- Phase 2.5 — unlock_card kind 走 card_id (string) 而非 npc_id (int)
-    if src_kind == "unlock_card" then
-        local card_id_str = tostring(src_id_str or "")
-        if card_id_str == "" or card_id_str == "0" then
-            print("[drag] OnDragBegin unlock_card empty card_id")
-            return
-        end
-        local source = { id = 0, kind = src_kind, card_id = card_id_str }
-        -- 从 unlock_card.txt 查 occupy_id + sprite_key
-        local occupy_id = 100  -- 默认 unlock_1
-        local sprite_key = "unlock_card/v01_1"
-        if CS and CS.HeroDefense and CS.HeroDefense.Config then
-            local cfg = CS.HeroDefense.Config.ConfigBridge
-            local row = cfg.GetTableInfo("unlock_card", "card_id", card_id_str)
-            if row ~= nil then
-                if Row_GetInt ~= nil then occupy_id = Row_GetInt(row, "occupy_id", 100) end
-                if Row_GetString ~= nil then sprite_key = Row_GetString(row, "sprite_key", sprite_key) end
-            end
-        end
-        source.occupy_id = occupy_id
-        source.sprite_key = sprite_key
-        -- mask 外接矩形 → w/h（仅展示用，落位走 mask）
-        local mask = Drag_GetShapeMask(occupy_id)
-        local h = (type(mask) == "table") and #mask or 1
-        local w = (h > 0 and type(mask[1]) == "table") and #mask[1] or 1
-        source.w = w
-        source.h = h
-        source.lv = 0  -- 解锁卡无 lv 概念
-        source.from_handle = 0
-        -- 2026-05-20 形状中心锚：取 occupy.center_offset 缓存到 source，供 OnDragMove/End 用
-        source.center_dr, source.center_dc = Drag_GetCenterOffset(occupy_id)
-        Drag_State.source = source
-
-        if Feedback_VibratePickup ~= nil then Feedback_VibratePickup() end
-
-        -- UI Ghost 用 sprite_key 直接（已是 unlock_card/v0X_xx），并把 pivot 设到形状中心格
-        if Battle_ShowUIGhost ~= nil then
-            local px, py = Drag_ComputePivot(w, h, source.center_dr, source.center_dc)
-            Battle_ShowUIGhost(sprite_key, sx, sy, px, py)
-            Drag_State.ghost_handle = -1
-        end
-
-        -- Issue 5 — 拖解锁卡：全场刷"未解锁可解锁区域"的灰色引导（不是 yellow）
-        Drag_BroadcastHighlight(6)  -- grey: 未解锁 cell 灰色提示（已解锁/营帐 cell 跳过）
-        print(string.format("[drag] begin unlock_card card_id=%s occupy=%d w=%d h=%d", card_id_str, occupy_id, w, h))
-        if Event_Emit ~= nil then Event_Emit("DragBegin", source) end
-        return
-    end
 
     src_id = tonumber(tostring(src_id_str)) or 0
     if src_id == 0 then
@@ -134,6 +87,23 @@ function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
                 if Feedback_VibrateReject ~= nil then Feedback_VibrateReject() end
                 return  -- Drag_State.source 仍 nil，后续 OnDragMove/End 自动 no-op
             end
+            -- R2 (2026-06-11)：行走中的单位不可再拖（占格已先行转移到目标格，再拖语义混乱）
+            if u.moving then
+                print(string.format("[drag] 拒绝起拖: handle=%d 正在移动中", src_id))
+                if Feedback_VibrateReject ~= nil then Feedback_VibrateReject() end
+                return
+            end
+            -- 批2 (2026-06-14)：施法前摇态单位不可拖（释技中位置锁定，拖走会丢落点/动画错位）
+            if u.cast_state ~= nil then
+                print(string.format("[drag] 拒绝起拖: handle=%d 施法前摇中", src_id))
+                if Feedback_VibrateReject ~= nil then Feedback_VibrateReject() end
+                return
+            end
+            -- 审查 B (2026-06-11)：die 窗口（0.6s 延迟销毁）尸体不可拖——否则可走路/入包 1hp 复活/卖钱
+            if u.state == "die" or (u.hp or 0) <= 0 then
+                print(string.format("[drag] 拒绝起拖: handle=%d 已死亡(待销毁)", src_id))
+                return
+            end
             source.id = u.npc_id
             source.lv = u.lv
             source.from_handle = src_id
@@ -141,6 +111,8 @@ function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
             source.occupy_id = u.occupy_id
             Drag_State.origin_row = u.row
             Drag_State.origin_col = u.col
+            -- 批1c：拖起我方单位 → 取消挂起的出手（行走/被拖期间不应有挂起的 t_hit 结算）
+            if Attack_CancelPending ~= nil then Attack_CancelPending(u) end
             -- T203 (2026-05-21)：起拖时隐藏 unit 头顶血量条；OnDragEnd 恢复（unit 仍存活时）
             if Battle_SetUnitHpBarVisible ~= nil then
                 Battle_SetUnitHpBarVisible(src_id, false)
@@ -236,8 +208,9 @@ function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
             tostring(idx), sx, sy))
     end
 
-    -- 全场可放置格高亮（淡黄）
-    Drag_BroadcastHighlight(1)  -- yellow
+    -- R1f：拖拽不再全场刷淡黄（黄留给 R2 移动途经路径，块1.5 D1.5）。
+    -- 改清回 base → CellView 显持久三区淡色（己蓝/敌红/公中性），bbox 落点再覆绿/红。
+    Drag_BroadcastHighlight(0)  -- base（三区淡色）
     print(string.format("[drag] begin src_id=%d kind=%s w=%d h=%d slot=%s",
         source.id, source.kind, source.w, source.h, tostring(source.source_slot or "nil")))
     Event_Emit("DragBegin", source)
@@ -261,31 +234,18 @@ function Battle_OnDragMove(sx, sy)
     -- Bug 2 fix：鼠标在背包面板内 → 背包"挡住"战场，跳过 cell 判定 + 清旧 bbox 高亮
     local over_inv = (Battle_IsPointerOverInventory ~= nil) and Battle_IsPointerOverInventory(sx, sy) or false
     if over_inv then
-        -- 清旧 bbox：普通拖回 yellow/None；解锁卡拖回 grey/None
-        local is_unlock_card_2 = (Drag_State.source ~= nil and Drag_State.source.kind == "unlock_card")
+        -- 清旧 bbox/路径：回 base(0)。2026-06-11 验收修复②：旧版此处恢复成 yellow(1) 是 R1f 漏改的
+        -- 第 3 处调用点 → 上次拖拽的 stale bbox 在下次拖拽起手（鼠标在背包上）时被刷黄残留。
         if Drag_State.last_bbox ~= nil then
             local b = Drag_State.last_bbox
             for r = b.row, b.row + b.h - 1 do
                 for c = b.col, b.col + b.w - 1 do
-                    local unlocked = (Battle_IsCellUnlocked ~= nil) and Battle_IsCellUnlocked(r, c) or false
-                    local in_camp  = (Battle_IsCellInCamp   ~= nil) and Battle_IsCellInCamp(r, c)   or false
-                    if is_unlock_card_2 then
-                        if (not unlocked) and (not in_camp) then
-                            Battle_SetCellHighlight(r, c, 6)
-                        else
-                            Battle_SetCellHighlight(r, c, 0)
-                        end
-                    else
-                        if unlocked and not in_camp then
-                            Battle_SetCellHighlight(r, c, 1)
-                        else
-                            Battle_SetCellHighlight(r, c, 0)
-                        end
-                    end
+                    Battle_SetCellHighlight(r, c, 0)
                 end
             end
             Drag_State.last_bbox = nil
         end
+        Drag_ClearMovePath()
         Drag_State.last_target_cell = nil
         Drag_State.last_target_state = nil
         return
@@ -294,7 +254,20 @@ function Battle_OnDragMove(sx, sy)
     local cursor_row = Battle_ScreenToCellRow(sx, sy)
     local cursor_col = Battle_ScreenToCellCol(sx, sy)
     if cursor_row == -1 or cursor_col == -1 then
-        return  -- 无 main camera
+        -- 无 main camera / 坐标失效：同 over_inv 清干净 bbox+路径，避免冻结残留（审查 J）
+        if Drag_State.last_bbox ~= nil then
+            local b = Drag_State.last_bbox
+            for r = b.row, b.row + b.h - 1 do
+                for c = b.col, b.col + b.w - 1 do
+                    Battle_SetCellHighlight(r, c, 0)
+                end
+            end
+            Drag_State.last_bbox = nil
+        end
+        Drag_ClearMovePath()
+        Drag_State.last_target_cell = nil
+        Drag_State.last_target_state = nil
+        return
     end
 
     -- 2026-05-20 形状中心锚（user 拍板）：鼠标位置 = 形状中心格 → top-left = cursor - center_offset
@@ -313,23 +286,10 @@ function Battle_OnDragMove(sx, sy)
         or Drag_State.last_target_cell.row ~= row
         or Drag_State.last_target_cell.col ~= col then
 
-        local new_state
-        if source.kind == "unlock_card" then
-            -- Phase 2.5 — 解锁卡走 shape-based 检测（mask 内全 cell 必须未解锁 + 不踩营帐 + 不出界）
-            local mask = Drag_GetShapeMask(source.occupy_id)
-            if Drag_ShapeBboxAllLocked(row, col, mask) then
-                new_state = 3  -- green (落手判定 OK)
-            else
-                new_state = 4  -- red (落手判定阻碍)
-            end
-            -- Issue 5 — 解锁卡专用：逐 cell 上色（未解锁 cell 涂 grey, 已解锁/营/越界 涂 red）
-            -- 仍传 new_state 给 Drag_SetHighlightForMask 仅作为「整体判定结果」，
-            -- 内部按 cell 自行判定具体颜色。
-            Drag_SetHighlightForMask(row, col, mask, new_state)
-        else
-            new_state = Place_EvalCell(row, col, source)
-            Drag_SetHighlightForBbox(row, col, source.w, source.h, new_state)
-        end
+        local new_state = Place_EvalCell(row, col, source)
+        Drag_ClearMovePath()   -- R2：先清旧路径（再恢复/覆盖 bbox，避免次序互踩）
+        Drag_SetHighlightForBbox(row, col, source.w, source.h, new_state)
+        Drag_DrawMovePath(source, row, col, new_state)   -- R2：黄=途经路径（绿目标由 bbox 显示）
         Drag_State.last_target_cell = { row = row, col = col }
 
         if new_state ~= Drag_State.last_target_state then
@@ -396,107 +356,6 @@ function Drag_SnapAnchorToTarget(row, col, source)
         return tgt.row, tgt.col
     end
     return row, col
-end
-
--- ============ Phase 2.5 解锁卡 shape-based 检测 ============
---
--- shape_mask 是 occupy.txt 的 json 列（"[[1,0],[1,1]]"）。读取链：
---   1. ConfigBridge.GetTableInfo("occupy", "id", occupy_id) → row
---   2. Row_GetTable(row, "shape_mask") → 嵌套 Lua table（C# 侧 GetFieldTable 解析 json）
---   3. 失败兜底 1×1 mask 避免崩
-function Drag_GetShapeMask(occupy_id)
-    if occupy_id == nil then return {{1}} end
-    if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then
-        return {{1}}
-    end
-    local cfg = CS.HeroDefense.Config.ConfigBridge
-    local row = cfg.GetTableInfo("occupy", "id", tostring(occupy_id))
-    if row == nil then return {{1}} end
-
-    local mask = nil
-    if Row_GetTable ~= nil then
-        mask = Row_GetTable(row, "shape_mask")
-    end
-    if mask == nil or type(mask) ~= "table" or #mask == 0 then
-        return {{1}}
-    end
-    return mask
-end
-
--- 检查 bbox 内 mask=1 的所有 cell 都未解锁 + 不出界 + 不踩营帐
--- 与 ShapeBboxAllUnlocked 语义相反：解锁卡要求目标 cell **全部未解锁**
-function Drag_ShapeBboxAllLocked(top_row, top_col, mask)
-    if mask == nil then return false end
-    for dr = 1, #mask do
-        local row_arr = mask[dr]
-        if type(row_arr) ~= "table" then return false end
-        for dc = 1, #row_arr do
-            local v = row_arr[dc]
-            if v == 1 then
-                local r = top_row + dr - 1
-                local c = top_col + dc - 1
-                if Battle_IsCellInBounds == nil or not Battle_IsCellInBounds(r, c) then return false end
-                if Battle_IsCellInCamp ~= nil and Battle_IsCellInCamp(r, c) then return false end
-                -- 解锁卡：目标必须未解锁；已解锁 → 红
-                if Battle_IsCellUnlocked ~= nil and Battle_IsCellUnlocked(r, c) then return false end
-            end
-        end
-    end
-    return true
-end
-
--- 按 mask 形状刷高亮（仅 mask=1 的 cell 上色）；与 Drag_SetHighlightForBbox 类似但走 mask
--- Round 8 修复：解锁卡 unlock_card 与普通卡同语义 ——
---   bbox 内 mask=1 cell 统一刷 state_enum：
---     state_enum=3 (green)  → 全部 cell 可解锁（OnDragMove Drag_ShapeBboxAllLocked == true 时传入）
---     state_enum=4 (red)    → 整 bbox 冲突（未解锁 + 越界 + 踩营 任一不满足）
---   还原旧 bbox 时按 unlock_card / 普通卡区分背景色：
---     解锁卡：未解锁 + 非营 → grey (6)，已解锁 → None (0)（与 broadcast 引导一致）
---     普通卡：已解锁 + 非营 → yellow (1)，否则 None (0)
-function Drag_SetHighlightForMask(top_row, top_col, mask, state_enum)
-    if Battle_SetCellHighlight == nil then return end
-    -- 是否解锁卡（恢复背景色逻辑分支）：source.kind == "unlock_card"
-    local is_unlock_card = (Drag_State.source ~= nil and Drag_State.source.kind == "unlock_card")
-    -- 先恢复旧 mask bbox 背景
-    if Drag_State.last_bbox ~= nil then
-        local b = Drag_State.last_bbox
-        for r = b.row, b.row + b.h - 1 do
-            for c = b.col, b.col + b.w - 1 do
-                local unlocked = (Battle_IsCellUnlocked ~= nil) and Battle_IsCellUnlocked(r, c) or false
-                local in_camp  = (Battle_IsCellInCamp   ~= nil) and Battle_IsCellInCamp(r, c)   or false
-                if is_unlock_card then
-                    if (not unlocked) and (not in_camp) then
-                        Battle_SetCellHighlight(r, c, 6)  -- 回 grey（broadcast 引导色）
-                    else
-                        Battle_SetCellHighlight(r, c, 0)
-                    end
-                else
-                    if unlocked and not in_camp then
-                        Battle_SetCellHighlight(r, c, 1)  -- 回 yellow
-                    else
-                        Battle_SetCellHighlight(r, c, 0)
-                    end
-                end
-            end
-        end
-    end
-    -- 刷新 mask=1 的 cell —— 统一使用外层 state_enum（green=3 / red=4），
-    -- 与常规卡片拖战场的 bbox 整体绿/红语义一致，反馈更明确。
-    local h = #mask
-    local w = (h > 0 and type(mask[1]) == "table") and #mask[1] or 1
-    for dr = 1, h do
-        local row_arr = mask[dr]
-        if type(row_arr) == "table" then
-            for dc = 1, #row_arr do
-                if row_arr[dc] == 1 then
-                    local r = top_row + dr - 1
-                    local c = top_col + dc - 1
-                    Battle_SetCellHighlight(r, c, state_enum)
-                end
-            end
-        end
-    end
-    Drag_State.last_bbox = { row = top_row, col = top_col, w = w, h = h }
 end
 
 -- ============ Battle_OnDragEnd ============
@@ -622,26 +481,6 @@ function Battle_OnDragEnd(sx, sy)
             -- 没命中且没空 slot → 还原
             Drag_AnimateReturn(source)
         end
-    elseif source.kind == "unlock_card" then
-        -- Phase 2.5 — 解锁卡落位走 Place_DropUnlockCard（mask 内全 cell 解锁）
-        if row > 0 and col > 0 then
-            local mask = Drag_GetShapeMask(source.occupy_id)
-            local ok_pre = Drag_ShapeBboxAllLocked(row, col, mask)
-            if ok_pre and Place_DropUnlockCard ~= nil then
-                local ok = Place_DropUnlockCard(source, row, col)
-                if ok then
-                    if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
-                else
-                    -- v5 round 4 (2026-05-15)：拖拽失败不震动
-                    Drag_AnimateReturn(source)
-                end
-            else
-                -- v5 round 4 (2026-05-15)：拖拽失败不震动
-                Drag_AnimateReturn(source)
-            end
-        else
-            Drag_AnimateReturn(source)
-        end
     elseif row > 0 and col > 0 then
         local state = Place_EvalCell(row, col, source)
         if state == 2 or state == 3 then
@@ -668,6 +507,8 @@ function Battle_OnDragEnd(sx, sy)
     Drag_State.source = nil
     Drag_State.last_target_state = nil
     Drag_State.last_target_cell  = nil
+    Drag_State.last_bbox         = nil   -- 2026-06-11 验收修复②：不清会被下次拖拽 over_inv 分支当 stale bbox 重染
+    Drag_State.last_path         = nil   -- 路径高亮缓存同清（格子已被上面 Broadcast(0) 清掉）
     Event_Emit("DragEnd", source, row, col)
 end
 
@@ -682,55 +523,65 @@ end
 -- ============ 全场 / bbox 高亮（调 Battle_SetCellHighlight）============
 
 -- 广播全场高亮态。
--- state_enum: 0=none(清除), 1=yellow(可放置区), 2=darkYellow, 3=green, 4=red, 6=grey(未解锁引导，Issue 5)
--- 1=yellow 时仅对**已解锁 + 非营帐**格点亮（设计文档原话："战场网格中已解锁的格子边框出现淡黄色的高亮"）
--- 6=grey  时仅对**未解锁 + 非营帐 + 在界内**格点亮（拖解锁卡引导）
+-- state_enum: 0=none(清回 base=三区淡色), 2=darkYellow(→并绿), 3=green, 4=red
+-- R1f：state 1(全场淡黄可放置区) 已废——黄留给 R2 移动途经路径（块1.5 D1.5）；
+-- "可部署区"提示改由 CellView 持久三区淡色（己方淡蓝）承担，拖拽 begin 调 0 即可。state 1 兜底仍保留不点亮。
 function Drag_BroadcastHighlight(state_enum)
     if Battle_SetCellHighlight == nil then return end
-    local _gr = (GridState_State and GridState_State.rows) or 8
-    local _gc = (GridState_State and GridState_State.cols) or 12
+    -- 审查 G：GridState 未初始化时 rows/cols=0（Lua 0 为 truthy，`or` 兜底是死分支）→ 显式 <=0 兜底 8×10
+    local _gr = (GridState_State and GridState_State.rows) or 0
+    local _gc = (GridState_State and GridState_State.cols) or 0
+    if _gr <= 0 then _gr = 8 end
+    if _gc <= 0 then _gc = 10 end
     for r = 1, _gr do
         for c = 1, _gc do
             if state_enum == 0 then
                 Battle_SetCellHighlight(r, c, 0)
             elseif state_enum == 1 then
-                -- 仅在解锁 + 非营帐格点亮 yellow
-                local unlocked = (Battle_IsCellUnlocked ~= nil) and Battle_IsCellUnlocked(r, c) or false
-                local in_camp  = (Battle_IsCellInCamp   ~= nil) and Battle_IsCellInCamp(r, c)   or false
-                if unlocked and not in_camp then
-                    Battle_SetCellHighlight(r, c, 1)
-                else
-                    Battle_SetCellHighlight(r, c, 0)
-                end
-            elseif state_enum == 6 then
-                -- Issue 5 — 拖解锁卡：仅未解锁 + 非营帐格涂灰
-                local unlocked = (Battle_IsCellUnlocked ~= nil) and Battle_IsCellUnlocked(r, c) or false
-                local in_camp  = (Battle_IsCellInCamp   ~= nil) and Battle_IsCellInCamp(r, c)   or false
-                if (not unlocked) and (not in_camp) then
-                    Battle_SetCellHighlight(r, c, 6)
-                else
-                    Battle_SetCellHighlight(r, c, 0)
-                end
+                -- 仅非营帐格点亮 yellow
+                local in_camp = (Battle_IsCellInCamp ~= nil) and Battle_IsCellInCamp(r, c) or false
+                Battle_SetCellHighlight(r, c, in_camp and 0 or 1)
             end
         end
     end
 end
 
+-- ============ R2 玩家移动路径高亮（2026-06-11，块1.5 D1.5：黄=途经路径）============
+
+-- 清上次绘制的路径格（回 base=0）。OnDragMove 跨格 / over_inv / 拖拽结束时调。
+function Drag_ClearMovePath()
+    if Drag_State.last_path == nil then return end
+    if Battle_SetCellHighlight ~= nil then
+        for _, cell in ipairs(Drag_State.last_path) do
+            Battle_SetCellHighlight(cell.r, cell.c, 0)
+        end
+    end
+    Drag_State.last_path = nil
+end
+
+-- 拖场上单位 + 目标可放(green) → 画途经路径黄（不含目标格，目标由 bbox 显绿）。
+-- 路径与 eval 同源（Place_GetUnitMovePath），eval=red(不可达) 时本函数不会被画（state~=3 早退）。
+function Drag_DrawMovePath(source, row, col, state)
+    if state ~= 3 or Battle_SetCellHighlight == nil or Place_GetUnitMovePath == nil then return end
+    local p, applicable = Place_GetUnitMovePath(source, row, col)
+    if not applicable or p == nil or #p < 2 then return end
+    local drawn = {}
+    for i = 1, #p - 1 do
+        Battle_SetCellHighlight(p[i].r, p[i].c, 1)   -- 1=yellow 途经
+        drawn[#drawn + 1] = p[i]
+    end
+    Drag_State.last_path = drawn
+end
+
 -- 仅对 bbox 范围的 cell 设态（避免每帧全场刷）
 function Drag_SetHighlightForBbox(row, col, w, h, state_enum)
     if Battle_SetCellHighlight == nil then return end
-    -- 先恢复旧 bbox：解锁 cell 回 yellow（保持拖拽中的"可放置区"提示），未解锁回 None
+    -- R1f：先恢复旧 bbox 回 base（0 → CellView RefreshBase 显三区淡色），不再回淡黄
     if Drag_State.last_bbox ~= nil then
         local b = Drag_State.last_bbox
         for r = b.row, b.row + b.h - 1 do
             for c = b.col, b.col + b.w - 1 do
-                local unlocked = (Battle_IsCellUnlocked ~= nil) and Battle_IsCellUnlocked(r, c) or false
-                local in_camp  = (Battle_IsCellInCamp   ~= nil) and Battle_IsCellInCamp(r, c)   or false
-                if unlocked and not in_camp then
-                    Battle_SetCellHighlight(r, c, 1)  -- 回 yellow
-                else
-                    Battle_SetCellHighlight(r, c, 0)  -- 回 None
-                end
+                Battle_SetCellHighlight(r, c, 0)
             end
         end
     end
@@ -755,5 +606,6 @@ function Drag_ResetAll()
     Drag_State.last_target_state = nil
     Drag_State.last_target_cell  = nil
     Drag_State.last_bbox         = nil
+    Drag_State.last_path         = nil   -- 审查 I：场景退出清路径缓存（格子由下行 Broadcast(0) 全场清）
     Drag_BroadcastHighlight(0)
 end

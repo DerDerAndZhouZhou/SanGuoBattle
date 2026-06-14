@@ -26,11 +26,14 @@
 
 Pool_State = Pool_State or {
     ready          = false,
-    engineer_npc_id = 4,        -- 工兵 npc_id（按 npc.txt）
     hero_unit_kind  = 1,        -- uHero 枚举值（npc.txt unit_kind）
     entry_cache     = {},       -- entry_cache[pool_id] = { rows={...} }
     hero_by_rarity  = nil,      -- { [2]={110,...}, [3]={...}, [4]={...}, [5]={...} } 按 npc.txt rarity int 缓存武将 id
 }
+-- R4 (2026-06-11)：工兵判定改 npc.tab is_engineer 列（删旧 engineer_npc_id=4 硬编码——npc 已无 id=4 行，恒假死值）
+function Pool_IsEngineerRow(row)
+    return (Row_GetBool and Row_GetBool(row, "is_engineer", false)) == true
+end
 
 -- ============ 初始化 ============
 
@@ -76,7 +79,10 @@ function Pool_LoadHeroIndex()
     local rows = Row_ListToArray(cfg.GetTableList("npc"))
     for _, row in ipairs(rows) do
         local kind = Row_GetInt(row, "unit_kind", -1)
-        if kind == Pool_State.hero_unit_kind then
+        -- R4：工兵不进按稀有度索引——抽卡走 1004 专属固定权重行（C3 抽率恒定），
+        --     混进 rRare 索引会让工兵额外吃到各档 gtHeroByRarity 抽取、破坏恒定语义；
+        --     合成产出同理（升阶/取高随机不应抽中工兵）。
+        if kind == Pool_State.hero_unit_kind and not Pool_IsEngineerRow(row) then
             local rarity = Row_GetInt(row, "rarity", 0)
             local id = Row_GetInt(row, "id", 0)
             if id > 0 and rarity > 0 then
@@ -108,13 +114,14 @@ local function _enrich_input(u)
         lv        = u.lv or 1,
         occupy_id = u.occupy_id,
     }
-    out.is_engineer = (out.npc_id == Pool_State.engineer_npc_id)
+    out.is_engineer = false
     local cfg = _cfg()
     if cfg ~= nil and out.npc_id ~= nil then
         local row = cfg.GetTableInfo("npc", "id", tostring(out.npc_id))
         if row ~= nil then
             out.unit_kind = Row_GetInt(row, "unit_kind", 0)
             out.rarity    = Row_GetInt(row, "rarity", 0)
+            out.is_engineer = Pool_IsEngineerRow(row)   -- R4：is_engineer 列取代 npc_id==4 硬编码
             if out.occupy_id == nil then
                 out.occupy_id = Row_GetInt(row, "occupy_id", 1)
             end
@@ -244,22 +251,6 @@ function Pool_Produce(row, ctx)
         return { kind = "unit", npc_id = npc_id, lv = gen_level }
     end
 
-    -- gtUnlockCard：复用既有 Gacha_RollUnlockVariant
-    if gtype == GT.gtUnlockCard then
-        if Gacha_RollUnlockVariant == nil then
-            print("[pool] gtUnlockCard: Gacha_RollUnlockVariant 未就位")
-            return nil
-        end
-        local variant = Gacha_RollUnlockVariant()
-        if variant == nil then return nil end
-        return {
-            kind       = "unlock_card",
-            card_id    = variant.card_id,
-            occupy_id  = variant.occupy_id,
-            sprite_key = variant.sprite_key,
-        }
-    end
-
     -- gtBuff：指定 buff_id 或集合随机
     if gtype == GT.gtBuff then
         local buff_id = Row_GetInt(row, "gen_id", 0)
@@ -307,8 +298,6 @@ function Pool_Generate(pool_id, context)
     end
     local ctx = Pool_BuildContext(pool_id, context)
 
-    -- T200：mode=full → 抽卡过滤掉 gtUnlockCard（解锁卡，所有格子已开放故无意义）
-    local skip_unlock = (Mode_GetGridUnlockMode and Mode_GetGridUnlockMode()) == "full"
     local GT = GENERATE_TYPE or {}   -- 与 Pool_Produce 内别名一致
 
     -- 遍历条目 → formula_list 门控（多公式 AND）→ 候选集
@@ -316,9 +305,8 @@ function Pool_Generate(pool_id, context)
     for _, row in ipairs(rows) do
         local base_w = Row_GetInt(row, "weight", 0)
         local gtype  = Row_GetInt(row, "generate_type", 0)
-        local mode_skip = skip_unlock and (gtype == GT.gtUnlockCard)
         -- formula_list 全 true（或空 {}）且 weight>0 → 进候选；weight 静态整数，候选集内归一化加权随机
-        if (not mode_skip) and Pool_EvalFormulaList(row, ctx) and base_w > 0 then
+        if Pool_EvalFormulaList(row, ctx) and base_w > 0 then
             candidates[#candidates + 1] = { row = row, weight = base_w }
         end
     end
@@ -351,7 +339,6 @@ function Pool_GenerateDryRun(pool_id, context)
     local rows = Pool_GetEntries(pool_id)
     if rows == nil or #rows == 0 then return { entries = {}, total_weight = 0 } end
     local ctx = Pool_BuildContext(pool_id, context)
-    local skip_unlock = (Mode_GetGridUnlockMode and Mode_GetGridUnlockMode()) == "full"
     local GT = GENERATE_TYPE or {}
 
     local candidates = {}
@@ -359,8 +346,7 @@ function Pool_GenerateDryRun(pool_id, context)
     for _, row in ipairs(rows) do
         local base_w = Row_GetInt(row, "weight", 0)
         local gtype  = Row_GetInt(row, "generate_type", 0)
-        local mode_skip = skip_unlock and (gtype == GT.gtUnlockCard)
-        if (not mode_skip) and Pool_EvalFormulaList(row, ctx) and base_w > 0 then
+        if Pool_EvalFormulaList(row, ctx) and base_w > 0 then
             candidates[#candidates + 1] = { row = row, weight = base_w, generate_type = gtype }
             total = total + base_w
         end
@@ -419,8 +405,6 @@ function Pool_DryRunByTier(pool_id, context)
             end
         elseif gtype == GT.gtBuilding then
             kind_label = "building"
-        elseif gtype == GT.gtUnlockCard then
-            kind_label = "unlock_card"
         elseif gtype == GT.gtBuff then
             kind_label = "buff"
         elseif gtype == GT.gtSkillCard then

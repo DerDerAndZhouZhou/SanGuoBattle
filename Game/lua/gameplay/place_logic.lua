@@ -56,21 +56,13 @@ function Place_EvalCell(row, col, source)
     if not Place_BboxInBounds(row, col, w, h) then return 4 end
     if Place_BboxHitsCamp(row, col, w, h) then return 4 end
 
-    -- T194 (2026-05-21)：解锁中 cell 允许放单格卡（覆盖 BboxAllUnlocked 的 C# 端 locked 判）
-    -- 单格卡 + 落点是 unlocking → 跳过 BboxAllUnlocked，视为可放
-    local is_single = (w == 1 and h == 1)
-    local single_on_unlocking = is_single and GridState_IsUnlocking ~= nil and GridState_IsUnlocking(row, col)
-    if not single_on_unlocking then
-        if Place_BboxAllUnlocked(row, col, w, h) == false then return 4 end
-    end
-
-    -- 多占位卡（w>1 / h>1）落到含 unlocking 格子的 bbox → red
-    if (w > 1 or h > 1) and GridState_IsUnlocking ~= nil then
-        for r = row, row + h - 1 do
-            for c = col, col + w - 1 do
-                if GridState_IsUnlocking(r, c) then return 4 end
-            end
-        end
+    -- R1c (2026-06-10) 结构重设计·块1-D1.2 三区门控：
+    --   背包卡（新部署 kind=inventory/card_inventory）只能落进【己方区】（左起 N 列，N=基地等级）→ 否则 red。
+    --   场上单位移动（kind=unit_field）不受区限：可在网格内任意移动（含进入公共区/敌方区，见块2-2.2）。
+    --   这是落点合法性的唯一门控点（Place_Resolve 只在 EvalCell 绿/暗黄态被调，Place_Replace 已死代码）。
+    local is_deploy_from_bag = (source.kind == "card_inventory" or source.kind == "inventory")
+    if is_deploy_from_bag and not Place_BboxInOwnZone(row, col, w, h) then
+        return 4
     end
 
     -- 收集相交单位（排除自己）
@@ -97,9 +89,28 @@ function Place_EvalCell(row, col, source)
         end
     end
 
+    -- R2 玩家移动（2026-06-11，块2.2）：场上单位移动到空目标格必须存在可达路径（绕其它单位）→ 否则 red。
+    -- 仅 1×1 自由移动单位适用（升级/合成等相交场景不走寻路，保持即时）。
+    if #intersected == 0 then
+        local p, applicable = Place_GetUnitMovePath(source, row, col)
+        if applicable and p == nil then return 4 end
+    end
+
     -- 其余可放下场景（空格 / 任意相交 / fully cover / 不同占位 / partial intersect）→ green
     -- 落手时由 Place_Resolve 决定走 直接放置 / 升级 / 合成 / 把相交卡入包后替换
     return 3
+end
+
+-- R2 玩家移动（2026-06-11）：场上单位到 (row,col) 的移动路径。
+-- 返回 path, applicable：applicable=false 表示该 source 不适用寻路（背包卡/多格/模块缺失），
+-- applicable=true 且 path=nil 表示适用但不可达（eval 显红）。eval 与拖拽路径高亮共用本函数。
+function Place_GetUnitMovePath(source, row, col)
+    if Path_Find == nil or source == nil then return nil, false end
+    if source.kind ~= "unit_field" or not source.from_handle or source.from_handle == 0 then return nil, false end
+    local u = Unit_GetByHandle and Unit_GetByHandle(source.from_handle) or nil
+    if u == nil or u.width ~= 1 or u.height ~= 1 then return nil, false end
+    if Unit_PathBlockedFn == nil then return nil, false end
+    return Path_Find(u.row, u.col, row, col, Unit_PathBlockedFn(source.from_handle)), true
 end
 
 function Place_BboxInBounds(row, col, w, h)
@@ -121,12 +132,13 @@ function Place_BboxHitsCamp(row, col, w, h)
     return false
 end
 
--- bbox 内每一格都已解锁才算 true（用户文档：完全放入解锁格 = 绿色 / 部分 = 红色）
-function Place_BboxAllUnlocked(row, col, w, h)
-    if Battle_IsCellUnlocked == nil then return true end  -- API 不可用时不卡（向后兼容）
+-- R1c (2026-06-10) 三区门控：bbox 内每一格都在【己方区】才算 true（背包卡部署落点判定）。
+-- Battle_IsCellInOwnZone 由 GridMap.InitZones(own_zone_cols,...) 设定的列阈值判定（己方区=左起 N 列）。
+function Place_BboxInOwnZone(row, col, w, h)
+    if Battle_IsCellInOwnZone == nil then return true end  -- API 不可用时不卡（向后兼容）
     for r = row, row + h - 1 do
         for c = col, col + w - 1 do
-            if not Battle_IsCellUnlocked(r, c) then return false end
+            if not Battle_IsCellInOwnZone(r, c) then return false end
         end
     end
     return true
@@ -171,11 +183,12 @@ function Place_Resolve(row, col, source)
             if same_kind and same_lv and overlap.lv < max_lv then
                 return Merge_Upgrade(overlap, source)
             end
-            -- 合成：异种 + 双方兵种（Merge_CanSynthesize 内部门控）
-            if not same_kind and Merge_CanSynthesize and Merge_CanSynthesize(source.id, overlap.npc_id) then
+            -- 合成：异种 或 工兵对（R4：工兵 max_lv=1 升级路由失效，同 id 也走合成出器械）
+            local eng_pair = Merge_IsEngineerPair ~= nil and Merge_IsEngineerPair(source.id, overlap.npc_id)
+            if (not same_kind or eng_pair) and Merge_CanSynthesize and Merge_CanSynthesize(source.id, overlap.npc_id) then
                 local ok = Merge_Synth(overlap, source, row, col)
                 if ok then return true end
-                -- 合成池 miss → 落到下面 ReplaceAll
+                -- 颜色模型无候选 → 落到下面 ReplaceAll
             end
         end
     end
@@ -216,6 +229,14 @@ function Place_ReplaceAll(row, col, source, intersected)
     --   unit_field → 删原前先抓 live unit.hp；card_inventory → 用 source.hp（drag 时从卡片读入）。
     local spawn_hp = source.hp
     if source.kind == "unit_field" and source.from_handle and source.from_handle ~= 0 then
+        -- R2 审查 C (2026-06-11)：相交卡已入包腾格 → 优先沿路径行走（与空格移动一致，堵寻路旁路）；
+        -- 不可达时回退瞬移 Unit_MoveTo（卡已入包，必须保证 source 落位、不留破碎状态）。
+        if Unit_WalkTo and Unit_WalkTo(source.from_handle, row, col) then
+            if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
+            print(string.format("[place] ReplaceAll: 场上单位 %d 行走到 (%d,%d)，%d 张相交卡入包",
+                source.from_handle, row, col, #intersected))
+            return true
+        end
         if Unit_MoveTo and Unit_MoveTo(source.from_handle, row, col) then
             if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
             print(string.format("[place] ReplaceAll: 场上单位 %d 移动到 (%d,%d)，%d 张相交卡入包",
@@ -242,195 +263,6 @@ function Place_ReplaceAll(row, col, source, intersected)
     return true
 end
 
--- ============ Issue 4 — 替换分支（overlap + 不升级 / 不合成 时）============
---
--- 拍板规则：
---   背包 X → 场上 Y: 删 Y，spawn X 到 Y 位置；Y 卡入背包
---   场上 A → 场上 B: A/B 交换 row/col；若 A 原位置放不下 B 形状 → B 回背包
---
--- 参数：
---   overlap = 场上单位 (target 位置上已有的，将被替换)
---   source  = 拖拽源 (kind="inventory"/"card_inventory" 或 "unit_field")
---   row,col = 落位 bbox 左上 cell
-function Place_Replace(overlap, source, row, col)
-    if overlap == nil or source == nil then return false end
-
-    if source.kind == "unit_field" and source.from_handle and source.from_handle ~= 0 then
-        -- 场上 A → 场上 B: A/B 互换 row/col
-        local from_h = source.from_handle
-        local a = Unit_GetByHandle and Unit_GetByHandle(from_h) or nil
-        local b = overlap
-        if a == nil then return false end
-
-        local a_row, a_col = a.row, a.col
-        local b_row, b_col = b.row, b.col
-
-        -- 先把双方占位都从 cells_occupied 抹掉，避免互换时校验冲突
-        Unit_ForEachOccupyCell(a_row, a_col, a.width, a.height, function(r, c)
-            if Unit_State.cells_occupied[Unit_Cell_Key(r, c)] == a.handle then
-                Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = nil
-            end
-        end)
-        Unit_ForEachOccupyCell(b_row, b_col, b.width, b.height, function(r, c)
-            if Unit_State.cells_occupied[Unit_Cell_Key(r, c)] == b.handle then
-                Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = nil
-            end
-        end)
-
-        -- 校验 B 在 A 原位置能否放下（B 占位形状要 fit 到 A 的 cell）
-        local b_can_fit_a = Unit_CanFit and Unit_CanFit(a_row, a_col, b.width, b.height) or false
-        -- A 移到 B 位置一定可以（B 原本在那），但仍保险 CanFit 一下
-        local a_can_fit_b = Unit_CanFit and Unit_CanFit(b_row, b_col, a.width, a.height) or false
-
-        if not a_can_fit_b then
-            -- 罕见：A 占位放不进 B 位置（B 是多格子但 A 单格无碍；此处主要防出界/营帐）→ 恢复占位回退
-            Unit_ForEachOccupyCell(a_row, a_col, a.width, a.height, function(r, c)
-                Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = a.handle
-            end)
-            Unit_ForEachOccupyCell(b_row, b_col, b.width, b.height, function(r, c)
-                Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = b.handle
-            end)
-            print("[place] swap fail: A 形状放不进 B 位置")
-            return false
-        end
-
-        -- A 搬到 B 位置
-        a.row = b_row; a.col = b_col
-        Unit_ForEachOccupyCell(b_row, b_col, a.width, a.height, function(r, c)
-            Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = a.handle
-        end)
-        if Battle_CellToWorldX ~= nil and Battle_SetWorldPosition ~= nil then
-            Battle_SetWorldPosition(a.handle,
-                Battle_CellToWorldX(b_row, b_col), Battle_CellToWorldY(b_row, b_col))
-        end
-
-        if b_can_fit_a then
-            -- B 搬到 A 原位置
-            b.row = a_row; b.col = a_col
-            Unit_ForEachOccupyCell(a_row, a_col, b.width, b.height, function(r, c)
-                Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = b.handle
-            end)
-            if Battle_CellToWorldX ~= nil and Battle_SetWorldPosition ~= nil then
-                Battle_SetWorldPosition(b.handle,
-                    Battle_CellToWorldX(a_row, a_col), Battle_CellToWorldY(a_row, a_col))
-            end
-            print(string.format("[place] swap units %d<->%d (%d,%d)<->(%d,%d)",
-                a.handle, b.handle, a_row, a_col, b_row, b_col))
-        else
-            -- A 占位形状放不下 B → 原计划：B 回背包，A 顶 B 位置
-            -- Round 9 Issue 3+4 — pre-check stash 容量；满 → 拒绝整次替换（A 恢复原位 / B 也回原位）
-            -- 注意此时已执行的副作用（需在 stash 满时全部回滚）：
-            --   a.row/a.col 已 = b_row/b_col（line 267）
-            --   cells_occupied[b 范围] = a.handle（line 268-270 — 把 A 在 b 位置打了占位）
-            --   B 占位还没回写（line 243-247 已清），B 在 field 上"无占位但仍 unit_by_handle 中"
-            if Stash_IsFull ~= nil and Stash_IsFull() then
-                -- 回滚：清 A 在 b 位置的占位 → 把 A 还原到 a 位置 → 把 B 还原到 b 位置
-                Unit_ForEachOccupyCell(b_row, b_col, a.width, a.height, function(r, c)
-                    if Unit_State.cells_occupied[Unit_Cell_Key(r, c)] == a.handle then
-                        Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = nil
-                    end
-                end)
-                a.row = a_row; a.col = a_col
-                Unit_ForEachOccupyCell(a_row, a_col, a.width, a.height, function(r, c)
-                    Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = a.handle
-                end)
-                Unit_ForEachOccupyCell(b_row, b_col, b.width, b.height, function(r, c)
-                    Unit_State.cells_occupied[Unit_Cell_Key(r, c)] = b.handle
-                end)
-                -- A 的 world position 也回 a_row/a_col
-                if Battle_CellToWorldX ~= nil and Battle_SetWorldPosition ~= nil then
-                    Battle_SetWorldPosition(a.handle,
-                        Battle_CellToWorldX(a_row, a_col), Battle_CellToWorldY(a_row, a_col))
-                end
-                print(string.format("[place] swap fail: stash 满, B npc=%d lv=%d 无处去 → 拒绝, A/B 都回原位",
-                    b.npc_id, b.lv))
-                return false
-            end
-            if Stash_AddCard ~= nil then
-                -- 卡片血量持久化：B 收回背包携带当前 hp
-                local ok = Stash_AddCard(b.npc_id, b.lv, "replace_to_stash", b.hp)
-                if not ok then
-                    print(string.format("[place] WARN: Stash_AddCard 失败但 B handle=%d 即将被删 (pre-check 穿透; npc=%d lv=%d)",
-                        b.handle, b.npc_id, b.lv))
-                end
-            end
-            if Unit_Destroy ~= nil then Unit_Destroy(b.handle) end
-            -- A 现在搬到 B 位置（B 已删，cells_occupied 已清；上面 a.row/a.col 已置 b_row/b_col 并写 cells）
-            print(string.format("[place] swap fail B-fit-A: B handle=%d 入背包，A 顶 B 位置(%d,%d)",
-                b.handle, b_row, b_col))
-        end
-        if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
-        return true
-    end
-
-    -- 背包 X → 场上 Y: 删 Y，spawn X 到 Y 位置；Y 卡入背包
-    if source.kind == "card_inventory" or source.kind == "inventory" then
-        local b = overlap
-        local b_row, b_col = b.row, b.col
-        local b_npc_id, b_lv = b.npc_id, b.lv
-        local b_hp = b.hp  -- 卡片血量持久化：B 当前 hp，删 B 前抓存（还原/入包都要用）
-        local src_w = source.w or 1
-        local src_h = source.h or 1
-
-        -- Round 9 Issue 3+4 — pre-check: 在删 B 之前确认 stash 有空 + source 占位能落在 B 位置
-        --   1) Stash 满 → B 永远丢失 → 拒绝 replace
-        --   2) source 占位在 B 锚点 (b_row,b_col) 出界 / 营帐 / 未解锁 → 也要拒绝
-        --      (cover 分支 Place_EvalCell 只校验了 source bbox 当前落点，但 Place_Replace 把 source 移到 B 锚点
-        --       — 如果 B 在 (1,1) 1×1，source 是 3×1，落 B 后 col 1..3 可能跨营/出界)
-        if Stash_IsFull ~= nil and Stash_IsFull() then
-            print(string.format("[place] replace fail: stash 已满，B npc=%d lv=%d 无处去 → 拒绝 (X 仍在 bag, B 仍在 field)",
-                b_npc_id, b_lv))
-            return false
-        end
-        if not Place_BboxInBounds(b_row, b_col, src_w, src_h) then
-            print(string.format("[place] replace fail: source wxh=%dx%d 在 B 锚点 (%d,%d) 出界",
-                src_w, src_h, b_row, b_col))
-            return false
-        end
-        if Place_BboxHitsCamp(b_row, b_col, src_w, src_h) then
-            print(string.format("[place] replace fail: source wxh=%dx%d 在 B 锚点 (%d,%d) 踩营帐",
-                src_w, src_h, b_row, b_col))
-            return false
-        end
-        if Place_BboxAllUnlocked(b_row, b_col, src_w, src_h) == false then
-            print(string.format("[place] replace fail: source wxh=%dx%d 在 B 锚点 (%d,%d) 含未解锁 cell",
-                src_w, src_h, b_row, b_col))
-            return false
-        end
-
-        if Unit_Destroy ~= nil then Unit_Destroy(b.handle) end
-        -- 卡片血量持久化：source 是背包卡 → 用 source.hp 上场（init_hp 透传）
-        local new_u = Unit_Spawn and Unit_Spawn(source.id, b_row, b_col, source.lv or 1, source.hp) or nil
-        if new_u == nil then
-            -- 罕见：spawn 失败 → 还原 B（带回 B 原 hp）
-            if Unit_Spawn ~= nil then Unit_Spawn(b_npc_id, b_row, b_col, b_lv, b_hp) end
-            print("[place] replace fail: source spawn 失败，已还原 B")
-            return false
-        end
-        -- 把 B 卡放回背包（pre-check 已确认 stash 有空位，理论必成功；仍兜底）
-        if Stash_AddCard ~= nil then
-            -- 卡片血量持久化：B 收回背包携带当前 hp
-            local ok = Stash_AddCard(b_npc_id, b_lv, "replace_to_stash", b_hp)
-            if not ok then
-                print(string.format("[place] WARN: Stash_AddCard 失败但 B handle=%d 已删 (pre-check 穿透；npc=%d lv=%d)",
-                    b.handle, b_npc_id, b_lv))
-            end
-        end
-        -- 从背包扣 source 卡
-        if Stash_RemoveByNpcId ~= nil then
-            Stash_RemoveByNpcId(source.id)
-        end
-        Event_Emit("InventoryCardConsumed", source.id, source.lv or 1)
-        if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
-        print(string.format("[place] replace bag->field src=%d wxh=%dx%d @(%d,%d), B npc=%d lv=%d 入背包",
-            source.id, src_w, src_h, b_row, b_col, b_npc_id, b_lv))
-        return true
-    end
-
-    print("[place] replace fail: unknown source.kind=" .. tostring(source.kind))
-    return false
-end
-
 -- ============ 直接放置 ============
 
 function Place_Direct(row, col, source)
@@ -439,7 +271,13 @@ function Place_Direct(row, col, source)
     -- unit_field 拖拽：移动（删原 → 新 spawn）
     if source.kind == "unit_field" and source.from_handle and source.from_handle ~= 0 then
         local from_h = source.from_handle
-        -- 用 Unit_MoveTo 不动 handle 更省事（MoveTo 不改 hp，残血自然保留）
+        -- R2 玩家移动（2026-06-11，块2.2）：空格目标 → 沿路径行走（非瞬移）。
+        -- Unit_WalkTo 内部：可达 → 占格先行转移 + GridMover 行走 → true；
+        -- 不可达 → false（eval 已显红，这里兜底拒绝 → 单位原地不动）。
+        if Unit_WalkTo ~= nil then
+            return Unit_WalkTo(from_h, row, col)
+        end
+        -- 寻路模块缺失（热更老包兜底）→ 旧瞬移
         if Unit_MoveTo and Unit_MoveTo(from_h, row, col) then
             return true
         end
@@ -545,45 +383,36 @@ function Place_StashDrop(source, target_slot)
                 return true
             end
         end
-        -- 2) 异种 lv_sum∈[2,6] → 合成：destroy 战场单位 + target_card 改为合成产物
-        if target_card.npc_id ~= nil and u.npc_id ~= target_card.npc_id then
-            local lv_sum = u.lv + (target_card.lv or 1)
-            if lv_sum >= 2 and lv_sum <= 6 and Pool_Generate ~= nil then
-                -- occupy_id：战场单位 u 自带；背包卡未存 occupy_id → 按 npc.txt 查
-                local function _occupy_of(npc_id)
-                    local r = Unit_GetNpcRow and Unit_GetNpcRow(npc_id) or nil
-                    if r and Row_GetInt then return Row_GetInt(r, "occupy_id", 1) end
-                    return 1
+        -- 2) 异种可合成 → 颜色模型合成：destroy 战场单位 + target_card 改为合成产物
+        -- R4 (2026-06-11)：旧 1001 池 + lv_sum∈[2,6] 门控作废（合成只看颜色、与 lv 解耦，块2.5.3）；
+        --   门控统一走 Merge_CanSynthesize（建筑器械拒；红+红可合成=同色随机红），与 merge_logic 两处同源。
+        local fs_eng_pair = Merge_IsEngineerPair ~= nil and target_card.npc_id ~= nil
+            and Merge_IsEngineerPair(u.npc_id, target_card.npc_id)
+        if target_card.npc_id ~= nil and (u.npc_id ~= target_card.npc_id or fs_eng_pair)
+            and Merge_CanSynthesize ~= nil and Merge_CanSynthesize(u.npc_id, target_card.npc_id)
+            and Merge_RollColorModel ~= nil then
+            local b_npc_id = target_card.npc_id
+            local roll = Merge_RollColorModel(u.npc_id, b_npc_id)
+            local output_npc_id = roll and roll.npc_id or nil
+            if output_npc_id ~= nil then
+                local output_rarity = Merge_GetRarityByNpcId and Merge_GetRarityByNpcId(output_npc_id) or "rNone"
+                if Unit_Destroy ~= nil then Unit_Destroy(u.handle) end
+                -- 参考 Merge_SynthInStash 产物写法保持一致
+                target_card.npc_id = output_npc_id
+                target_card.lv = 1
+                target_card.kind = "unit"
+                target_card.source = "synth"
+                target_card.hp = nil  -- 卡片血量持久化：合成产物是全新卡 → 清残血 → 满血
+                if Event_Emit ~= nil then
+                    Event_Emit("StashChanged")
+                    Event_Emit("UnitSynthesized", 0, output_npc_id, output_rarity, 0)
                 end
-                local a = { npc_id = u.npc_id, lv = u.lv, occupy_id = u.occupy_id or _occupy_of(u.npc_id) }
-                local b = { npc_id = target_card.npc_id, lv = target_card.lv or 1, occupy_id = _occupy_of(target_card.npc_id) }
-                -- 统一随机池迁移：场上→背包合成走 1001 池（formula 门控工兵/等级分流，与 merge_logic 一致）
-                local result = Pool_Generate(1001, { inputs = {
-                    { npc_id = a.npc_id, lv = a.lv, occupy_id = a.occupy_id },
-                    { npc_id = b.npc_id, lv = b.lv, occupy_id = b.occupy_id },
-                } })
-                local output_npc_id = result and result.npc_id or nil
-                if output_npc_id ~= nil then
-                    local output_rarity = Merge_GetRarityByNpcId and Merge_GetRarityByNpcId(output_npc_id) or "rNone"
-                    local pool_id = 1001
-                    if Unit_Destroy ~= nil then Unit_Destroy(u.handle) end
-                    -- 参考 Merge_SynthInStash 产物写法保持一致
-                    target_card.npc_id = output_npc_id
-                    target_card.lv = 1
-                    target_card.kind = "unit"
-                    target_card.source = "synth"
-                    target_card.hp = nil  -- 卡片血量持久化：合成产物是全新卡 → 清残血 → 满血
-                    if Event_Emit ~= nil then
-                        Event_Emit("StashChanged")
-                        Event_Emit("UnitSynthesized", 0, output_npc_id, output_rarity, pool_id)
-                    end
-                    print(string.format("[place] field→stash synth %d+%d (lv_sum=%d) → npc=%d (rarity=%s pool=%d) slot=%d",
-                        a.npc_id, b.npc_id, lv_sum, output_npc_id, tostring(output_rarity or "?"),
-                        pool_id or -1, target_slot))
-                    return true
-                end
-                -- 合成 pool 空 → 落到下面"直接存包"分支
+                print(string.format("[place] field→stash synth %d+%d → npc=%d (rarity=%s via=%s) slot=%d",
+                    u.npc_id, b_npc_id, output_npc_id, tostring(output_rarity or "?"),
+                    tostring(roll.via), target_slot))
+                return true
             end
+            -- 颜色模型无候选 → 落到下面"直接存包"分支
         end
         -- 3) 同 id 满级 / 异种不可合 / 其他 → 直接把战场单位存入背包（背包无上限，必成功）
         if Stash_AddCard ~= nil then
@@ -635,98 +464,16 @@ function Place_StashDrop(source, target_slot)
     if same_id and same_lv and tgt_lv < max_lv then
         return Merge_UpgradeInStash and Merge_UpgradeInStash(src_idx, target_slot) or false
     end
-    if (not same_id) and src_card.npc_id ~= nil and target_card.npc_id ~= nil then
-        local lv_sum = src_lv + tgt_lv
-        if lv_sum >= 2 and lv_sum <= 6 then
-            local ok = Merge_SynthInStash and Merge_SynthInStash(src_idx, target_slot)
-            if ok then return true end
-            -- 合成失败 fall through 到 swap
-        end
+    -- R4 (2026-06-11)：旧 lv_sum∈[2,6] 门控作废（颜色模型与 lv 解耦，块2.5.3）；
+    --   工兵对（同 id）也进合成（工兵不可升级，唯一同 id 合成例外）。
+    local eng_pair = Merge_IsEngineerPair ~= nil and src_card.npc_id ~= nil
+        and Merge_IsEngineerPair(src_card.npc_id, target_card.npc_id)
+    if (not same_id or eng_pair) and src_card.npc_id ~= nil and target_card.npc_id ~= nil then
+        local ok = Merge_SynthInStash and Merge_SynthInStash(src_idx, target_slot)
+        if ok then return true end
+        -- 合成失败（门控拒/无候选）fall through 到 swap
     end
     -- 默认互换
     if Stash_SwapByIndex ~= nil then return Stash_SwapByIndex(src_idx, target_slot) end
     return false
-end
-
--- ============ Phase 2.5 解锁卡落位 ============
---
--- source: { kind="unlock_card", card_id="unlock_L1", occupy_id=105, sprite_key="unlock_card/v06_L1", w, h }
--- top_row, top_col: bbox 左上 cell
---
--- 落位规则：
---   1. 二次校验 mask 内所有 cell 未解锁 / 不出界 / 不踩营帐
---   2. 调 Battle_UnlockCell 把 mask=1 的 cell 全置 IsUnlocked=true
---   3. 派发 UnlockCardConsumed 事件 + 从背包移除该卡
---
--- 返回 ok, errmsg
-function Place_DropUnlockCard(source, top_row, top_col)
-    if source == nil then return false, "source nil" end
-    if source.occupy_id == nil then return false, "occupy_id nil" end
-
-    local mask = nil
-    -- 优先调 drag_logic.Drag_GetShapeMask（同一份读取链），降级现场读
-    if Drag_GetShapeMask ~= nil then
-        mask = Drag_GetShapeMask(source.occupy_id)
-    end
-    if mask == nil or type(mask) ~= "table" or #mask == 0 then
-        mask = {{1}}
-    end
-
-    -- 二次校验
-    for dr = 1, #mask do
-        local row_arr = mask[dr]
-        if type(row_arr) == "table" then
-            for dc = 1, #row_arr do
-                if row_arr[dc] == 1 then
-                    local r = top_row + dr - 1
-                    local c = top_col + dc - 1
-                    if Battle_IsCellInBounds == nil or not Battle_IsCellInBounds(r, c) then
-                        return false, "out of bounds"
-                    end
-                    if Battle_IsCellInCamp ~= nil and Battle_IsCellInCamp(r, c) then
-                        return false, "hit camp"
-                    end
-                    if Battle_IsCellUnlocked ~= nil and Battle_IsCellUnlocked(r, c) then
-                        return false, "already unlocked"
-                    end
-                end
-            end
-        end
-    end
-
-    -- T194 (2026-05-21)：改调 GridState_StartUnlock 统一入口
-    --   - grid.txt unlock_time=0 → 立即解锁（内部调 Battle_UnlockCell 同步 C# cell view）
-    --   - unlock_time>0 → 进 unlocking 态 + Timer_After 后完成
-    -- 老 Battle_UnlockCell 单调路径保留兜底（GridState_StartUnlock 未就位时退路）
-    local unlocked_cells = 0
-    for dr = 1, #mask do
-        local row_arr = mask[dr]
-        if type(row_arr) == "table" then
-            for dc = 1, #row_arr do
-                if row_arr[dc] == 1 then
-                    local r = top_row + dr - 1
-                    local c = top_col + dc - 1
-                    if GridState_StartUnlock ~= nil then
-                        GridState_StartUnlock(r, c)
-                        unlocked_cells = unlocked_cells + 1
-                    elseif Battle_UnlockCell ~= nil then
-                        Battle_UnlockCell(r, c)
-                        unlocked_cells = unlocked_cells + 1
-                    end
-                end
-            end
-        end
-    end
-
-    -- 通知事件 + 背包扣卡
-    if Event_Emit ~= nil then
-        Event_Emit("UnlockCardConsumed", source.card_id, unlocked_cells)
-        Event_Emit("GridUnlocked", unlocked_cells)   -- P1-5 任务进度（unlock_cells）
-    end
-    if Stash_RemoveByCardId ~= nil then
-        Stash_RemoveByCardId(source.card_id)
-    end
-    print(string.format("[place] unlock card %s @(%d,%d) unlocked %d cells",
-        tostring(source.card_id or "?"), top_row, top_col, unlocked_cells))
-    return true
 end

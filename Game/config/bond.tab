@@ -1,10 +1,3 @@
-# bond.txt - 羁绊系统（Task 2.8 MVP schema）
-# 新 schema：单一 effect_type + effect_value（不再用 effect_json）
-# scope=eInBattle 仅对局生效；ePermanent 主菜单永久（Task 2.8 仅 eInBattle 3 条）
-# 桃园结义：刘备(103) + 关羽(100) + 张飞(101) — 实测后修正
-# 五虎上将：关羽(100) + 张飞(101) + 赵云(102) + 马超(104) + 黄忠(105)
-# 卧龙凤雏：诸葛亮(130) + 庞统(123) — npc.txt 131=吕布 非庞统
-
 bond_id	name	require_npc_ids	effect_type	effect_value	scope	description
 int	string	int[]	Enum_BOND_EFFECT	float	Enum_BOND_SCOPE	string
 0			eAtkPct	0	eInBattle	
