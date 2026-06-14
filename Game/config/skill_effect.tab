@@ -7,8 +7,6 @@ int	Enum_SKILL_EFFECT	Enum_TARGET_TYPE	float	int	float	float	string	string	int	f
 300	etStun	ttAroundCenter	2.5	0	0	2.5			1	0	0
 301	etDamage	ttAroundCenter	2.5	0	0.8	0			1	0	0
 302	etRoot	ttAroundCenter	2.5	0	0	1.5			3	0	0
-303	etDamageAmp	ttAllAllies	0	0	-0.25	6			1	0	0
-304	etShield	ttAllAllies	0	0	0.20	6			2	0	0
 305	etDebuffAtk	ttAllEnemies	0	0	0.3	5			1	0	0
 310	etStun	ttAroundCenter	3	0	0	2.5			1	0	0
 311	etDamage	ttAroundCenter	3	0	1.8	0			1	0.3	0
@@ -57,7 +55,6 @@ int	Enum_SKILL_EFFECT	Enum_TARGET_TYPE	float	int	float	float	string	string	int	f
 532	etBuffAtkSpd	ttSelf	0	0	0.5	5			2	0	0
 533	etDamage	ttAroundCenter	2.5	0	1.6	0			1	0	0
 534	etDamage	ttAroundCenter	2.5	0	0.8	0			3	0	0
-535	etSlow	ttAroundCenter	2.5	0	0.3	4			2	0	0
 536	etDamage	ttAroundCenter	2.5	0	1.6	0			1	0	0
 537	etDamage	ttAroundCenter	2.5	0	0.8	0			3	0	0
 538	etDamage	ttNearestEnemy	0	1	2.0	0			1	0	0

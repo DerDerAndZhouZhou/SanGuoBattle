@@ -12,7 +12,7 @@ int	string	Enum_RARITY	string	json	string	string	Enum_TARGET_TYPE	string	int[]	s
 9002	雷霆万钧	rEpic	active	{}		vfx_thunder_cell	ttAroundCenter		590	cell 3×3 范围 100% atk 雷电伤害（玩家手动释放）	1	0.4
 9003	急火救援	rEpic	active	{}		vfx_camp_heal	ttSelf		[]	营帐回 50% max_hp（玩家手动释放）	1	0.4
 300	当阳断喝	rMythic	active_cd	{"cd":9}		vfx_changban_roar	ttAroundCenter		300,301,302	曹操:范围眩晕控制链(lv3二段定身)+AOE	1	0.4
-301	铸甲销戈	rMythic	on_deploy	{}		vfx_shield_emerald	ttAllAllies		594	曹操:全体减伤25%光环(lv2+护盾)	1	0.4
+301	铸甲销戈	rMythic	on_deploy	{}		vfx_shield_emerald	ttAllAllies		594	[落子]曹操:全队减伤15%永续光环	1	0.4
 302	挟天子	rMythic	active_cd	{"cd":7}		vfx_evil_hero	ttAllEnemies		305	曹操:全场敌削攻30%	2	0.4
 310	八门金锁	rMythic	active_cd	{"cd":10}		vfx_fire_attack	ttAroundCenter		310,311	诸葛:范围眩晕+AOE伤害	1	0.4
 311	借东风	rMythic	active_cd	{"cd":9}		vfx_octagon	ttAllEnemies		312	诸葛:全场敌易伤25%(lv2)	1	0.4
@@ -22,60 +22,60 @@ int	string	Enum_RARITY	string	json	string	string	Enum_TARGET_TYPE	string	int[]	s
 322	无双	rMythic	active_cd	{"cd":10}		vfx_invincible_aura	ttSelf		323	吕布:自身攻速翻倍爆发	2	0.4
 330	仁德之主	rMythic	active_cd	{"cd":6}		vfx_kindness	ttAllAllies		330	刘备:全队HOT回血	1	0.4
 331	王佐之才	rMythic	active_cd	{"cd":8}		vfx_taoyuan_aura	ttAllAllies		331,332	刘备:全体+50%攻速(lv2+护盾)	1	0.4
-332	桃园盟主	rMythic	on_deploy	{}		vfx_taoyuan_aura	ttAllAllies		593	刘备:全队触发率+20%(lv3)	2	0.4
-350	威震华夏	rLegend	active_cd	{"cd":8}			ttAroundCenter		500,501,502	威震华夏(伤害)	1	0.4
-351	武圣之怒	rLegend	on_kill	{}			ttAroundCenter		598	武圣之怒(伤害)	1	0.4
-352	当阳怒吼	rLegend	active_cd	{"cd":8}			ttAroundCenter		504,505	当阳怒吼(防御)	1	0.4
-353	燕人镇守	rLegend	on_dmg_taken	{"cd":10}			ttAroundCenter		506,507,508	燕人镇守(防御)	1	0.4
-354	七进七出	rLegend	active_cd	{"cd":8}			ttAroundCenter		509,510,511	七进七出(伤害)	1	0.4
-355	龙胆突击	rLegend	on_kill	{}			ttAroundCenter		596	龙胆突击(伤害)	1	0.4
-356	火烧赤壁	rLegend	active_cd	{"cd":8}			ttAroundCenter		513,514,515,602	火烧赤壁(伤害)	1	0.4
-357	江东烈焰	rLegend	active_cd	{"cd":10}			ttAroundCenter		516	江东烈焰(伤害)	1	0.4
-358	鹰视狼顾	rLegend	active_cd	{"cd":8}			ttAroundCenter		517,518,519	鹰视狼顾(伤害)	1	0.4
-359	谋定天下	rLegend	active_cd	{"cd":10}			ttAroundCenter		520	谋定天下(伤害)	1	0.4
-360	奇佐遗计	rLegend	active_cd	{"cd":6}			ttAroundCenter		521,522	奇佐遗计(辅助)	1	0.4
-361	鬼才运筹	rLegend	active_cd	{"cd":8}			ttAroundCenter		523,524	鬼才运筹(辅助)	1	0.4
-362	百步穿杨	rLegend	active_cd	{"cd":8}			ttAroundCenter		525,526,527	百步穿杨(伤害)	1	0.4
-363	老当益壮	rLegend	on_attack	{"every_n":4}			ttAroundCenter		600	老当益壮(伤害)	1	0.4
-364	火烧连营	rLegend	active_cd	{"cd":8}			ttAroundCenter		529,530,531,603	火烧连营(伤害)	1	0.4
-365	书生拜将	rLegend	active_cd	{"cd":10}			ttAroundCenter		532	书生拜将(伤害)	1	0.4
-366	锦马超	rEpic	active_cd	{"cd":7}			ttAroundCenter		533,534	锦马超(伤害)	1	0.4
-367	西凉铁骑	rEpic	on_kill	{}			ttAroundCenter		597	西凉铁骑(伤害)	1	0.4
-368	龙骧虎步	rEpic	active_cd	{"cd":7}			ttAroundCenter		536,537	龙骧虎步(伤害)	1	0.4
-369	父子同心	rEpic	active_cd	{"cd":8}			ttAroundCenter		538	父子同心:单体爆发(2.0xatk)	1	0.4
-370	长坂遗风	rEpic	active_cd	{"cd":7}			ttAroundCenter		539,540	长坂遗风(伤害)	1	0.4
-371	怒矛突刺	rEpic	active_cd	{"cd":8}			ttAroundCenter		541	怒矛突刺:单体爆发(2.0xatk)	1	0.4
-372	子午奇谋	rEpic	active_cd	{"cd":7}			ttAroundCenter		542,543	子午奇谋(伤害)	1	0.4
-373	反骨锐进	rEpic	active_cd	{"cd":8}			ttAroundCenter		544	反骨锐进:单体爆发(2.0xatk)	1	0.4
-374	凤雏连环	rEpic	active_cd	{"cd":7}			ttAroundCenter		545,546	凤雏连环(伤害)	1	0.4
-375	落凤奇谋	rEpic	active_cd	{"cd":8}			ttAroundCenter		547	落凤奇谋:范围敌易伤+20%/5s	1	0.4
-376	元直举荐	rEpic	active_cd	{"cd":6}			ttAroundCenter		548	元直举荐(辅助)	1	0.4
-377	走马荐贤	rEpic	active_cd	{"cd":8}			ttAroundCenter		549	走马荐贤(辅助)	1	0.4
-378	九伐中原	rEpic	active_cd	{"cd":7}			ttAroundCenter		550,551	九伐中原(伤害)	1	0.4
-379	麒麟之志	rEpic	active_cd	{"cd":8}			ttAroundCenter		552	麒麟之志:单体爆发(2.0xatk)	1	0.4
-380	苦肉破敌	rEpic	active_cd	{"cd":7}			ttAroundCenter		553,554	苦肉破敌(防御)	1	0.4
-381	老将镇江	rEpic	on_deploy	{}			ttAroundCenter		595	老将镇江(防御)	1	0.4
-382	锦帆突袭	rEpic	active_cd	{"cd":7}			ttAroundCenter		556,557	锦帆突袭(伤害)	1	0.4
-383	百骑劫营	rEpic	on_attack	{"every_n":5}			ttAroundCenter		601	百骑劫营(伤害)	1	0.4
-384	威震逍遥	rEpic	active_cd	{"cd":7}			ttAroundCenter		559,560	威震逍遥(伤害)	1	0.4
-385	千里突袭	rEpic	active_cd	{"cd":8}			ttAroundCenter		561	千里突袭:单体爆发(2.0xatk)	1	0.4
-386	国色安抚	rEpic	active_cd	{"cd":6}			ttAroundCenter		562	国色安抚(辅助)	1	0.4
-387	江东之佑	rEpic	active_cd	{"cd":8}			ttAroundCenter		563	江东之佑(辅助)	1	0.4
-388	机关连弩	rEpic	active_cd	{"cd":7}			ttAroundCenter		564,565	机关连弩(伤害)	1	0.4
-389	木甲奇术	rEpic	active_cd	{"cd":8}			ttAroundCenter		566	木甲奇术:范围敌易伤+20%/5s	1	0.4
-390	精准射击	rRare	active_cd	{"cd":6}			ttAroundCenter		567	精准射击(伤害)	1	0.4
-391	老将拒守	rRare	active_cd	{"cd":6}			ttAroundCenter		568,569	老将拒守(防御)	1	0.4
-392	先锋陷阵	rRare	active_cd	{"cd":6}			ttAroundCenter		570	先锋陷阵(伤害)	1	0.4
-393	扛刀突进	rRare	active_cd	{"cd":6}			ttAroundCenter		571	扛刀突进(伤害)	1	0.4
-394	反复奇袭	rRare	active_cd	{"cd":6}			ttAroundCenter		572	反复奇袭(伤害)	1	0.4
-395	奇谋算计	rRare	active_cd	{"cd":6}			ttAroundCenter		573	奇谋算计(伤害)	1	0.4
-396	箭术神射	rRare	active_cd	{"cd":6}			ttAroundCenter		574	箭术神射(伤害)	1	0.4
-397	江表虎臣	rRare	active_cd	{"cd":6}			ttAroundCenter		575,576	江表虎臣(防御)	1	0.4
-398	古之恶来	rRare	on_dmg_taken	{"cd":8}			ttAroundCenter		599	古之恶来(防御)	1	0.4
-399	拔矢啖睛	rRare	active_cd	{"cd":6}			ttAroundCenter		579,580	拔矢啖睛(防御)	1	0.4
-400	虎痴守阵	rRare	on_dmg_taken	{"cd":8}			ttAroundCenter		599	虎痴守阵(防御)	1	0.4
-401	先登陷阵	rRare	active_cd	{"cd":6}			ttAroundCenter		583	先登陷阵(伤害)	1	0.4
-402	江东保扞	rRare	active_cd	{"cd":6}			ttAroundCenter		584,585	江东保扞(防御)	1	0.4
-403	奋勇突袭	rRare	active_cd	{"cd":6}			ttAroundCenter		586	奋勇突袭(伤害)	1	0.4
-404	纵横安抚	rRare	active_cd	{"cd":6}			ttAroundCenter		587	纵横安抚(辅助)	1	0.4
-405	太平妖术	rRare	active_cd	{"cd":6}			ttAroundCenter		588	太平妖术(伤害)	1	0.4
+332	桃园盟主	rMythic	on_deploy	{}		vfx_taoyuan_aura	ttAllAllies		593	[落子]刘备:全队攻速+15%永续光环	2	0.4
+350	威震华夏	rLegend	active_cd	{"cd":8}			ttAroundCenter		500,501,502	威震华夏:群伤1.4×atk+眩晕2s+群伤0.65×atk(lv2)	1	0.4
+351	武圣之怒	rLegend	on_kill	{}			ttAroundCenter		598	[击杀]武圣之怒:自身攻速+20%/4s	1	0.4
+352	当阳怒吼	rLegend	active_cd	{"cd":8}			ttAroundCenter		504,505	当阳怒吼:眩晕2s+定身1.5s(lv3)	1	0.4
+353	燕人镇守	rLegend	on_dmg_taken	{"cd":10}			ttAroundCenter		506,507,508	[受击]燕人镇守:全队减伤20%/6s+全队护盾20%maxhp/6s(lv2)+削敌攻30%/5s(lv3)	1	0.4
+354	七进七出	rLegend	active_cd	{"cd":8}			ttAroundCenter		509,510,511	七进七出:群伤1.4×atk+眩晕2s+群伤0.65×atk(lv2)	1	0.4
+355	龙胆突击	rLegend	on_kill	{}			ttAroundCenter		596	[击杀]龙胆突击:自身攻速+10%/6s	1	0.4
+356	火烧赤壁	rLegend	active_cd	{"cd":8}			ttAroundCenter		513,514,515,602	火烧赤壁:群伤1.4×atk+眩晕2s+群伤0.65×atk(lv2)+灼烧0.12×atk/1s×5s	1	0.4
+357	江东烈焰	rLegend	active_cd	{"cd":10}			ttAroundCenter		516	江东烈焰:自身攻速+50%/5s(lv2)	1	0.4
+358	鹰视狼顾	rLegend	active_cd	{"cd":8}			ttAroundCenter		517,518,519	鹰视狼顾:群伤1.4×atk+眩晕2s+群伤0.65×atk(lv2)	1	0.4
+359	谋定天下	rLegend	active_cd	{"cd":10}			ttAroundCenter		520	谋定天下:自身攻速+50%/5s(lv2)	1	0.4
+360	奇佐遗计	rLegend	active_cd	{"cd":6}			ttAroundCenter		521,522	奇佐遗计:全队回血3%maxhp/5s+全队护盾15%maxhp/5s(lv3)	1	0.4
+361	鬼才运筹	rLegend	active_cd	{"cd":8}			ttAroundCenter		523,524	鬼才运筹:全队攻速+50%/5s+削敌攻30%/5s(lv2)	1	0.4
+362	百步穿杨	rLegend	active_cd	{"cd":8}			ttAroundCenter		525,526,527	百步穿杨:群伤1.4×atk+眩晕2s+群伤0.65×atk(lv2)	1	0.4
+363	老当益壮	rLegend	on_attack	{"every_n":4}			ttAroundCenter		600	[第4击]老当益壮:单体1×atk	1	0.4
+364	火烧连营	rLegend	active_cd	{"cd":8}			ttAroundCenter		529,530,531,603	火烧连营:群伤1.4×atk+眩晕2s+群伤0.65×atk(lv2)+灼烧0.12×atk/1s×5s	1	0.4
+365	书生拜将	rLegend	active_cd	{"cd":10}			ttAroundCenter		532	书生拜将:自身攻速+50%/5s(lv2)	1	0.4
+366	锦马超	rEpic	active_cd	{"cd":7}			ttAroundCenter		533,534	锦马超:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+367	西凉铁骑	rEpic	on_kill	{}			ttAroundCenter		597	[击杀]西凉铁骑:自身攻速+10%/6s	1	0.4
+368	龙骧虎步	rEpic	active_cd	{"cd":7}			ttAroundCenter		536,537	龙骧虎步:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+369	父子同心	rEpic	active_cd	{"cd":8}			ttAroundCenter		538	父子同心:单体2×atk	1	0.4
+370	长坂遗风	rEpic	active_cd	{"cd":7}			ttAroundCenter		539,540	长坂遗风:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+371	怒矛突刺	rEpic	active_cd	{"cd":8}			ttAroundCenter		541	怒矛突刺:单体2×atk	1	0.4
+372	子午奇谋	rEpic	active_cd	{"cd":7}			ttAroundCenter		542,543	子午奇谋:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+373	反骨锐进	rEpic	active_cd	{"cd":8}			ttAroundCenter		544	反骨锐进:单体2×atk	1	0.4
+374	凤雏连环	rEpic	active_cd	{"cd":7}			ttAroundCenter		545,546	凤雏连环:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+375	落凤奇谋	rEpic	active_cd	{"cd":8}			ttAroundCenter		547	落凤奇谋:敌易伤+20%/5s	1	0.4
+376	元直举荐	rEpic	active_cd	{"cd":6}			ttAroundCenter		548	元直举荐:全队回血3%maxhp/4s	1	0.4
+377	走马荐贤	rEpic	active_cd	{"cd":8}			ttAroundCenter		549	走马荐贤:全队攻速+20%/5s(lv2)	1	0.4
+378	九伐中原	rEpic	active_cd	{"cd":7}			ttAroundCenter		550,551	九伐中原:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+379	麒麟之志	rEpic	active_cd	{"cd":8}			ttAroundCenter		552	麒麟之志:单体2×atk	1	0.4
+380	苦肉破敌	rEpic	active_cd	{"cd":7}			ttAroundCenter		553,554	苦肉破敌:眩晕1.5s+定身1.5s(lv3)	1	0.4
+381	老将镇江	rEpic	on_deploy	{}			ttAroundCenter		595	[落子]老将镇江:全队攻速+12%永续	1	0.4
+382	锦帆突袭	rEpic	active_cd	{"cd":7}			ttAroundCenter		556,557	锦帆突袭:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+383	百骑劫营	rEpic	on_attack	{"every_n":5}			ttAroundCenter		601	[第5击]百骑劫营:单体1×atk	1	0.4
+384	威震逍遥	rEpic	active_cd	{"cd":7}			ttAroundCenter		559,560	威震逍遥:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+385	千里突袭	rEpic	active_cd	{"cd":8}			ttAroundCenter		561	千里突袭:单体2×atk	1	0.4
+386	国色安抚	rEpic	active_cd	{"cd":6}			ttAroundCenter		562	国色安抚:全队回血3%maxhp/4s	1	0.4
+387	江东之佑	rEpic	active_cd	{"cd":8}			ttAroundCenter		563	江东之佑:全队攻速+20%/5s(lv2)	1	0.4
+388	机关连弩	rEpic	active_cd	{"cd":7}			ttAroundCenter		564,565	机关连弩:群伤1.6×atk+群伤0.8×atk(lv3)	1	0.4
+389	木甲奇术	rEpic	active_cd	{"cd":8}			ttAroundCenter		566	木甲奇术:敌易伤+20%/5s	1	0.4
+390	精准射击	rRare	on_kill	{}			ttAroundCenter		567	[击杀]精准射击:单体1.3×atk	1	0.4
+391	老将拒守	rRare	on_dmg_taken	{"cd":8}			ttAroundCenter		568,569	[受击]老将拒守:眩晕1s+击退	1	0.4
+392	先锋陷阵	rRare	on_attack	{"every_n":4}			ttAroundCenter		570	[第4击]先锋陷阵:群伤1.3×atk	1	0.4
+393	扛刀突进	rRare	on_attack	{"every_n":4}			ttAroundCenter		571	[第4击]扛刀突进:群伤1.3×atk	1	0.4
+394	反复奇袭	rRare	on_attack	{"every_n":4}			ttAroundCenter		572	[第4击]反复奇袭:群伤1.3×atk	1	0.4
+395	奇谋算计	rRare	on_attack	{"every_n":4}			ttAroundCenter		573	[第4击]奇谋算计:群伤1.3×atk	1	0.4
+396	箭术神射	rRare	on_kill	{}			ttAroundCenter		574	[击杀]箭术神射:群伤1.3×atk	1	0.4
+397	江表虎臣	rRare	on_dmg_taken	{"cd":8}			ttAroundCenter		575,576	[受击]江表虎臣:眩晕1s+击退	1	0.4
+398	古之恶来	rRare	on_dmg_taken	{"cd":8}			ttAroundCenter		599	[受击]古之恶来:自身护盾15%maxhp/4s	1	0.4
+399	拔矢啖睛	rRare	on_dmg_taken	{"cd":8}			ttAroundCenter		579,580	[受击]拔矢啖睛:眩晕1s+击退	1	0.4
+400	虎痴守阵	rRare	on_dmg_taken	{"cd":8}			ttAroundCenter		599	[受击]虎痴守阵:自身护盾15%maxhp/4s	1	0.4
+401	先登陷阵	rRare	on_attack	{"every_n":4}			ttAroundCenter		583	[第4击]先登陷阵:群伤1.3×atk	1	0.4
+402	江东保扞	rRare	on_dmg_taken	{"cd":8}			ttAroundCenter		584,585	[受击]江东保扞:眩晕1s+击退	1	0.4
+403	奋勇突袭	rRare	on_kill	{}			ttAroundCenter		586	[击杀]奋勇突袭:群伤1.3×atk	1	0.4
+404	纵横安抚	rRare	active_cd	{"cd":6}			ttAroundCenter		587	纵横安抚:补最弱回血20%maxhp	1	0.4
+405	太平妖术	rRare	on_attack	{"every_n":4}			ttAroundCenter		588	[第4击]太平妖术:群伤1.3×atk	1	0.4
