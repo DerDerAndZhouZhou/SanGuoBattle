@@ -56,6 +56,6 @@ int	string	Enum_UNIT_TYPE	Enum_UNIT_KIND	Enum_RARITY	int	int	int	float	Enum_ATTA
 211	水寨	utBuilding	uBuilding	rEpic	3	350	0	0	amMix	atMagic	asPoint	1	1	0	0	building/water_fort_lv1	atFrame	{"idle":"wf_idle","skill":"wf_skill"}	39	135	2	wu	true	法师	0	ttNone	false		0.5	1.5
 141	孙尚香	utHero	uHero	rRare	3	136	28	0.84	amRanged	atPhysical	asPoint	1	3	0.05	0.10	hero/sun_shang_xiang_lv1	atFrame	{}	5	390	1	shu	true	刺客	3	ttBow	false		0.5	1.5
 142	工兵	utHero	uHero	rRare	1	90	12	0.8	amMelee	atPhysical	asPoint	1		0	0	unit/engineer	atFrame	{}			1	neutral	true	战士	1		true		0.5	1.5
-300	投石车	utEquipment	uEquipment	rNone	1	60	45	0.25	amRanged	atPhysical	asArea	3		0	0	building/catapult_lv1	atFrame	{}			1	neutral	true	刺客	6		false	1.5	0.5	0.3
-301	连弩车	utEquipment	uEquipment	rNone	1	55	30	1.0	amRanged	atPhysical	asLine	1		0	0	building/zhuge_crossbow_lv1	atFrame	{}			1	neutral	true	刺客	5		false	0.5	0.5	1.0
-302	冲车	utEquipment	uEquipment	rNone	1	260	40	1.0	amMelee	atPhysical	asPoint	1		0	0	building/mu_niu_lv1	atFrame	{}			1	neutral	true	坦克	1		false	1.0	0.5	0.6
+300	投石车	utEquipment	uEquipment	rNone	1	100	120	0.25	amRanged	atPhysical	asArea	3		0	0	building/catapult_lv1	atFrame	{}			1	neutral	true	刺客	6		false	1.5	0.5	0.3
+301	连弩车	utEquipment	uEquipment	rNone	1	90	34	1.2	amRanged	atPhysical	asLine	1		0	0	building/zhuge_crossbow_lv1	atFrame	{}			1	neutral	true	刺客	5		false	0.5	0.5	1.0
+302	冲车	utEquipment	uEquipment	rNone	1	700	60	0.8	amMelee	atPhysical	asPoint	1		0	0	building/mu_niu_lv1	atFrame	{}			1	neutral	true	坦克	1		false	1.0	0.5	0.6

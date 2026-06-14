@@ -713,21 +713,26 @@ function SkillEffect_Damage(erow, ctx)
 end
 
 function SkillEffect_Heal(erow, ctx)
-    -- P3 (2026-06-01)：value = 施法者 ATK 倍率；duration>0 → HOT（每秒回，Buff_OnTick etHeal 调 Unit_Heal）；=0 → 一次性回友军。
+    -- v2 批2 (2026-06-14)：value = 受体 max_hp 百分比（小数，如 0.03=3%）；按每个 target 自身 max_hp 结算。
+    --   duration>0 → HOT（每 tick 秒回，tick 列；Buff_OnTick etHeal 调 Unit_Heal）；=0 → 一次性回友军。
     local mul = (Row_GetFloat and Row_GetFloat(erow, "value", 0)) or 0
     local dur = (Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0
-    local base = (ctx.caster and ctx.caster.atk) or SKILL_BASE_DMG
-    local heal = math.floor(base * mul)
+    local tick = (Row_GetFloat and Row_GetFloat(erow, "tick", 0)) or 0
+    if tick <= 0 then tick = 1.0 end   -- HOT 结算间隔兜底 1s（tick=0 数据 → 默认每秒）
     local targets = ctx.targets or {}
-    print(string.format("[fx:Heal] heal=%d dur=%.1f targets=%d", heal, dur, #targets))
-    if heal <= 0 then return end
+    print(string.format("[fx:Heal] %.0f%% maxhp dur=%.1f tick=%.1f targets=%d", mul * 100, dur, tick, #targets))
+    if mul <= 0 then return end
     if #targets == 0 then
-        if Camp_Heal ~= nil then Camp_Heal(heal) end   -- 无友军目标兜底营帐
+        if Camp_Heal ~= nil then Camp_Heal(math.floor(SKILL_BASE_DMG * mul)) end   -- 无友军目标兜底营帐（无 max_hp 时用基准）
         return
     end
     for _, h in ipairs(targets) do
-        if dur > 0 then
-            Buff_Add(h, 2, heal, dur, nil, 1.0, "fx:HealHOT")   -- HOT：tick_interval=1s，etHeal=2
+        local cm = (h and (h.max_hp or h.maxhp)) or SKILL_BASE_DMG   -- 受体 max_hp，守卫 nil
+        local heal = math.floor(cm * mul)
+        if heal <= 0 then
+            -- skip：无效目标
+        elseif dur > 0 then
+            Buff_Add(h, 2, heal, dur, nil, tick, "fx:HealHOT")   -- HOT：tick_interval=tick 列，etHeal=2
         elseif Unit_Heal ~= nil then
             Unit_Heal(h, heal)
         end
@@ -822,15 +827,17 @@ end
 function SkillEffect_Shield(erow, ctx)
     local val = (Row_GetFloat and Row_GetFloat(erow, "value", 0)) or 0
     local dur = (Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0
-    -- Phase6-D：value<1 视为施法者 maxhp 百分比（随升级 ×hp_mul 成长，不贬值）；≥1 仍为裸 HP（向后兼容）
-    local hp = val
-    if val > 0 and val < 1 then
-        local cm = (ctx.caster and (ctx.caster.max_hp or ctx.caster.maxhp)) or 0
-        hp = math.floor(cm * val)
-    end
-    print(string.format("[fx:Shield] hp=%.0f dur=%.1f (val=%.2f)", hp, dur, val))
+    -- v2 批2 (2026-06-14)：value<1 视为受体 max_hp 百分比（按每个 target 自身 max_hp 结算，不贬值）；≥1 仍为裸 HP（向后兼容）
+    print(string.format("[fx:Shield] %.0f%% maxhp dur=%.1f (val=%.2f)", (val < 1 and val * 100) or 0, dur, val))
     if Unit_AddShield == nil then return end
-    for _, h in ipairs(ctx.targets or {}) do Unit_AddShield(h, hp, dur) end
+    for _, h in ipairs(ctx.targets or {}) do
+        local hp = val
+        if val > 0 and val < 1 then
+            local cm = (h and (h.max_hp or h.maxhp)) or 0   -- 受体 max_hp，守卫 nil
+            hp = math.floor(cm * val)
+        end
+        if hp > 0 then Unit_AddShield(h, hp, dur) end
+    end
 end
 
 function SkillEffect_BuffTrigger(erow, ctx)
