@@ -603,6 +603,18 @@ function Drag_DrawMovePath(source, row, col, state)
     Drag_State.last_path = drawn
 end
 
+-- 2026-06-14 用户：拖拽【移动中】单位时,卡片自己走到新格 → 用上次光标目标重画路径(光标没动也刷新)。
+-- 由 Unit_OnWalkStep(卡片每到一格)触发。只刷路径(黄),bbox 目标格(绿,光标没动不变)不重绘。
+function Drag_RefreshMovePath()
+    local s = Drag_State.source
+    if s == nil then return end
+    local tc = Drag_State.last_target_cell
+    if tc == nil then return end
+    local state = Place_EvalCell(tc.row, tc.col, s)
+    Drag_ClearMovePath()
+    Drag_DrawMovePath(s, tc.row, tc.col, state)
+end
+
 -- 仅对 bbox 范围的 cell 设态（避免每帧全场刷）
 function Drag_SetHighlightForBbox(row, col, w, h, state_enum)
     if Battle_SetCellHighlight == nil then return end

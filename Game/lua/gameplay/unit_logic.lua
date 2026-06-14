@@ -663,6 +663,7 @@ function Unit_WalkTo(handle, new_row, new_col)
     if not Unit_MoveTo(handle, new_row, new_col, true) then return false end  -- 占格先行转移
     if Battle_UnitWalkPath ~= nil then
         u.moving = true
+        u.cur_row, u.cur_col = from_r, from_c   -- 2026-06-14 起步"当前格"=出发格;每到一格 Unit_OnWalkStep 更新(战斗索敌/拖拽预览用)
         -- 批1c：开始行走 → 取消挂起的出手（行走期间不应在 t_hit 隔空结算）
         if Attack_CancelPending ~= nil then Attack_CancelPending(u) end
         u.walk_seq = (u.walk_seq or 0) + 1
@@ -703,6 +704,18 @@ function Unit_OnWalkSegment(handle, dir)
     if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, anim) end
     if (dir == 0 or dir == 1) and Battle_SetUnitFacing ~= nil then
         Battle_SetUnitFacing(handle, dir == 0)
+    end
+end
+
+-- 2026-06-14 用户：C# GridMover 每到一格回调。更新"当前格" u.cur_row/cur_col → 战斗(Enemy_PickTarget)按真实格索敌
+-- (修"走路时卡片按 walk 目标格被攻击");拖拽中(本单位被拖)走到新格 → 刷新路径预览(光标不动也刷)。
+function Unit_OnWalkStep(handle, r, c)
+    local u = Unit_State.unit_by_handle[handle]
+    if u == nil then return end
+    u.cur_row, u.cur_col = r, c
+    if Drag_State ~= nil and Drag_State.source ~= nil
+        and Drag_State.source.from_handle == handle and Drag_RefreshMovePath ~= nil then
+        Drag_RefreshMovePath()
     end
 end
 
@@ -756,11 +769,15 @@ end
 function Unit_GetCurrentCell(handle)
     local u = Unit_State.unit_by_handle[handle]
     if u == nil then return nil end
-    if u.moving and Battle_GetUnitCell ~= nil then
-        local cid = Battle_GetUnitCell(handle)
-        if cid ~= nil and cid >= 0 then
-            local cols = (GridState_State and GridState_State.cols) or 10
-            return math.floor(cid / cols) + 1, (cid % cols) + 1
+    if u.moving then
+        -- 优先 per-cell 跟踪的当前格(Unit_OnWalkStep 更新,便宜);未就绪回退读 transform(Battle_GetUnitCell)
+        if u.cur_row ~= nil then return u.cur_row, u.cur_col end
+        if Battle_GetUnitCell ~= nil then
+            local cid = Battle_GetUnitCell(handle)
+            if cid ~= nil and cid >= 0 then
+                local cols = (GridState_State and GridState_State.cols) or 10
+                return math.floor(cid / cols) + 1, (cid % cols) + 1
+            end
         end
     end
     return u.row, u.col

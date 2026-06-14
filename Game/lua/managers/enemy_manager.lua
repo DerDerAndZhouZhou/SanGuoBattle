@@ -783,7 +783,10 @@ function Enemy_PickTarget(e)
     if Unit_GetAllOnField ~= nil then
         for _, u in ipairs(Unit_GetAllOnField()) do
             if u and u.hp and u.hp > 0 then
-                local d = Enemy_CellDist(e.row, e.col, u.row, u.col)
+                -- 2026-06-14 用户：走路中按"真实当前格"索敌(非 walk 目标格)——修"卡片终点位置被攻击"。
+                local ur, uc = u.row, u.col
+                if u.moving and u.cur_row ~= nil then ur, uc = u.cur_row, u.cur_col end
+                local d = Enemy_CellDist(e.row, e.col, ur, uc)
                 if d <= reach and d < best_d then
                     best_d = d
                     best_u = u
