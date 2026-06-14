@@ -208,9 +208,13 @@ function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
             tostring(idx), sx, sy))
     end
 
-    -- R1f：拖拽不再全场刷淡黄（黄留给 R2 移动途经路径，块1.5 D1.5）。
-    -- 改清回 base → CellView 显持久三区淡色（己蓝/敌红/公中性），bbox 落点再覆绿/红。
-    Drag_BroadcastHighlight(0)  -- base（三区淡色）
+    -- 2026-06-14 用户:恢复"拖动卡片时可放置区域淡黄高亮"。inventory 拖卡 → 满场可放置区(己方区)淡黄;
+    --   场上单位 relocate(unit_field) → base(三区淡色)+ R2 途经路径黄(不变)。drag end(行~399 Broadcast 0)必清。
+    if source.kind == "inventory" or source.kind == "card_inventory" then
+        Drag_BroadcastHighlight(1)  -- 可放置区域满场淡黄
+    else
+        Drag_BroadcastHighlight(0)  -- base（三区淡色）
+    end
     print(string.format("[drag] begin src_id=%d kind=%s w=%d h=%d slot=%s",
         source.id, source.kind, source.w, source.h, tostring(source.source_slot or "nil")))
     Event_Emit("DragBegin", source)
@@ -234,13 +238,13 @@ function Battle_OnDragMove(sx, sy)
     -- Bug 2 fix：鼠标在背包面板内 → 背包"挡住"战场，跳过 cell 判定 + 清旧 bbox 高亮
     local over_inv = (Battle_IsPointerOverInventory ~= nil) and Battle_IsPointerOverInventory(sx, sy) or false
     if over_inv then
-        -- 清旧 bbox/路径：回 base(0)。2026-06-11 验收修复②：旧版此处恢复成 yellow(1) 是 R1f 漏改的
-        -- 第 3 处调用点 → 上次拖拽的 stale bbox 在下次拖拽起手（鼠标在背包上）时被刷黄残留。
+        -- 清旧 bbox → 回"静息态"(拖卡时可放置区淡黄/否则 base)。2026-06-14:配合恢复满场可放置黄;
+        --   drag end(行~399 Broadcast 0)兜底全清 → 无 stale 残留(旧 R1f 漏改问题已由 end 全清覆盖)。
         if Drag_State.last_bbox ~= nil then
             local b = Drag_State.last_bbox
             for r = b.row, b.row + b.h - 1 do
                 for c = b.col, b.col + b.w - 1 do
-                    Battle_SetCellHighlight(r, c, 0)
+                    Battle_SetCellHighlight(r, c, Drag_CellRestState(r, c))
                 end
             end
             Drag_State.last_bbox = nil
@@ -254,12 +258,12 @@ function Battle_OnDragMove(sx, sy)
     local cursor_row = Battle_ScreenToCellRow(sx, sy)
     local cursor_col = Battle_ScreenToCellCol(sx, sy)
     if cursor_row == -1 or cursor_col == -1 then
-        -- 无 main camera / 坐标失效：同 over_inv 清干净 bbox+路径，避免冻结残留（审查 J）
+        -- 无 main camera / 坐标失效：同 over_inv 清 bbox → 回静息态(拖卡时可放置区淡黄/否则 base)（审查 J）
         if Drag_State.last_bbox ~= nil then
             local b = Drag_State.last_bbox
             for r = b.row, b.row + b.h - 1 do
                 for c = b.col, b.col + b.w - 1 do
-                    Battle_SetCellHighlight(r, c, 0)
+                    Battle_SetCellHighlight(r, c, Drag_CellRestState(r, c))
                 end
             end
             Drag_State.last_bbox = nil
@@ -522,10 +526,22 @@ end
 
 -- ============ 全场 / bbox 高亮（调 Battle_SetCellHighlight）============
 
+-- 恢复(2026-06-14 用户)：拖动卡片(inventory)放置时,单元格"静息"高亮 = 可放置区(己方区非营帐)淡黄(1),否则 base(0)。
+--   仅 inventory/card_inventory 拖拽显示满场可放置黄;场上单位 relocate(unit_field) 不显(保 R2 途经路径黄)。
+--   拖拽中各处"清回静息态"统一调本函数(避免淡黄被光标走过 punch 成洞);drag end 必 Broadcast(0) 全清(行~399)→无残留。
+function Drag_CellRestState(r, c)
+    local s = Drag_State.source
+    if s == nil then return 0 end
+    if s.kind ~= "inventory" and s.kind ~= "card_inventory" then return 0 end
+    local in_camp = (Battle_IsCellInCamp ~= nil) and Battle_IsCellInCamp(r, c) or false
+    if in_camp then return 0 end
+    if Battle_IsCellInOwnZone ~= nil then return Battle_IsCellInOwnZone(r, c) and 1 or 0 end
+    return 1   -- 无三区 API 时回退:非营帐即可放(旧全场行为)
+end
+
 -- 广播全场高亮态。
--- state_enum: 0=none(清回 base=三区淡色), 2=darkYellow(→并绿), 3=green, 4=red
--- R1f：state 1(全场淡黄可放置区) 已废——黄留给 R2 移动途经路径（块1.5 D1.5）；
--- "可部署区"提示改由 CellView 持久三区淡色（己方淡蓝）承担，拖拽 begin 调 0 即可。state 1 兜底仍保留不点亮。
+-- state_enum: 0=none(清回 base=三区淡色), 1=yellow(可放置区=己方区非营帐), 2=darkYellow(→并绿), 3=green, 4=red
+-- 2026-06-14 用户:恢复 state 1 满场"可放置区域"淡黄(拖卡 begin 调 1);场上单位 relocate 仍 begin 调 0(黄留途经路径)。
 function Drag_BroadcastHighlight(state_enum)
     if Battle_SetCellHighlight == nil then return end
     -- 审查 G：GridState 未初始化时 rows/cols=0（Lua 0 为 truthy，`or` 兜底是死分支）→ 显式 <=0 兜底 8×10
@@ -538,9 +554,13 @@ function Drag_BroadcastHighlight(state_enum)
             if state_enum == 0 then
                 Battle_SetCellHighlight(r, c, 0)
             elseif state_enum == 1 then
-                -- 仅非营帐格点亮 yellow
+                -- 可放置区域 = 己方区非营帐格 淡黄(满场提示);有三区 API 用之,否则回退非营帐即亮
                 local in_camp = (Battle_IsCellInCamp ~= nil) and Battle_IsCellInCamp(r, c) or false
-                Battle_SetCellHighlight(r, c, in_camp and 0 or 1)
+                local placeable
+                if in_camp then placeable = false
+                elseif Battle_IsCellInOwnZone ~= nil then placeable = Battle_IsCellInOwnZone(r, c)
+                else placeable = true end
+                Battle_SetCellHighlight(r, c, placeable and 1 or 0)
             end
         end
     end
@@ -576,12 +596,12 @@ end
 -- 仅对 bbox 范围的 cell 设态（避免每帧全场刷）
 function Drag_SetHighlightForBbox(row, col, w, h, state_enum)
     if Battle_SetCellHighlight == nil then return end
-    -- R1f：先恢复旧 bbox 回 base（0 → CellView RefreshBase 显三区淡色），不再回淡黄
+    -- 2026-06-14:先恢复旧 bbox 回"静息态"(拖卡时可放置区→淡黄/否则 base),避免淡黄被光标走过 punch 成洞
     if Drag_State.last_bbox ~= nil then
         local b = Drag_State.last_bbox
         for r = b.row, b.row + b.h - 1 do
             for c = b.col, b.col + b.w - 1 do
-                Battle_SetCellHighlight(r, c, 0)
+                Battle_SetCellHighlight(r, c, Drag_CellRestState(r, c))
             end
         end
     end
