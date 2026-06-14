@@ -39,7 +39,9 @@ end
 -- attacker_npc_id: int
 -- attacker_lv:     int
 -- dmg:             int（已 floor 后的实伤）
-function DamageStats_OnDamage(attacker_handle, attacker_npc_id, attacker_lv, dmg)
+-- is_skill:        bool（v2 批2 metric）—— true=技能伤害，false/nil=普攻伤害；
+--                  按 card_id 累 skill/total → skill_dmg_share[card_id] 选率健康带校验
+function DamageStats_OnDamage(attacker_handle, attacker_npc_id, attacker_lv, dmg, is_skill)
     if attacker_handle == nil or attacker_handle == 0 then return end
     if dmg == nil or dmg <= 0 then return end
     local rec = DamageStats_State.by_unit[attacker_handle]
@@ -55,7 +57,13 @@ function DamageStats_OnDamage(attacker_handle, attacker_npc_id, attacker_lv, dmg
     if attacker_lv ~= nil and attacker_lv > (rec.lv or 0) then
         rec.lv = attacker_lv
     end
-    rec.total_damage = (rec.total_damage or 0) + math.floor(dmg)
+    local d = math.floor(dmg)
+    rec.total_damage = (rec.total_damage or 0) + d
+
+    -- v2 批2 metric: skill_dmg_share[card_id] —— 按 card(npc_id) 累技能/总伤害额，落 metric_collector
+    if Metric_OnDamageDealt ~= nil and attacker_npc_id ~= nil and attacker_npc_id ~= 0 then
+        Metric_OnDamageDealt(attacker_npc_id, d, is_skill == true)
+    end
 end
 
 -- ============ 查询 ============

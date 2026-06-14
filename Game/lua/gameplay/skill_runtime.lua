@@ -707,8 +707,13 @@ function SkillEffect_Damage(erow, ctx)
     dmg = math.floor(dmg)
     print(string.format("[fx:Damage] dmg=%d (x%.2f atk) targets=%d", dmg, mul, #(ctx.targets or {})))
     if Enemy_TakeDamage == nil or dmg <= 0 then return end
+    -- v2 批2 metric: 技能伤害结算 → DamageStats_OnDamage is_skill=true（按 caster card_id 累 skill_dmg_share）
+    local caster = ctx.caster
     for _, h in ipairs(ctx.targets or {}) do
         Enemy_TakeDamage(h, dmg, false)
+        if caster ~= nil and DamageStats_OnDamage ~= nil and caster.handle ~= nil then
+            DamageStats_OnDamage(caster.handle, caster.npc_id, caster.lv, dmg, true)
+        end
     end
 end
 

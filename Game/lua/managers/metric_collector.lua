@@ -17,6 +17,11 @@ Metric_State = Metric_State or {
     win_rate      = {},   -- [deck_sig] = {wins=0, runs=0}
     retention     = { last_play_date = nil },
     run_heroes    = {},   -- 局内部署过的武将集合 [npc_id]=true（算 deck_sig）
+    -- v2 批2 (2026-06-14) 新增 5 metric
+    skill_dmg     = {},   -- [card_id] = {skill=0, total=0} → skill_dmg_share[card_id]=skill/total
+    cast_count    = {},   -- [skill_id] = 累计施法次数
+    first_tier    = {},   -- ["purple"/"orange"/"red"] = 首次达成对局时间（秒，重复不覆盖）
+    nodmg_wave    = { settled = 0, nodmg = 0 },  -- 波结算无伤计数 → nodmg_wave_rate（数据源批3）
     _initialized  = false,
 }
 
@@ -117,6 +122,8 @@ end
 -- 局开始（Battle_OnSceneReady）重置
 function Metric_OnRunReset()
     Metric_State.run_heroes = {}
+    -- v2 批2: 每局清 first_tier（time_to_first 按当局对局时间记，下局重新计时）
+    Metric_State.first_tier = {}
 end
 
 -- 武将部署到场上时记一次（Unit_Spawn is_hero）
@@ -144,10 +151,76 @@ function Metric_OnBattleSettle(is_victory)
         (is_victory and "WIN" or "LOSE"), sig, Metric_GetWinRate(sig)))
 end
 
+-- ============ v2 批2 新增 5 metric ============
+
+-- 当前对局时间（秒）—— 优先 Battle_GetGameTime（与 damage_stats/scheduler 同口径），缺则 0
+local function _battle_time()
+    if Battle_GetGameTime ~= nil then return Battle_GetGameTime() or 0 end
+    if Battle_GetTime ~= nil then return Battle_GetTime() or 0 end
+    return 0
+end
+
+-- 1) skill_dmg_share[card_id] —— damage_stats_manager.DamageStats_OnDamage 每次结算调。
+--    按 card(npc_id) 累技能/总伤害额，share = skill / total（健康带 蓝25/紫30/橙38/红45%±5）。
+function Metric_OnDamageDealt(card_id, dmg, is_skill)
+    if card_id == nil or card_id == 0 or dmg == nil or dmg <= 0 then return end
+    local rec = Metric_State.skill_dmg[card_id] or { skill = 0, total = 0 }
+    rec.total = rec.total + dmg
+    if is_skill == true then rec.skill = rec.skill + dmg end
+    Metric_State.skill_dmg[card_id] = rec
+    _save_kv("metric.skill_dmg." .. tostring(card_id) .. ".skill", rec.skill)
+    _save_kv("metric.skill_dmg." .. tostring(card_id) .. ".total", rec.total)
+end
+
+function Metric_GetSkillDmgShare(card_id)
+    local rec = Metric_State.skill_dmg[card_id]
+    if rec == nil or rec.total == 0 then return 0 end
+    return rec.skill / rec.total
+end
+
+-- 2) cast_count[skill_id] —— skill_active_scheduler 实际起手后调。
+function Metric_OnSkillCast(skill_id)
+    if skill_id == nil then return end
+    local c = (Metric_State.cast_count[skill_id] or 0) + 1
+    Metric_State.cast_count[skill_id] = c
+    _save_kv("metric.cast_count." .. tostring(skill_id), c)
+end
+
+-- 3) time_to_first_purple/orange/red —— merge 产紫/橙/红那一刻调（rarity_name="purple"/"orange"/"red"）。
+--    首次记录当前对局时间（秒），重复不覆盖（健康带 关1w3/关2w3/关3w4±1）。
+function Metric_OnFirstTier(rarity_name)
+    if rarity_name == nil then return end
+    if Metric_State.first_tier[rarity_name] ~= nil then return end   -- 已记录 → 不覆盖
+    local t = _battle_time()
+    Metric_State.first_tier[rarity_name] = t
+    _save_kv("metric.time_to_first_" .. tostring(rarity_name), t)
+    print(string.format("[metric] first_tier %s @%.1fs", tostring(rarity_name), t))
+end
+
+-- 4) nodmg_wave_rate —— 波结算无伤判定（stub）。
+--    TODO 批3：接 wave 结算的无伤判定（数据源在批3 wave 结算逻辑，本批仅落盘占位）。
+--    no_dmg=true 表示本波营帐/基地未受伤；rate = nodmg / settled（健康带 30~45%）。
+function Metric_OnWaveSettle(no_dmg)
+    local rec = Metric_State.nodmg_wave
+    rec.settled = rec.settled + 1
+    if no_dmg == true then rec.nodmg = rec.nodmg + 1 end
+    _save_kv("metric.nodmg_wave.settled", rec.settled)
+    _save_kv("metric.nodmg_wave.nodmg", rec.nodmg)
+end
+
+function Metric_GetNoDmgWaveRate()
+    local rec = Metric_State.nodmg_wave
+    if rec == nil or rec.settled == 0 then return 0 end
+    return rec.nodmg / rec.settled
+end
+
+-- 注：first_tier 每局清在 Metric_OnRunReset（与 run_heroes 同处）；
+--     skill_dmg/cast_count/nodmg_wave 跨局累积（与 pick/win 同策略，不在此清）。
+
 -- ============ 启动 ============
 
 if Metric_State._initialized ~= true then
     Metric_State._initialized = true
     Metric_OnSessionStart()
-    print('[metric_collector] loaded - pick/win/retention_d1 埋点已激活')
+    print('[metric_collector] loaded - pick/win/retention_d1 + 批2(skill_dmg_share/cast_count/time_to_first/nodmg_wave) 埋点已激活')
 end

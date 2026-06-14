@@ -99,6 +99,9 @@ function SkillActive_Update(dt)
                             local ok, err = pcall(Skill_Cast, handle, t.skill_id, nil)
                             if not ok then
                                 print(string.format('[skill_active] Skill_Cast err unit=%s skill=%s err=%s', tostring(handle), tostring(t.skill_id), tostring(err)))
+                            elseif err == true and Metric_OnSkillCast ~= nil then
+                                -- v2 批2 metric: cast_count[skill_id]（Skill_Cast 返回 true=实际起手才计数）
+                                Metric_OnSkillCast(t.skill_id)
                             end
                         end
                         -- Phase6-C 羁绊技能冷却缩减（卧龙凤雏 eSkillCdPct，全队主动技 cd × (1-cd_pct)，clamp ≤0.8）

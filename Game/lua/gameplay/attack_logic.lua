@@ -321,7 +321,8 @@ function Attack_ApplyBaseDamage(attacker, dmg)
     if not Attack_EnemyBaseTargetable() then return end   -- 飞行途中基地已破 → 不再结算
     if GridState_DamageBase ~= nil then GridState_DamageBase("enemy", dmg) end
     if attacker ~= nil and DamageStats_OnDamage ~= nil then
-        DamageStats_OnDamage(attacker.handle, attacker.npc_id, attacker.lv, dmg)
+        -- v2 批2 metric: 普攻打基地 → is_skill=false
+        DamageStats_OnDamage(attacker.handle, attacker.npc_id, attacker.lv, dmg, false)
     end
     if attacker ~= nil and Feedback_DamageDealt ~= nil and Battle_CellToWorldX ~= nil and attacker.row ~= nil then
         Feedback_DamageDealt(Battle_CellToWorldX(attacker.row, attacker.col),
@@ -866,8 +867,9 @@ function Attack_ApplyDamageWithSnap(attacker, target_enemy, snap)
         Feedback_DamageDealt(awx, awy, dmg)
     end
     -- Phase 2.10 伤害统计 hook（attacker 持 handle / npc_id / lv 字段，由 unit_logic.lua 维护）
+    -- v2 批2 metric: 普攻伤害结算 → is_skill=false
     if attacker ~= nil and DamageStats_OnDamage ~= nil then
-        DamageStats_OnDamage(attacker.handle, attacker.npc_id, attacker.lv, dmg)
+        DamageStats_OnDamage(attacker.handle, attacker.npc_id, attacker.lv, dmg, false)
     end
 end
 

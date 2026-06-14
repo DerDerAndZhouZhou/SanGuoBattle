@@ -193,13 +193,24 @@ function Merge_RollColorModel(npc_a, npc_b)
         end
         local pick = Pool_PickHeroByRarity and Pool_PickHeroByRarity(out_int) or nil
         if pick == nil then return nil end
+        Merge_NoteTierProduced(out_int)
         return { npc_id = pick, rarity_int = out_int, via = via }
     end
     -- 3) 异色 = 最高档随机一张（不升阶）
     local hi = (ra > rb) and ra or rb
     local pick = Pool_PickHeroByRarity and Pool_PickHeroByRarity(hi) or nil
     if pick == nil then return nil end
+    Merge_NoteTierProduced(hi)
     return { npc_id = pick, rarity_int = hi, via = "highest" }
+end
+
+-- v2 批2 metric: time_to_first_purple/orange/red —— 合成产出紫(3)/橙(4)/红(5)梯度时打点。
+-- rarity_int → metric_collector 的 rarity 名（Metric_OnFirstTier 内部首次记录当前对局时间，重复不覆盖）。
+local _MERGE_TIER_METRIC = { [3] = "purple", [4] = "orange", [5] = "red" }
+function Merge_NoteTierProduced(rarity_int)
+    if Metric_OnFirstTier == nil then return end
+    local name = _MERGE_TIER_METRIC[rarity_int or 0]
+    if name ~= nil then Metric_OnFirstTier(name) end
 end
 
 -- 概率公示（合成 UI 用，如实列举所有可能产出及概率）。
