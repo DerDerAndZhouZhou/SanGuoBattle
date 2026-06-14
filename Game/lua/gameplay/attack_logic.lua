@@ -695,9 +695,15 @@ function Attack_OnStrike(u, info)
 end
 
 -- 减CD hook（命中后调，guard 包裹——SkillActive_OnHostHit 批1d 实装，现在不报错）
+-- 批3 3c (A.2)：任何成功命中后顺带分发 on_attack 追击战法（base_melee/base_ranged/crossbow/catapult/
+--   ranged_single/direct 全部命中分支末尾都调本 hook = 命中即触发，符合「追击=命中后」语义）。
 function Attack_OnHostHitHook(u)
-    if SkillActive_OnHostHit ~= nil and u ~= nil and u.handle ~= nil then
+    if u == nil or u.handle == nil then return end
+    if SkillActive_OnHostHit ~= nil then
         SkillActive_OnHostHit(u.handle)
+    end
+    if Skill_OnAttackHit ~= nil then
+        Skill_OnAttackHit(u.handle)
     end
 end
 
@@ -859,6 +865,12 @@ function Attack_ApplyDamageWithSnap(attacker, target_enemy, snap)
     -- 调 enemy_manager 扣血（内部对被击方飘红字）
     if Enemy_TakeDamage ~= nil then
         Enemy_TakeDamage(target_enemy.handle, dmg, is_crit)
+    end
+    -- 批3 3c (A.3)：本次普攻把目标打死 → 触发 attacker 的 on_kill 滚雪球技能。
+    --   Enemy_TakeDamage 内部已扣血，返回后 target_enemy.hp 即命中后现值，<=0 = 本击致死。
+    --   仅接普攻致死路径（技能致死的 on_kill 延后，拍板 H.2-3）。
+    if attacker ~= nil and attacker.handle ~= nil and target_enemy.hp ~= nil and target_enemy.hp <= 0 then
+        if Skill_OnKill ~= nil then Skill_OnKill(attacker.handle) end
     end
     -- 测试观察：造成伤害方（attacker）自身位置飘绿字
     if attacker ~= nil and Feedback_DamageDealt ~= nil and Battle_CellToWorldX ~= nil and attacker.row ~= nil then

@@ -35,6 +35,10 @@ Wave_State = Wave_State or {
     -- 当前波次的 spawn 计数（用于"全部 spawn 完毕"检测）
     spawn_total    = 0,
     spawn_done     = 0,
+    -- 批3 经济：无伤波次奖励
+    own_base_hit_this_wave = false,  -- 本波己方基地是否掉血（每波起始清；GridState_DamageBase("own") emit OwnBaseDamaged 置位）
+    nodmg_streak           = 0,      -- 连续无伤波数（每关起始/重置清；掉血断连）
+    _gc_cache              = nil,    -- GameConfig 缓存（局间 Wave_ResetAll 清）
 }
 
 -- ============ 初始化 ============
@@ -45,6 +49,14 @@ function Wave_Init()
     Wave_State.total_waves  = 5
     Wave_State.prep_remaining = 0
     Wave_State.ready = true
+    -- 批3 无伤奖励：订阅己方基地掉血事件（grid_state.GridState_DamageBase("own") emit），置本波掉血标志。
+    -- 防重复订阅：用幂等 flag（Wave_Init 战中可能重入）。
+    if Event_On ~= nil and Wave_State._own_dmg_subscribed ~= true then
+        Wave_State._own_dmg_subscribed = true
+        Event_On("OwnBaseDamaged", function()
+            Wave_State.own_base_hit_this_wave = true
+        end)
+    end
     print("[wave] init done")
 end
 
@@ -79,6 +91,53 @@ function Wave_RowGetBool(r, k, dv)
     return dv
 end
 
+-- 批3 经济：GameConfig 缓存读（模式同 attack_logic.Attack_GameConfigFloat:45）。
+-- int 也用 GetFloat 读再 floor。缓存挂 Wave_State._gc_cache，局间 Wave_ResetAll 清。
+function Wave_GameConfigInt(key, default_val)
+    Wave_State._gc_cache = Wave_State._gc_cache or {}
+    local c = Wave_State._gc_cache[key]
+    if c ~= nil then return c end
+    local v = default_val
+    local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
+    if Bridge ~= nil and Row_GetFloat ~= nil then
+        local row = Bridge.GetTableInfo("GameConfig", "key", key)
+        if row ~= nil then v = math.floor(Row_GetFloat(row, "value", default_val)) end
+    end
+    Wave_State._gc_cache[key] = v
+    return v
+end
+
+-- 批3 无伤波次奖励：解析 nodmg_wave_bonus json（{"1":3,"2":4,"3":5}），
+-- streak 截到表内最大键（streak >= 3 → 用 "3" 的值）。项目无 JSON 库，用 gmatch（模式同 economy_manager:85）。
+function Wave_NoDmgBonus(streak)
+    if streak == nil or streak <= 0 then return 0 end
+    Wave_State._gc_cache = Wave_State._gc_cache or {}
+    local tbl = Wave_State._gc_cache["__nodmg_bonus_tbl"]
+    if tbl == nil then
+        tbl = {}
+        local raw = nil
+        local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
+        if Bridge ~= nil and Row_GetString ~= nil then
+            local row = Bridge.GetTableInfo("GameConfig", "key", "nodmg_wave_bonus")
+            if row ~= nil then raw = Row_GetString(row, "value", "{}") end
+        end
+        if raw ~= nil then
+            for k, vv in string.gmatch(raw, '"([^"]+)"%s*:%s*([%-%d%.]+)') do
+                local kn = tonumber(k)
+                if kn ~= nil then tbl[kn] = tonumber(vv) or 0 end
+            end
+        end
+        Wave_State._gc_cache["__nodmg_bonus_tbl"] = tbl
+    end
+    -- 求表内最大键，streak 截到它
+    local max_key = 0
+    for kn, _ in pairs(tbl) do if kn > max_key then max_key = kn end end
+    if max_key == 0 then return 0 end
+    local idx = streak
+    if idx > max_key then idx = max_key end
+    return tbl[idx] or 0
+end
+
 function Wave_IListToArray(ilist)
     local result = {}
     if ilist == nil then return result end
@@ -106,6 +165,8 @@ end
 
 function Wave_StartLevel(level_id)
     Wave_State.current_wave = 0
+    -- 批3 无伤奖励：每关起始清连续无伤计数（每关重置口径）
+    Wave_State.nodmg_streak = 0
     -- 查 level.txt wave_count
     if CS ~= nil and CS.HeroDefense ~= nil then
         local cfg = CS.HeroDefense.Config.ConfigBridge
@@ -122,6 +183,8 @@ end
 
 function Wave_Start(wave_index)
     Wave_State.current_wave = wave_index
+    -- 批3 无伤奖励：每波起始清掉血标志（本波重新计无伤）
+    Wave_State.own_base_hit_this_wave = false
     if Battle_State == nil then return end
     local level_id = Battle_State.level_id or 1001
 
@@ -331,6 +394,31 @@ function Wave_CheckClear()
 end
 
 function Wave_OnWaveComplete()
+    -- 批3 经济·利息（§E）：按波结束瞬间存量计息，先于波奖励 gold_bonus 入账（TFT 口径）。
+    -- interest = min(cap, floor(gold/10)*per10)；每关 Economy_Init 重置 → 利息天然每关清。
+    if Economy_GetGold ~= nil and Economy_AddGold ~= nil then
+        local cur = Economy_GetGold() or 0
+        local per10 = Wave_GameConfigInt("interest_per_10", 1)
+        local cap   = Wave_GameConfigInt("interest_cap", 3)
+        local interest = math.min(cap, math.floor(cur / 10) * per10)
+        if interest > 0 then
+            Economy_AddGold(interest, "interest_w" .. Wave_State.current_wave)
+        end
+    end
+
+    -- 批3 经济·无伤波次奖励（§F）：本波基地未掉血 → 连胜 +1，按 nodmg_wave_bonus 表给金；掉血断连。
+    local no_dmg = (Wave_State.own_base_hit_this_wave ~= true)
+    if Metric_OnWaveSettle ~= nil then Metric_OnWaveSettle(no_dmg) end  -- F.4 metric 真数据源（批2 stub 现传真值）
+    if no_dmg then
+        Wave_State.nodmg_streak = (Wave_State.nodmg_streak or 0) + 1
+        local bonus = Wave_NoDmgBonus(Wave_State.nodmg_streak)
+        if bonus > 0 and Economy_AddGold ~= nil then
+            Economy_AddGold(bonus, "nodmg_w" .. Wave_State.current_wave)
+        end
+    else
+        Wave_State.nodmg_streak = 0  -- 掉血断连
+    end
+
     -- 奖励（gold_bonus 等 reward_modifier_json）
     local row = Wave_State.current_wave_row
     if row then
@@ -374,4 +462,8 @@ function Wave_ResetAll()
     Wave_State.current_wave_row = nil
     Wave_State.spawn_total = 0
     Wave_State.spawn_done = 0
+    -- 批3 经济：每关重置无伤连击 + 掉血标志 + GameConfig 缓存（局间清）
+    Wave_State.nodmg_streak = 0
+    Wave_State.own_base_hit_this_wave = false
+    Wave_State._gc_cache = nil
 end

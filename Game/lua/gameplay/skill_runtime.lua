@@ -377,6 +377,106 @@ function Skill_Cast(caster_handle, skill_id, target_hint)
 end
 
 -- ============================================================================
+-- 批3 3c (2026-06-14) — 四触发钩子 on_deploy / on_attack / on_kill / on_dmg_taken
+--   接线点：unit_logic.Unit_Spawn 末尾(on_deploy) / attack_logic 命中后(on_attack/on_kill) / Unit_TakeDamage(on_dmg_taken)
+--   公因子 Skill_DispatchTrigger：遍历 skill_ids → 按 trigger 过滤 → trigger_param cd/every_n 节流 → Skill_Cast + metric。
+--   节流状态挂 unit.trigger_state[skill_id]（随单位 GC）：cd 型存「下次可触发时间戳」；every_n 型存「命中计数」。
+--   判定顺序（架构稿 §A.5）天然满足：on_attack/on_kill 在普攻命中后；on_dmg_taken 在受击函数内；on_deploy 在 spawn 末尾。
+-- ============================================================================
+
+-- trigger_param cd 解析（与 scheduler:48 同口径）：{"cd":N}
+local function _Skill_ParseTriggerCd(param_raw)
+    return tonumber(string.match(tostring(param_raw or "{}"), '"cd"%s*:%s*([%d%.]+)'))
+end
+
+-- trigger_param every_n 解析（on_attack 命中计数门控）：{"every_n":N}
+local function _Skill_ParseTriggerEveryN(param_raw)
+    return tonumber(string.match(tostring(param_raw or "{}"), '"every_n"%s*:%s*([%d]+)'))
+end
+
+-- 公因子：按 want_trigger 派发该单位匹配的触发技。
+--   want_trigger: "on_deploy" / "on_attack" / "on_kill" / "on_dmg_taken"
+--   节流：on_attack 用 every_n（默认1=每击）；on_kill 无节流（每次致死）；on_deploy/on_dmg_taken 用 cd（无 cd=不节流/永续型一次性放行）。
+function Skill_DispatchTrigger(caster_handle, skill_ids, want_trigger)
+    if caster_handle == nil or caster_handle == 0 then return end
+    if skill_ids == nil then return end
+    local unit = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(caster_handle) or nil
+    if unit == nil then return end
+    unit.trigger_state = unit.trigger_state or {}
+    local now = (Battle_GetGameTime and Battle_GetGameTime()) or 0
+
+    for _, sid in ipairs(skill_ids) do
+        local srow = Skill_GetRow and Skill_GetRow(sid) or nil
+        if srow ~= nil then
+            local trigger = (Row_GetString and Row_GetString(srow, "trigger", "")) or ""
+            if trigger == want_trigger then
+                local param_raw = (Row_GetString and Row_GetString(srow, "trigger_param", "{}")) or "{}"
+                local fire = true
+
+                if want_trigger == "on_attack" then
+                    -- every_n 命中计数门控（默认 1 = 每击触发）
+                    local n = _Skill_ParseTriggerEveryN(param_raw) or 1
+                    if n < 1 then n = 1 end
+                    local cnt = (unit.trigger_state[sid] or 0) + 1
+                    unit.trigger_state[sid] = cnt
+                    fire = (cnt % n == 0)
+                elseif want_trigger == "on_kill" then
+                    -- 无节流：每次致死都尝试触发
+                    fire = true
+                else
+                    -- on_deploy / on_dmg_taken：cd 型内置冷却（保命型/爆发窗型）；无 cd = 不节流（永续型一次放行）
+                    local cd = _Skill_ParseTriggerCd(param_raw)
+                    if cd ~= nil and cd > 0 then
+                        local next_ok = unit.trigger_state[sid] or 0
+                        if now < next_ok then
+                            fire = false
+                        else
+                            unit.trigger_state[sid] = now + cd
+                        end
+                    end
+                end
+
+                if fire and Skill_Cast ~= nil then
+                    local ok, started = pcall(Skill_Cast, caster_handle, sid, nil)
+                    if not ok then
+                        print(string.format("[skill_trigger] %s Skill_Cast err unit=%s skill=%s err=%s",
+                            want_trigger, tostring(caster_handle), tostring(sid), tostring(started)))
+                    elseif started == true and Metric_OnSkillCast ~= nil then
+                        Metric_OnSkillCast(sid)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- [A.1] 落子生效（仅「从背包部署」触发；unit_logic.Unit_Spawn 末尾 from_stash==true 时调）
+function Skill_OnDeploy(caster_handle, skill_ids)
+    Skill_DispatchTrigger(caster_handle, skill_ids, "on_deploy")
+end
+
+-- [A.2] 追击战法（普攻命中后；attack_logic.Attack_OnHostHitHook 调）
+function Skill_OnAttackHit(caster_handle)
+    local unit = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(caster_handle) or nil
+    if unit == nil then return end
+    Skill_DispatchTrigger(caster_handle, unit.skill_ids, "on_attack")
+end
+
+-- [A.3] 击杀触发（普攻致死帧；attack_logic.Attack_ApplyDamageWithSnap 调）
+function Skill_OnKill(caster_handle)
+    local unit = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(caster_handle) or nil
+    if unit == nil then return end
+    Skill_DispatchTrigger(caster_handle, unit.skill_ids, "on_kill")
+end
+
+-- [A.4] 受击战法（受击且存活；unit_logic.Unit_TakeDamage 调）
+function Skill_OnDmgTaken(caster_handle)
+    local unit = (Unit_GetByHandle ~= nil) and Unit_GetByHandle(caster_handle) or nil
+    if unit == nil then return end
+    Skill_DispatchTrigger(caster_handle, unit.skill_ids, "on_dmg_taken")
+end
+
+-- ============================================================================
 -- 批2 (2026-06-14) — 主动技能五段式时序
 --   [1]触发  scheduler/on_hit 调 Skill_Cast → Skill_BeginCast
 --   [2]起手  Skill_BeginCast：预选目标/落点快照 + 进施法态 cast_state + 播 cast_anim/cast_vfx/预警圈
@@ -705,10 +805,22 @@ function SkillEffect_Damage(erow, ctx)
         dmg = SKILL_BASE_DMG * mul
     end
     dmg = math.floor(dmg)
-    print(string.format("[fx:Damage] dmg=%d (x%.2f atk) targets=%d", dmg, mul, #(ctx.targets or {})))
     if Enemy_TakeDamage == nil or dmg <= 0 then return end
-    -- v2 批2 metric: 技能伤害结算 → DamageStats_OnDamage is_skill=true（按 caster card_id 累 skill_dmg_share）
     local caster = ctx.caster
+    -- 批3 D：tick>0 && duration>0 → 改挂 DOT buff（每 tick 秒结算 dmg，dmg=每跳伤害非总额）；否则一次性（现状）。
+    local dur  = (Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0
+    local tick = (Row_GetFloat and Row_GetFloat(erow, "tick", 0)) or 0
+    if tick > 0 and dur > 0 then
+        -- Buff_OnTick etDamage(1) 分支每跳调 Enemy_TakeDamage(handle, value, false)。
+        -- 注：DOT 每跳走裸 Enemy_TakeDamage 无 caster 上下文 → 不计 skill_dmg_share metric（MVP 取舍，架构稿 D.2-5）。
+        print(string.format("[fx:Damage] DOT dmg/tick=%d dur=%.1f tick=%.1f targets=%d", dmg, dur, tick, #(ctx.targets or {})))
+        for _, h in ipairs(ctx.targets or {}) do
+            Buff_Add(h, 1, dmg, dur, nil, tick, "fx:DamageDOT")
+        end
+        return
+    end
+    print(string.format("[fx:Damage] dmg=%d (x%.2f atk) targets=%d", dmg, mul, #(ctx.targets or {})))
+    -- v2 批2 metric: 技能伤害结算 → DamageStats_OnDamage is_skill=true（按 caster card_id 累 skill_dmg_share）
     for _, h in ipairs(ctx.targets or {}) do
         Enemy_TakeDamage(h, dmg, false)
         if caster ~= nil and DamageStats_OnDamage ~= nil and caster.handle ~= nil then
@@ -744,10 +856,48 @@ function SkillEffect_Heal(erow, ctx)
     end
 end
 
+-- ============ 批3 3f：boss 控制抗性 ============
+-- GameConfig.boss_cc_resist（缺省 0.5）：boss/megaboss 控制时长 ×(1-resist)、击退格 floor×(1-resist)。缓存（模式同 Skill_GetDmgPctForTier）。
+function Skill_BossCcResist()
+    if Skill_State == nil then Skill_State = {} end
+    if Skill_State._boss_cc_resist ~= nil then return Skill_State._boss_cc_resist end
+    local r = 0.5
+    local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
+    if Bridge ~= nil and Row_GetFloat ~= nil then
+        local row = Bridge.GetTableInfo("GameConfig", "key", "boss_cc_resist")
+        if row ~= nil then r = Row_GetFloat(row, "value", 0.5) end
+    end
+    Skill_State._boss_cc_resist = r
+    return r
+end
+
+-- 目标 handle 是否 boss（boss/megaboss 享控制抗性）。非敌人 handle（Enemy_GetByHandle 返 nil）→ false。
+-- monster_type 是 Enum_MONSTER_TYPE → 运行时 Enemy_RowGetString 返回「int 的字符串形式」("4"/"12")；
+--   用 tonumber 归一（mtBoss=4 / mtMegaBoss=12），同时兼容字符串名形式以防其他 spawn 路径。
+function Skill_IsBossHandle(h)
+    if Enemy_GetByHandle == nil then return false end
+    local e = Enemy_GetByHandle(h)
+    if e == nil then return false end
+    local mt = e.monster_type
+    local n = tonumber(mt)
+    return n == 4 or n == 12 or mt == "mtBoss" or mt == "mtMegaBoss"
+end
+
+-- duration 型 CC（stun/slow/root/disarm/silence）按 boss 抗性折时长
+function Skill_BossCcDur(h, dur)
+    if Skill_IsBossHandle(h) then return dur * (1 - Skill_BossCcResist()) end
+    return dur
+end
+
 function SkillEffect_Knockback(erow, ctx)
     local cells = (Row_GetFloat and Row_GetFloat(erow, "value", 0)) or 0
     if Battle_KnockbackEnemy == nil then print(string.format("[fx:Knockback] cells=%.0f (no API)", cells)); return end
-    for _, h in ipairs(ctx.targets or {}) do Battle_KnockbackEnemy(h, cells) end
+    for _, h in ipairs(ctx.targets or {}) do
+        local c = cells
+        -- 批3 3f：boss 击退格数 floor×(1-resist)，0 则不推（撞停语义，§H 拍板#4）
+        if Skill_IsBossHandle(h) then c = math.floor(cells * (1 - Skill_BossCcResist())) end
+        if c > 0 then Battle_KnockbackEnemy(h, c) end
+    end
 end
 
 function SkillEffect_Slow(erow, ctx)
@@ -757,48 +907,59 @@ function SkillEffect_Slow(erow, ctx)
     -- 走 Buff_Add 挂减速 buff（rollback=恢复 speed）
     for _, h in ipairs(ctx.targets or {}) do
         if Battle_SetEnemySpeed ~= nil then
-            local original = 1.0  -- TODO: 查原速
-            Battle_SetEnemySpeed(h, original * (1 - val))
-            Buff_Add(h, 4, val, dur, function() Battle_SetEnemySpeed(h, original) end, 0, "fx:Slow")
+            local d = Skill_BossCcDur(h, dur)   -- 批3 3f boss 折时长
+            if d > 0 then
+                local original = 1.0  -- TODO: 查原速
+                Battle_SetEnemySpeed(h, original * (1 - val))
+                Buff_Add(h, 4, val, d, function() Battle_SetEnemySpeed(h, original) end, 0, "fx:Slow")
+            end
         end
     end
 end
 
 function SkillEffect_Stun(erow, ctx)
-    local dur = math.min((Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0, 2.5)  -- 封顶 2.5s
-    print(string.format("[fx:Stun] dur=%.1f", dur))
+    local dur0 = math.min((Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0, 2.5)  -- 硬控帽 2.5s
+    print(string.format("[fx:Stun] dur=%.1f", dur0))
     for _, h in ipairs(ctx.targets or {}) do
         if Battle_SetEnemySpeed ~= nil then
-            Battle_SetEnemySpeed(h, 0)
-            Buff_Add(h, 5, 0, dur, function() if Battle_SetEnemySpeed then Battle_SetEnemySpeed(h, 1.0) end end, 0, "fx:Stun")
+            local d = Skill_BossCcDur(h, dur0)   -- 批3 3f boss 折时长（帽后再折，d>0 守卫防全抗时无 rollback 冻死）
+            if d > 0 then
+                Battle_SetEnemySpeed(h, 0)
+                Buff_Add(h, 5, 0, d, function() if Battle_SetEnemySpeed then Battle_SetEnemySpeed(h, 1.0) end end, 0, "fx:Stun")
+            end
         end
     end
 end
 
 function SkillEffect_Disarm(erow, ctx)
-    local dur = math.min((Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0, 2.5)
-    print(string.format("[fx:Disarm] dur=%.1f", dur))
+    local dur0 = math.min((Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0, 2.5)
+    print(string.format("[fx:Disarm] dur=%.1f", dur0))
     for _, h in ipairs(ctx.targets or {}) do
-        Buff_Add(h, 6, 0, dur, nil, 0, "fx:Disarm")
+        local d = Skill_BossCcDur(h, dur0)
+        if d > 0 then Buff_Add(h, 6, 0, d, nil, 0, "fx:Disarm") end
     end
 end
 
 function SkillEffect_Root(erow, ctx)
-    local dur = math.min((Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0, 2.5)
-    print(string.format("[fx:Root] dur=%.1f", dur))
+    local dur0 = math.min((Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0, 2.5)
+    print(string.format("[fx:Root] dur=%.1f", dur0))
     for _, h in ipairs(ctx.targets or {}) do
         if Battle_SetEnemySpeed ~= nil then
-            Battle_SetEnemySpeed(h, 0)
-            Buff_Add(h, 7, 0, dur, function() if Battle_SetEnemySpeed then Battle_SetEnemySpeed(h, 1.0) end end, 0, "fx:Root")
+            local d = Skill_BossCcDur(h, dur0)
+            if d > 0 then
+                Battle_SetEnemySpeed(h, 0)
+                Buff_Add(h, 7, 0, d, function() if Battle_SetEnemySpeed then Battle_SetEnemySpeed(h, 1.0) end end, 0, "fx:Root")
+            end
         end
     end
 end
 
 function SkillEffect_Silence(erow, ctx)
-    local dur = math.min((Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0, 4.0)
-    print(string.format("[fx:Silence] dur=%.1f", dur))
+    local dur0 = math.min((Row_GetFloat and Row_GetFloat(erow, "duration", 0)) or 0, 4.0)
+    print(string.format("[fx:Silence] dur=%.1f", dur0))
     for _, h in ipairs(ctx.targets or {}) do
-        Buff_Add(h, 8, 0, dur, nil, 0, "fx:Silence")
+        local d = Skill_BossCcDur(h, dur0)
+        if d > 0 then Buff_Add(h, 8, 0, d, nil, 0, "fx:Silence") end
     end
 end
 

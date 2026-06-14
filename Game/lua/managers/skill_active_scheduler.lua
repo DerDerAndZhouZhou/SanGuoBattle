@@ -104,12 +104,19 @@ function SkillActive_Update(dt)
                                 Metric_OnSkillCast(t.skill_id)
                             end
                         end
-                        -- Phase6-C 羁绊技能冷却缩减（卧龙凤雏 eSkillCdPct，全队主动技 cd × (1-cd_pct)，clamp ≤0.8）
+                        -- 技能冷却缩减（双源合并）：bond(卧龙凤雏 eSkillCdPct) + synergy(枪线 eSkillCdPct)
+                        -- 取和后 clamp ≤0.8，全队主动技 cd × (1 - cd_pct)。（v2 批3 切片3e 枪线接入）
                         local cd = t.cd
+                        local cd_pct = 0
                         if Bond_GetBuffs ~= nil then
                             local b = Bond_GetBuffs()
-                            if b and b.skill_cd_pct and b.skill_cd_pct > 0 then cd = cd * (1 - math.min(0.8, b.skill_cd_pct)) end
+                            if b and b.skill_cd_pct then cd_pct = cd_pct + b.skill_cd_pct end
                         end
+                        if Synergy_GetBuffs ~= nil then
+                            local s = Synergy_GetBuffs()
+                            if s and s.skill_cd_pct then cd_pct = cd_pct + s.skill_cd_pct end
+                        end
+                        if cd_pct > 0 then cd = cd * (1 - math.min(0.8, cd_pct)) end
                         t.next_fire_time = now + cd
                     end
                     -- has_target=false：不推进 next_fire_time（CD 已到点，停在 ≤now 待机，下 tick 有目标即起手）

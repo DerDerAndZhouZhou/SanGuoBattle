@@ -355,7 +355,10 @@ end
 -- 实例化单位（调 BattleBridge.Battle_SpawnUnit 拿 handle）
 -- init_hp（卡片血量持久化 2026-05-22）：可选；传入则单位以该血量上场（clamp 到 1..max_hp），
 --   用于背包卡带残血重新上场；不传 = 满血（按 lv 倍率算）。
-function Unit_Spawn(npc_id, row, col, lv, init_hp)
+-- from_stash（批3 3c 2026-06-14，可选第6参，默认 false/nil）：仅「从背包部署」落子才为 true。
+--   true → spawn 末尾分发 Skill_OnDeploy（on_deploy 指挥战法只在背包部署瞬间触发；
+--   网格内移动/合成产物/商店直落 不传 = 不触发）。调用方 place_logic 按 source.kind 区分。
+function Unit_Spawn(npc_id, row, col, lv, init_hp, from_stash)
     lv = lv or 1
     local npc = Unit_GetNpcRow(npc_id)
     if npc == nil then
@@ -493,6 +496,10 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp)
     -- Task 2.8 羁绊：上场即扫描
     if Bond_CheckActivate then Bond_CheckActivate() end
     if Synergy_Recalc then Synergy_Recalc() end   -- Phase4 计数羁绊
+    -- 批3 3c (A.1)：从背包部署落子 → 分发 on_deploy 指挥战法（spawn 完成后才打 → 判定顺序最先满足）
+    if from_stash == true and Skill_OnDeploy ~= nil then
+        Skill_OnDeploy(handle, unit.skill_ids)
+    end
     return unit
 end
 
@@ -515,6 +522,9 @@ function Unit_Destroy(handle)
     -- P0 (2026-05-31)：技能接通 —— 注销调度器计时 + 清该单位 buff（防 handle 复用残留）
     if SkillActive_UnregisterUnit ~= nil then SkillActive_UnregisterUnit(handle) end
     if Buff_ClearByHandle ~= nil then Buff_ClearByHandle(handle) end
+    -- 批3 3c (A.1 step5)：清掉该单位「施加给别人」的永续 buff（on_deploy 光环 source_handle=本 handle）。
+    --   死亡/收回单点（Unit_RecallToStash 走 Unit_Destroy → 此处统一清，避免重复/漏）。与 Buff_ClearByHandle 职责互补。
+    if Buff_ClearBySourceHandle ~= nil then Buff_ClearBySourceHandle(handle) end
     if Battle_DestroyUnit ~= nil then
         Battle_DestroyUnit(handle)
     end
@@ -703,6 +713,11 @@ function Unit_TakeDamage(handle, dmg, is_crit, attacker_handle)
         dmg = dmg - absorbed
     end
     u.hp = math.max(0, u.hp - dmg)
+    -- 批3 3c (A.4)：受击且存活 → on_dmg_taken 保命战法（致死那击不触发，已经死了无意义救场）。
+    --   节流由 trigger_param cd 控（保命型必带 cd，防每击触发）。
+    if u.hp > 0 and Skill_OnDmgTaken ~= nil and u.handle ~= nil then
+        Skill_OnDmgTaken(u.handle)
+    end
     -- 同步 hp 条
     if Battle_SetEnemyHpBar ~= nil then
         Battle_SetEnemyHpBar(handle, u.hp / math.max(1, u.max_hp))

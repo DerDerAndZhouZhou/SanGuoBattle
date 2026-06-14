@@ -15,14 +15,14 @@
 Synergy_State = Synergy_State or {
     ready = false,
     defs  = nil,
-    buffs = { atk_pct = 0.0, hp_pct = 0.0, atk_spd_pct = 0.0 },
+    buffs = { atk_pct = 0.0, hp_pct = 0.0, atk_spd_pct = 0.0, skill_cd_pct = 0.0 },
 }
 
 -- ============ 初始化（main.lua 在 Bond_Init 后调一次）============
 
 function Synergy_Init()
     Synergy_State.defs = {}
-    Synergy_State.buffs = { atk_pct = 0.0, hp_pct = 0.0, atk_spd_pct = 0.0 }
+    Synergy_State.buffs = { atk_pct = 0.0, hp_pct = 0.0, atk_spd_pct = 0.0, skill_cd_pct = 0.0 }
     local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
     if Bridge == nil then
         Synergy_State.ready = true; print("[synergy] init skip: ConfigBridge 不可达"); return
@@ -73,24 +73,37 @@ function Synergy_Recalc()
             end
         end
     end
-    local atk, hp, spd = 0.0, 0.0, 0.0
-    local active = {}
+    -- 取高式聚合（v2 批3 切片3e 拍板#1）：同一 (tag_field, tag_value) 多档，
+    -- 只生效「满足的最高 break_n 那一档」，不叠加（骑4张→只 trait2 +0.16，不是 +0.08+0.16）。
+    -- 先按 (tag_field, tag_key) 分组，每组选 n>=break_n 中 break_n 最大的 def，只取它的 value。
+    local best = {}  -- key = tag_field.."#"..tostring(tag_key) → 满足的最高档 def
     for _, d in ipairs(Synergy_State.defs) do
         local pool = cnt[d.tag_field]
         local n = (pool and pool[d.tag_key]) or 0
         if n >= d.break_n then
-            active[#active + 1] = d.name
-            if     d.effect == "eAtkPct"    then atk = atk + d.value
-            elseif d.effect == "eHpPct"     then hp  = hp  + d.value
-            elseif d.effect == "eAtkSpdPct" then spd = spd + d.value
+            local gk = d.tag_field .. "#" .. tostring(d.tag_key)
+            local cur = best[gk]
+            if cur == nil or d.break_n > cur.break_n then
+                best[gk] = d
             end
         end
     end
-    Synergy_State.buffs.atk_pct     = atk
-    Synergy_State.buffs.hp_pct      = hp
-    Synergy_State.buffs.atk_spd_pct = spd
+    local atk, hp, spd, cd = 0.0, 0.0, 0.0, 0.0
+    local active = {}
+    for _, d in pairs(best) do
+        active[#active + 1] = d.name
+        if     d.effect == "eAtkPct"     then atk = atk + d.value
+        elseif d.effect == "eHpPct"      then hp  = hp  + d.value
+        elseif d.effect == "eAtkSpdPct"  then spd = spd + d.value
+        elseif d.effect == "eSkillCdPct" then cd  = cd  + d.value
+        end
+    end
+    Synergy_State.buffs.atk_pct      = atk
+    Synergy_State.buffs.hp_pct       = hp
+    Synergy_State.buffs.atk_spd_pct  = spd
+    Synergy_State.buffs.skill_cd_pct = cd
     if #active > 0 then
-        print(string.format("[synergy] active=%s atk_pct=%.2f", table.concat(active, "/"), atk))
+        print(string.format("[synergy] active=%s atk_pct=%.2f cd_pct=%.2f", table.concat(active, "/"), atk, cd))
     end
 end
 
@@ -99,7 +112,7 @@ end
 function Synergy_GetBuffs() return Synergy_State.buffs end
 
 function Synergy_ResetAll()
-    Synergy_State.buffs = { atk_pct = 0.0, hp_pct = 0.0, atk_spd_pct = 0.0 }
+    Synergy_State.buffs = { atk_pct = 0.0, hp_pct = 0.0, atk_spd_pct = 0.0, skill_cd_pct = 0.0 }
 end
 
 if Synergy_State._loaded ~= true then

@@ -248,7 +248,9 @@ function Place_ReplaceAll(row, col, source, intersected)
         if from_u ~= nil then spawn_hp = from_u.hp end
         if Unit_Destroy then Unit_Destroy(source.from_handle) end
     end
-    local new_u = Unit_Spawn and Unit_Spawn(source.id, row, col, source.lv or 1, spawn_hp) or nil
+    -- 批3 3c (A.1)：仅「从背包部署」(card_inventory/inventory) 触发 on_deploy；unit_field 移动/兜底重 spawn 不触发。
+    local from_stash = (source.kind == "card_inventory" or source.kind == "inventory")
+    local new_u = Unit_Spawn and Unit_Spawn(source.id, row, col, source.lv or 1, spawn_hp, from_stash) or nil
     if new_u == nil then
         print(string.format("[place] ReplaceAll fail: Unit_Spawn nil npc=%d (%d,%d)", source.id or -1, row, col))
         return false
@@ -290,7 +292,10 @@ function Place_Direct(row, col, source)
     end
 
     -- card_inventory：新 spawn
-    local new_u = Unit_Spawn and Unit_Spawn(source.id, row, col, source.lv or 1, spawn_hp) or nil
+    -- 批3 3c (A.1)：仅「从背包部署」(card_inventory/inventory) 传 from_stash=true 触发 on_deploy；
+    --   unit_field 删原+重 spawn 兜底是「网格内移动」语义 → 不传（不触发指挥战法）。
+    local from_stash = (source.kind == "card_inventory" or source.kind == "inventory")
+    local new_u = Unit_Spawn and Unit_Spawn(source.id, row, col, source.lv or 1, spawn_hp, from_stash) or nil
     if new_u == nil then
         print(string.format("[place] direct spawn fail npc=%d (%d,%d)", source.id, row, col))
         return false

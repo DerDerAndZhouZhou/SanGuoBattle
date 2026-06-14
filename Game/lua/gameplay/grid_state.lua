@@ -154,6 +154,12 @@ function GridState_DamageBase(side, dmg)
     if is_enemy then Base_State.right_hp = hp; maxhp = Base_State.right_max_hp
     else Base_State.left_hp = hp; maxhp = Base_State.left_max_hp end
 
+    -- 批3 无伤波次奖励数据源：己方基地实际掉血 → emit（wave_manager 订阅置本波掉血标志）。
+    -- 解耦：grid_state 不直接耦合 Wave_State，走现有 Event_Emit 基础设施。
+    if not is_enemy and Event_Emit ~= nil then
+        Event_Emit("OwnBaseDamaged", dmg)
+    end
+
     -- 事件（城墙 poll Base_State，不依赖此事件；emit 供未来订阅 + 飘字/反馈）
     if Event_Emit ~= nil then
         local rep_r = GridState_State.base_rows[1] or 5

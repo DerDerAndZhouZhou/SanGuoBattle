@@ -46,12 +46,52 @@ Buff_State = Buff_State or {
 -- @param rollback_fn function|nil 到期回滚（可为 nil — 仅 tick 用）
 -- @param tick_interval float (>0 表示周期 tick；0 表示纯 duration 类)
 -- @param source string 诊断标签
--- @return int 新 buff id；duration<=0 时返回 0（未挂）
-function Buff_Add(handle, effect_type, value, duration, rollback_fn, tick_interval, source)
+-- @param source_handle long|nil 施加者 handle（批3 C.2：on_deploy 永续光环按此清除；普通技能不传=nil）
+-- @return int 新 buff id；duration==0/nil 时返回 0（未挂）；同名归并命中时返回被刷新的旧 id
+-- 批3 C.1：duration<0 = 永续（end_time=math.huge，永不到期，由 Buff_ClearByHandle/BySourceHandle 显式清）。
+
+-- 硬控类 effect_type（控期内重复施加免叠，防控制链无限叠）：etStun(5)/etDisarm(6)/etRoot(7)/etSilence(8)
+function Buff_IsHardCC(effect_type)
+    return effect_type == 5 or effect_type == 6 or effect_type == 7 or effect_type == 8
+end
+
+function Buff_Add(handle, effect_type, value, duration, rollback_fn, tick_interval, source, source_handle)
     if handle == nil or handle == 0 then return 0 end
-    if duration == nil or duration <= 0 then return 0 end
+    -- 批3 C.1：允许 duration<0（永续）；仍拒 nil / 0（无意义的 0 时长 buff）
+    if duration == nil or duration == 0 then return 0 end
 
     local now = (Battle_GetGameTime and Battle_GetGameTime()) or 0
+
+    local list = Buff_State.by_handle[handle]
+    if list == nil then
+        list = {}
+        Buff_State.by_handle[handle] = list
+    end
+
+    -- 批3 B 规则2：同名归并（仅「临时数值/DOT/HOT buff」）。命中=刷新旧记录、不新增。
+    --   排除 etShield(12)：u.shield 是「加算池 + 每次独立 rollback 减 hp」，归并会丢掉新记录的 rollback → 残盾泄漏 → 必须各自并存。
+    --   排除 etDamageAmp(14)：多源取和(Buff_GetDamageAmp)，不归并。
+    --   排除永续(end_time=huge)：on_deploy 多源光环各自并存（黄盖+刘备攻速光环应叠加），临时 buff 也绝不并入永续记录（否则被吸成永续）。
+    --   硬控类(5/6/7/8)：控期内免叠 → 直接复用旧 id 不延时（防控制链）。
+    --   其余数值/DOT/HOT 同名：取高 value + 刷新时长 + 重置 _next_tick。
+    if duration > 0 and effect_type ~= 12 and effect_type ~= 14 then
+        for _, old in ipairs(list) do
+            if old.effect_type == effect_type and old.end_time ~= math.huge then
+                if Buff_IsHardCC(effect_type) then
+                    return old.id   -- 硬控免叠（不延长）
+                end
+                if (value or 0) > (old.value or 0) then old.value = value or 0 end
+                local new_end = now + duration
+                if new_end > old.end_time then old.end_time = new_end end
+                if (tick_interval or 0) > 0 then
+                    old.tick_interval = tick_interval
+                    old._next_tick = now + tick_interval
+                end
+                return old.id   -- 同名刷新，不新增记录
+            end
+        end
+    end
+
     local id = Buff_State.next_id
     Buff_State.next_id = id + 1
 
@@ -60,18 +100,14 @@ function Buff_Add(handle, effect_type, value, duration, rollback_fn, tick_interv
         handle        = handle,
         effect_type   = effect_type,
         value         = value or 0,
-        end_time      = now + duration,
+        end_time      = (duration < 0) and math.huge or (now + duration),
         tick_interval = tick_interval or 0,
         _next_tick    = now + (tick_interval or 0),
         rollback_fn   = rollback_fn,
         source        = source or '?',
+        source_handle = source_handle,   -- 批3 C.2
     }
 
-    local list = Buff_State.by_handle[handle]
-    if list == nil then
-        list = {}
-        Buff_State.by_handle[handle] = list
-    end
     table.insert(list, rec)
     return id
 end
@@ -136,6 +172,26 @@ function Buff_ClearByHandle(handle)
     Buff_State.by_handle[handle] = nil
 end
 
+-- 批3 C.3：on_deploy 永续光环清除——施加者阵亡/被收回时，清掉它施加给「所有别人」的 buff。
+-- 与 Buff_ClearByHandle 互补：后者清「该 handle 身上」的 buff；本函数清「该 handle 施加给别人」的 buff（按 source_handle 匹配）。
+-- 聚合读取式 buff（etBuffAtkSpd/etDamageAmp 无 rollback）：table.remove 后下次 Buff_Get* 自然少一条 = 光环立即消失。
+function Buff_ClearBySourceHandle(src_handle)
+    if src_handle == nil then return end
+    for handle, list in pairs(Buff_State.by_handle) do
+        local i = 1
+        while i <= #list do
+            local rec = list[i]
+            if rec.source_handle == src_handle then
+                if rec.rollback_fn ~= nil then pcall(rec.rollback_fn) end  -- 有 rollback 的（罕见，永续光环多为聚合式）跑一次还原
+                table.remove(list, i)
+            else
+                i = i + 1
+            end
+        end
+        if #list == 0 then Buff_State.by_handle[handle] = nil end
+    end
+end
+
 -- ============ 查询 ============
 
 function Buff_GetAll(handle)
@@ -152,8 +208,21 @@ function Buff_Has(handle, effect_type)
     return false
 end
 
+-- 批3 B 规则1：etDamageAmp 多源取和后的帽（GameConfig.damage_amp_cap，缺省 0.5 = 最多 ±50% 易伤/减伤）。缓存避免每次伤害结算查表。
+function Buff_DamageAmpCap()
+    if Buff_State._dmg_amp_cap ~= nil then return Buff_State._dmg_amp_cap end
+    local cap = 0.5
+    local Bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
+    if Bridge ~= nil and Row_GetFloat ~= nil then
+        local row = Bridge.GetTableInfo("GameConfig", "key", "damage_amp_cap")
+        if row ~= nil then cap = Row_GetFloat(row, "value", 0.5) end
+    end
+    Buff_State._dmg_amp_cap = cap
+    return cap
+end
+
 -- P1 (2026-06-01)：单位当前 etDamageAmp(14) 总和。>0 易伤(受伤↑) / <0 减伤(受伤↓)。多个叠加取和。
--- 由 Enemy_TakeDamage / Unit_TakeDamage 在伤害结算时调用。
+-- 批3 B 规则1：取和后 clamp ±damage_amp_cap。由 Enemy_TakeDamage / Unit_TakeDamage 在伤害结算时调用。
 function Buff_GetDamageAmp(handle)
     local list = Buff_State.by_handle[handle]
     if list == nil then return 0 end
@@ -161,6 +230,8 @@ function Buff_GetDamageAmp(handle)
     for _, rec in ipairs(list) do
         if rec.effect_type == 14 then sum = sum + (rec.value or 0) end
     end
+    local cap = Buff_DamageAmpCap()
+    if sum > cap then sum = cap elseif sum < -cap then sum = -cap end
     return sum
 end
 
@@ -192,6 +263,7 @@ function Buff_Clear()
     Buff_State.by_handle = {}
     Buff_State.next_id = 1
     Buff_State._paused = false
+    Buff_State._dmg_amp_cap = nil   -- 批3：清缓存，下局/reload 重读 GameConfig
 end
 
 -- 启动期由 main.lua 调一次 Buff_Clear 重置状态（防 domain reload 残留）
