@@ -1,0 +1,12 @@
+<Config>
+    <!-- 战斗模块脚本（显式定序·无文件夹扫描兜底）。Script File = Game 根相对路径。作用域段：GameClient(当前唯一)。 -->
+    <GameClient>
+        <Script File="modules/battle/attack_logic.lua"/>
+        <Script File="modules/battle/battle_manager.lua"/>
+        <Script File="modules/battle/bot_manager.lua"/>
+        <Script File="modules/battle/camp_manager.lua"/>
+        <Script File="modules/battle/damage_stats_manager.lua"/>
+        <Script File="modules/battle/enemy_manager.lua"/>
+        <Script File="modules/battle/wave_manager.lua"/>
+    </GameClient>
+</Config>

@@ -1,6 +1,0 @@
-<Modules>
-    <!-- 业务模块（main.lua 加载，文件加载顺序由文件系统字母序决定）。
-         注：文件加载只是定义全局函数，不执行依赖。各模块 Init() 调用顺序由 main.lua 控制。 -->
-    <Module Name="managers"/>
-    <Module Name="gameplay"/>
-</Modules>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI 主题色表（命名色）。面板里 color="primary" 等名字 → 这里的值。
+     改这一处即换肤；编辑器可读它做色板预设。非命名值仍可直接写 #RRGGBB(AA)。 -->
+<Theme>
+  <Color name="primary"  value="#2E7D32FF"/>  <!-- 主色·绿 -->
+  <Color name="danger"   value="#B5302BFF"/>  <!-- 危险·红 -->
+  <Color name="info"     value="#2E5FB0FF"/>  <!-- 信息·蓝 -->
+  <Color name="accent"   value="#FFE08CFF"/>  <!-- 强调·金 -->
+  <Color name="panel_bg" value="#1E2838F2"/>  <!-- 面板底 -->
+  <Color name="mask"     value="#00000099"/>  <!-- 遮罩 -->
+  <Color name="text"     value="#FFFFFFFF"/>  <!-- 正文白 -->
+  <Color name="text_dim" value="#FFFFFF99"/>  <!-- 次要文字 -->
+</Theme>

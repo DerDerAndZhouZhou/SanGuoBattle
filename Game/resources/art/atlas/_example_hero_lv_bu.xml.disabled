@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  HeroDefense atlas XML 示例 (v1, 2026-05-29)
+
+  本文件 .disabled 后缀 = 启动期不会被扫到（仅作格式参考）。
+  实际启用：把对应 atlas PNG 出好后，去掉 .disabled 后缀，并把 texture attr 指向真 png。
+
+  -- 格式说明 --
+  <Atlas>
+    name      atlas 标识（仅日志/调试用）
+    texture   atlas 图片相对路径（相对 Game/）；ResourceHost 用 ReadBytes 加载
+    width     atlas 图片像素宽（参考用，不参与切片）
+    height    atlas 图片像素高（参考用，不参与切片）
+
+  <Frame>
+    key       这一帧对应的 LoadSprite(relPath) 调用值（含 "resources/art/" 前缀 + ".png" 后缀；
+              务必与业务代码调用的 path 一字不差）
+    x, y      子矩形在 atlas 上的左上角坐标（**从顶部起算**，TexturePacker 默认；
+              ResourceHost 加载时自动翻转到 Unity Rect 的"从底部起算"）
+    w, h      子矩形宽高
+    pivot_x   X 锚点 0=左 1=右（默认 0.5 居中）
+    pivot_y   Y 锚点 0=底 1=顶（默认 0.5 中；项目角色用 0 脚底锚定）
+
+  -- key 约定 --
+  与 LoadSprite(relPath) 完全一致：
+    业务调 LoadSprite("resources/art/hero/lv_bu_idle_0.png")
+    → atlas key = "resources/art/hero/lv_bu_idle_0.png"
+
+  -- 占位双轨 --
+  如果某 key 在 atlas 中没找到，ResourceHost 自动兜底走单 PNG 路径
+  （Game/art/hero/lv_bu_idle_0.png 单文件）。两种路径**并存零冲突**。
+-->
+<Atlas name="hero_lv_bu" texture="resources/art/atlas/hero_lv_bu.png" width="2048" height="2048">
+
+  <!-- idle 6 帧 -->
+  <Frame key="resources/art/hero/lv_bu_idle_0.png"  x="0"    y="0"    w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_idle_1.png"  x="256"  y="0"    w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_idle_2.png"  x="512"  y="0"    w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_idle_3.png"  x="768"  y="0"    w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_idle_4.png"  x="1024" y="0"    w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_idle_5.png"  x="1280" y="0"    w="256" h="384" pivot_x="0.5" pivot_y="0" />
+
+  <!-- walk 8 帧 -->
+  <Frame key="resources/art/hero/lv_bu_walk_0.png"  x="0"    y="384"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_walk_1.png"  x="256"  y="384"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_walk_2.png"  x="512"  y="384"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_walk_3.png"  x="768"  y="384"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_walk_4.png"  x="1024" y="384"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_walk_5.png"  x="1280" y="384"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_walk_6.png"  x="1536" y="384"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_walk_7.png"  x="1792" y="384"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+
+  <!-- attack 8 帧 -->
+  <Frame key="resources/art/hero/lv_bu_attack_0.png"  x="0"    y="768"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <Frame key="resources/art/hero/lv_bu_attack_1.png"  x="256"  y="768"  w="256" h="384" pivot_x="0.5" pivot_y="0" />
+  <!-- ... 余下省略 ... -->
+
+</Atlas>

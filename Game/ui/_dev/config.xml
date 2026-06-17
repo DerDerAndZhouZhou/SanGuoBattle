@@ -1,0 +1,9 @@
+<Config>
+    <!-- demo 夹具脚本（非生产·显式·无扫描兜底）。release 可注释 ui/modulelist.xml 里的 ui/_dev 整行裁掉。GameClient 作用域。 -->
+    <GameClient>
+        <Script File="ui/_dev/wnd_controls.lua"/>
+        <Script File="ui/_dev/wnd_demo.lua"/>
+        <Script File="ui/_dev/wnd_dynlist.lua"/>
+        <Script File="ui/_dev/wnd_inherit.lua"/>
+    </GameClient>
+</Config>

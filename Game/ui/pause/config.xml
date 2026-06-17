@@ -1,0 +1,6 @@
+<Config>
+    <!-- 暂停面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
+    <GameClient>
+        <Script File="ui/pause/wnd_pause.lua"/>
+    </GameClient>
+</Config>

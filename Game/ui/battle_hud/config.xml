@@ -1,0 +1,6 @@
+<Config>
+    <!-- 战斗 HUD 面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
+    <GameClient>
+        <Script File="ui/battle_hud/wnd_battle_hud.lua"/>
+    </GameClient>
+</Config>

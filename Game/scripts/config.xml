@@ -1,0 +1,13 @@
+<Config>
+    <!-- 框架层脚本按依赖序显式加载（class 先于其余；此序 = 历史已验证的字母序）。
+         作用域段：当前仅 GameClient（唯一作用域）；未来 GameServer / GameCenter 等可加同名段。
+         Script File = Game 根相对路径。打包时按 active scope 收录；运行时加载器读本段定序。2026-06-17 五层重组 v3。 -->
+    <GameClient>
+        <Script File="scripts/class.lua"/>
+        <Script File="scripts/config_row.lua"/>
+        <Script File="scripts/enum_def.lua"/>
+        <Script File="scripts/event.lua"/>
+        <Script File="scripts/timer.lua"/>
+        <Script File="scripts/save/profile.lua"/>
+    </GameClient>
+</Config>

@@ -1,0 +1,7 @@
+<Config>
+    <!-- 单位模块脚本（显式定序·无文件夹扫描兜底）。Script File = Game 根相对路径。作用域段：GameClient(当前唯一)。 -->
+    <GameClient>
+        <Script File="modules/unit/unit_inspect.lua"/>
+        <Script File="modules/unit/unit_logic.lua"/>
+    </GameClient>
+</Config>

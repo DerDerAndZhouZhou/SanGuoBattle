@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 单位详情面板（热更 UI · 迁移自 C# UnitDetailController）。逻辑 lua/ui/wnd_unit_detail.lua。
+     轻点场上单位 → Battle_SetInspectTarget(unit_inspect.lua) 广播 "InspectTargetChanged" → 本面板渲染；
+     关闭/双击收回 → Battle_ClearInspectTarget → 广播 nil → 本面板隐藏。非模态信息卡（原 C# 无遮罩），屏幕正中。
+     坐标用新模型(point/relativePoint/offset/width-heightMode)，stats 因需上下不对称内边距走 legacy anchor+margin。 -->
+<Image name="wnd_unit_detail" point="center" relativePoint="center" widthMode="abs" width="320" heightMode="abs" height="420" color="#14120DE0">
+  <Text name="name" point="top-center" relativePoint="top-center" widthMode="percent" width="100" heightMode="abs" height="40" offsetY="-8" text="" fontSize="22" color="#FFE68CFF" align="center" />
+  <Image name="portrait" point="top-center" relativePoint="top-center" widthMode="abs" width="180" heightMode="abs" height="180" offsetY="-52" preserveAspect="true" color="#FFFFFFFF" />
+  <Text name="stats" anchor="stretch" margin="16,240,16,52" text="" fontSize="17" color="#EBEBD9FF" align="top-left" />
+  <Button name="btn_close" point="bottom-center" relativePoint="bottom-center" widthMode="abs" width="160" heightMode="abs" height="38" offsetY="8" color="#59381AF2" onClick="WndUnitDetail_OnClose">
+    <Text name="label" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="关闭" fontSize="18" color="#FFF2B3FF" align="center" />
+  </Button>
+  <Scripts>
+    <Script event="OnLoad" fn="WndUnitDetail_OnLoad" />
+  </Scripts>
+</Image>

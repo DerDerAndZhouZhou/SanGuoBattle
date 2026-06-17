@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 阶段1 控件集 demo：Edit / CheckBox / List(ScrollRect) / Image fill 进度条。 -->
+<Panel name="wnd_controls">
+  <Image name="mask" anchor="stretch" margin="0,0,0,0" color="#00000099"/>
+  <Image name="card" anchor="center" pos="0,0" size="720,560" color="#1E2838F2">
+    <Text name="title" anchor="top-center" pos="0,-34" size="680,48"
+          text="阶段1 控件集 demo" fontSize="34" color="#FFE08C" align="center"/>
+
+    <!-- 进度填充条：底 + Filled 前景 + 居中标签 -->
+    <Image name="bar_bg"   anchor="top-center" pos="0,-96" size="600,28" color="#000000AA"/>
+    <Image name="bar_fill" anchor="top-center" pos="0,-96" size="600,28" color="#3AA0FFFF" fill="0.65" fillMethod="horizontal"/>
+    <Text  name="bar_label" anchor="top-center" pos="0,-96" size="600,28" text="Image fill 进度 65%" fontSize="18" color="#FFFFFF" align="center"/>
+
+    <!-- Edit 输入框（InputField） -->
+    <Edit name="input" anchor="top-center" pos="0,-150" size="600,52"
+          placeholder="点这里输入，回车提交 →" fontSize="24" color="#FFFFFF18" textColor="#FFFFFF" onChange="WndCtrl_OnInput"/>
+
+    <!-- CheckBox（Toggle）+ 嵌套标签 -->
+    <CheckBox name="chk" anchor="top-left" pos="60,-218" size="420,40" box="36" checked="true" onChange="WndCtrl_OnToggle">
+      <Text name="lbl" anchor="stretch" margin="52,0,0,0" text="启用音效（点击切换）" fontSize="24" color="#FFFFFF" align="left"/>
+    </CheckBox>
+
+    <!-- List 滚动列表（VerticalLayoutGroup 自动排布 + 超视口可滚动） -->
+    <List name="list" anchor="bottom-center" pos="0,22" size="600,236" color="#00000055" spacing="6" padding="8,8,8,8">
+      <Image name="row1" size="0,40" color="#33415566"><Text name="t" anchor="stretch" margin="12,0,12,0" text="列表项 1（List = ScrollRect + 自动布局）" fontSize="20" color="#FFFFFF" align="left"/></Image>
+      <Image name="row2" size="0,40" color="#33415566"><Text name="t" anchor="stretch" margin="12,0,12,0" text="列表项 2" fontSize="20" color="#FFFFFF" align="left"/></Image>
+      <Image name="row3" size="0,40" color="#33415566"><Text name="t" anchor="stretch" margin="12,0,12,0" text="列表项 3" fontSize="20" color="#FFFFFF" align="left"/></Image>
+      <Image name="row4" size="0,40" color="#33415566"><Text name="t" anchor="stretch" margin="12,0,12,0" text="列表项 4" fontSize="20" color="#FFFFFF" align="left"/></Image>
+      <Image name="row5" size="0,40" color="#33415566"><Text name="t" anchor="stretch" margin="12,0,12,0" text="列表项 5" fontSize="20" color="#FFFFFF" align="left"/></Image>
+      <Image name="row6" size="0,40" color="#33415566"><Text name="t" anchor="stretch" margin="12,0,12,0" text="列表项 6" fontSize="20" color="#FFFFFF" align="left"/></Image>
+      <Image name="row7" size="0,40" color="#33415566"><Text name="t" anchor="stretch" margin="12,0,12,0" text="列表项 7（超出视口，可上下滚动）" fontSize="20" color="#FFFFFF" align="left"/></Image>
+      <Image name="row8" size="0,40" color="#33415566"><Text name="t" anchor="stretch" margin="12,0,12,0" text="列表项 8" fontSize="20" color="#FFFFFF" align="left"/></Image>
+    </List>
+
+    <Button name="btn_close" anchor="top-right" pos="-12,-12" size="56,56" color="#B5302BFF" onClick="WndCtrl_OnClose">
+      <Text name="label" anchor="stretch" text="X" fontSize="34" color="#FFFFFF" align="center"/>
+    </Button>
+  </Image>
+
+  <Scripts><Script event="OnLoad" fn="WndCtrl_OnLoad"/></Scripts>
+</Panel>

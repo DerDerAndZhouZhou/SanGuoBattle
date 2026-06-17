@@ -1,0 +1,6 @@
+<Config>
+    <!-- 技能卡面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
+    <GameClient>
+        <Script File="ui/skill_card/wnd_skill_card.lua"/>
+    </GameClient>
+</Config>

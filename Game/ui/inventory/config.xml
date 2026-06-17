@@ -1,0 +1,6 @@
+<Config>
+    <!-- 库存面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
+    <GameClient>
+        <Script File="ui/inventory/wnd_inventory.lua"/>
+    </GameClient>
+</Config>

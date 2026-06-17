@@ -1,0 +1,6 @@
+<Config>
+    <!-- 主菜单面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
+    <GameClient>
+        <Script File="ui/main_menu/wnd_main_menu.lua"/>
+    </GameClient>
+</Config>

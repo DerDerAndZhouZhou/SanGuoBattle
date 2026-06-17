@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 热更 UI 系统 demo 面板（XML→UGUI 运行时构建）。新定位模型（BHQSL 式·显式）：
+     point=自身锚点 / relativeTo=相对窗口(parent) / relativePoint=相对锚点 / offsetX,offsetY=像素偏移(Y 上)；
+     widthMode/heightMode = abs(绝对像素) | percent(占父窗口百分比) ，width/height=对应值。
+     改本文件后游戏端 UI_ReloadPanel("wnd_demo") 即热重载，无需重打包。 -->
+<Panel name="wnd_demo" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100">
+  <!-- 半透明全屏遮罩底（占满父=面板） -->
+  <Image name="mask" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" color="#00000099" />
+  <!-- 居中卡片（绝对像素 640×460） -->
+  <Image name="card" point="center" relativePoint="center" widthMode="abs" width="640" heightMode="abs" height="460" offsetX="0" offsetY="0" color="#222C3CF2">
+    <Text name="title" point="top-center" relativePoint="top-center" widthMode="abs" width="600" heightMode="abs" height="56" offsetX="0" offsetY="-44" text="热更 UI Demo" fontSize="40" color="#FF0000FF" align="center" />
+    <Text name="hint" point="center" relativePoint="center" widthMode="abs" width="560" heightMode="abs" height="160" offsetX="0" offsetY="30" text="本面板由 Game/ui/wnd_demo.xml\n运行时构建（XML→UGUI）" fontSize="28" color="#FFFFFF" align="center" />
+    <!-- 右上关闭按钮（含嵌套子 Text） -->
+    <Button name="btn_close" point="top-right" relativePoint="top-right" widthMode="abs" width="64" heightMode="abs" height="64" offsetX="-16" offsetY="-16" color="#B5302BFF" onClick="WndDemo_OnClose">
+      <Text name="label" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="X" fontSize="40" color="#FFFFFF" align="center" />
+    </Button>
+    <!-- 底部「确定」按钮 → 触发热重载 -->
+    <Button name="btn_ok" point="bottom-center" relativePoint="bottom-center" widthMode="abs" width="240" heightMode="abs" height="72" offsetX="0" offsetY="48" color="#2E7D32FF" onClick="WndDemo_OnOk">
+      <Text name="label" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="点我热重载" fontSize="30" color="#FFFFFF" align="center" />
+    </Button>
+  </Image>
+  <Scripts>
+    <Script event="OnLoad" fn="WndDemo_OnLoad" />
+  </Scripts>
+</Panel>

@@ -1,0 +1,109 @@
+======================================================================
+ gameplay_mode.tab — 字段与改法说明
+ 自动生成 2026-06-14 · 源 gameplay_mode.tab · 编码 utf-8 · 共 14 列 4 行数据
+ 注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
+======================================================================
+
+【列结构 / 含义 / 改法】
+ #1  id
+      类型: int
+      默认: 0
+      含义: 模式ID
+      改法: 整数(如 100)
+      示例: 1
+ #2  name
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 名称
+      改法: 文本(勿含 Tab / 换行)
+      示例: 快速通关
+ #3  draw_count
+      类型: int
+      默认: 5
+      含义: 抽卡张数
+      改法: 整数(如 100)
+      示例: 10
+ #4  monster_hp_mul
+      类型: float
+      默认: 1.0
+      含义: 怪HP乘子
+      改法: 小数(如 1.5)
+      示例: 0.85
+ #5  monster_count_mul
+      类型: float
+      默认: 1.0
+      含义: 怪数量乘子
+      改法: 小数(如 1.5)
+      示例: 1.0
+ #6  monster_speed_mul
+      类型: float
+      默认: 1.0
+      含义: 怪速度乘子
+      改法: 小数(如 1.5)
+      示例: 1.0
+ #7  gold_drop_mul
+      类型: float
+      默认: 1.0
+      含义: 金币掉落乘子
+      改法: 小数(如 1.5)
+      示例: 1.2
+ #8  elite_rate
+      类型: float
+      默认: 0.0
+      含义: 精英率
+      改法: 小数(如 1.5)
+      示例: 0.05
+ #9  refresh_cost
+      类型: int
+      默认: 15
+      含义: 刷新费用
+      改法: 整数(如 100)
+      示例: 7
+ #10 refreshable_in_battle
+      类型: bool
+      默认: false
+      含义: 局内可刷新
+      改法: true / false
+      示例: false
+ #11 in_battle_refresh_add_n
+      类型: int
+      默认: 0
+      含义: 局内刷新加卡数
+      改法: 整数(如 100)
+      示例: 0
+ #12 repeatable
+      类型: bool
+      默认: false
+      含义: 可重打
+      改法: true / false
+      示例: true
+ #13 time_ranking
+      类型: bool
+      默认: false
+      含义: 时间排行
+      改法: true / false
+      示例: false
+ #14 cell_visual_style
+      类型: string
+      默认: transparent
+      含义: 格子视觉样式
+      改法: 文本(勿含 Tab / 换行)
+      示例: transparent
+
+===== 以下为迁移注释 / 人工笔记: 重跑脚本不会覆盖本行以下内容 =====
+
+【表头说明 (原 .tab 顶部 # 注释)】
+  # gameplay_mode.txt - 玩法模式表（T195/T196 设计 / 2026-05-21）
+  # 模式 1：快速通关 — 全格解锁 / 抽 10 张 / 怪血量低 / 金币奖励高 / 可重打
+  # 模式 2：PVE 竞技 — preset 解锁 / 抽 5 张 / 怪血量高 / 局内可加 3 卡 / 时间排行 / 单通
+  # 模式 3：组队 PVE — 同 mode 2 + 联机（网络功能延后）
+  # 模式 4：PVP — 同 mode 2 + 对抗（网络功能延后）
+  #
+  # grid_unlock_mode: full=所有 cell 初始解锁；preset=按 grid.txt init_unlocked_cells；config=按 level 自定义
+  # refreshable_in_battle: 是否允许局内通过按钮再抽 N 张（mode 2 用，不洗背包，append in_battle_refresh_add_n 张）
+  # cell_visual_style (T202): transparent=cell 全透明（mode 1 普通，看不到格子）；unlocked_shown=unlocked cell alpha=0.35 显出，unlocking 中 alpha 0→0.35 线性渐变
+
+【表内设计注释 (原 .tab 数据区 # 注释, 按原顺序)】
+  (无)
+
+【人工笔记】(可在此手写补充, 重跑脚本不会删除)

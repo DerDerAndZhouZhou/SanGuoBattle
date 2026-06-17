@@ -1,0 +1,11 @@
+<Config>
+    <!-- 核心模块脚本（显式定序·无文件夹扫描兜底）。Script File = Game 根相对路径。作用域段：GameClient(当前唯一)。 -->
+    <GameClient>
+        <Script File="modules/core/feedback_manager.lua"/>
+        <Script File="modules/core/gameplay_mode_manager.lua"/>
+        <Script File="modules/core/metric_collector.lua"/>
+        <Script File="modules/core/rogue_manager.lua"/>
+        <Script File="modules/core/script_formula.lua"/>
+        <Script File="modules/core/task_manager.lua"/>
+    </GameClient>
+</Config>

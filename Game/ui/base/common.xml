@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 阶段1b 公共控件模板库（跨面板复用）。根 = <Templates>，每个直接子元素按 name 注册为模板。
+     面板里用 <Tag InheritFrom="模板名" name="实例名" ...差量属性...> 实例化 + 覆盖（≈ Prefab Variant）。
+     深层子节点按 name 覆盖：实例内嵌同 name 子节点 → 合并到模板对应子节点。 -->
+<Templates>
+  <!-- 主按钮：绿底 + 居中白字 label。实例可覆盖 size/color/onClick + label 文本。 -->
+  <Button name="btn_primary" size="240,72" color="#2E7D32FF">
+    <Text name="label" anchor="stretch" text="按钮" fontSize="30" color="#FFFFFF" align="center"/>
+  </Button>
+
+  <!-- 列表行：深底 + 左侧图标 + 文本。实例可覆盖 label 文本 / icon 色。 -->
+  <Image name="row_item" size="0,56" color="#33415566">
+    <Image name="icon" anchor="left" pos="12,0" size="40,40" color="#FFC85088"/>
+    <Text name="label" anchor="stretch" margin="64,0,12,0" text="行" fontSize="22" color="#FFFFFF" align="left"/>
+  </Image>
+</Templates>

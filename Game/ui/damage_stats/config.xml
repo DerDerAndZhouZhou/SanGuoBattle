@@ -1,0 +1,6 @@
+<Config>
+    <!-- 伤害统计面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
+    <GameClient>
+        <Script File="ui/damage_stats/wnd_damage_stats.lua"/>
+    </GameClient>
+</Config>

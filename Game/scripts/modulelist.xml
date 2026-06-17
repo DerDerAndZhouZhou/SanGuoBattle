@@ -1,0 +1,6 @@
+<Modules>
+    <!-- 框架/通用架构层（scripts 层·C# 在 main.lua 之前加载·≈BHQSL scripts/）。
+         Name = Game 根相对路径 → 该目录有 config.xml 则按其作用域段显式定序加载，否则递归字母序扫描。
+         2026-06-17 五层重组 v3。 -->
+    <Module Name="scripts"/>   <!-- class/event/timer/config_row/enum_def + save/profile（见 scripts/config.xml 定序） -->
+</Modules>

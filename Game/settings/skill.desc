@@ -1,0 +1,101 @@
+======================================================================
+ skill.tab — 字段与改法说明
+ 自动生成 2026-06-14 · 源 skill.tab · 编码 utf-8 · 共 13 列 77 行数据
+ 注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
+======================================================================
+
+【列结构 / 含义 / 改法】
+ #1  id
+      类型: int
+      默认: 0
+      含义: 技能ID
+      改法: 整数(如 100)
+      示例: 130
+ #2  name
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 技能名
+      改法: 文本(勿含 Tab / 换行)
+      示例: 烽火预警
+ #3  rarity
+      类型: Enum_RARITY
+      默认: rRare
+      含义: 稀有度
+      改法: 填枚举名之一: rNone / rCommon / rRare / rEpic / rLegend / rMythic  (定义见 Enum.tab 的 RARITY 段)
+      示例: rRare
+ #4  trigger
+      类型: string
+      默认: passive
+      含义: 触发条件
+      改法: 文本(勿含 Tab / 换行)
+      示例: passive
+ #5  trigger_param
+      类型: json
+      默认: {}
+      含义: 触发参数(json)
+      改法: JSON 串: 对象 {"k":v} 或数组 [[..]] ; 含逗号会被 WPS 自动加引号包裹, 解析仍 OK
+      示例: {}
+ #6  cast_anim
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 施法动画
+      改法: 文本(勿含 Tab / 换行)
+      示例: (无)
+ #7  cast_vfx
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 起手特效key
+      改法: 文本(勿含 Tab / 换行)
+      示例: vfx_beacon_aura
+ #8  aim_type
+      类型: Enum_TARGET_TYPE
+      默认: ttSelf
+      含义: 目标决策
+      改法: 填枚举名之一: ttSelf / ttAroundCenter / ttNearestEnemy / ttTrackingEnemy / ttAreaAtEnemy / ttLineToEnemy / ttAllEnemies / ttRandomEnemies / ttLowestHpAlly / ttAllAllies  (定义见 Enum.tab 的 TARGET_TYPE 段)
+      示例: ttAllAllies
+ #9  projectile_key
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 投掷物key
+      改法: 文本(勿含 Tab / 换行)
+      示例: (无)
+ #10 effect_ids
+      类型: int[]
+      默认: []
+      含义: 子技能ID数组
+      改法: 逗号分隔整数(如 1,2,3)
+      示例: []
+ #11 desc
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 说明
+      改法: 文本(勿含 Tab / 换行)
+      示例: 烽火台：周围 4 格敌人减速 20%
+ #12 unlock_level
+      类型: int
+      默认: 1
+      含义: 顶层技能激活等级(caster.lv>=此值才可释放;红将第3槽用)
+      改法: 整数(如 100)
+      示例: 1
+ #13 cast_time
+      类型: float
+      默认: 0.4
+      含义: 施法前摇秒数;蓝紫0.3/橙0.5/红0.8(批2按品质填);施法态内不普攻不移动不可拖拽
+      改法: 小数(如 1.5)
+      示例: 0.4
+
+===== 以下为迁移注释 / 人工笔记: 重跑脚本不会覆盖本行以下内容 =====
+
+【表头说明 (原 .tab 顶部 # 注释)】
+  # skill.txt - 技能表（武将专属三国主题，T232 4 字成语化重命名）
+  # effect_json 标准字段：dmg_mul / dmg_add / heal_mul / freeze_sec / poison_dps / stun_sec / shield_hp / aoe_radius
+  # trigger: passive / on_attack / on_kill / active(主动) / on_dmg_taken
+  # target: self / nearest_enemy / all_enemy_in_range / all_ally_in_range / lowest_hp_ally
+  # Task 2.7 新增列：castable=1 表示玩家可手动释放的技能卡（写入 skill_card_manager）；
+  #                  cast_target=tNone/tCell/tEnemy（Enum_CAST_TARGET）— 目标选择模式
+  # T232：所有 name 改为 3-4 字成语化（保留 id + owner_npc_id + effect_json + 引用全不动）
+
+【表内设计注释 (原 .tab 数据区 # 注释, 按原顺序)】
+  # ===== Task 2.7 玩家可释放技能卡（castable=1）=====
+
+【人工笔记】(可在此手写补充, 重跑脚本不会删除)

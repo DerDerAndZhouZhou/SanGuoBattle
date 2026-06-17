@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 阶段1c 命名色 demo：color 全部用 theme.xml 里的名字，验证主题色解析。 -->
+<Panel name="wnd_theme">
+  <Image name="mask" anchor="stretch" margin="0,0,0,0" color="mask"/>
+  <Image name="card" anchor="center" pos="0,0" size="520,360" color="panel_bg">
+    <Text name="title" anchor="top-center" pos="0,-30" size="480,48" text="命名色主题 demo" fontSize="32" color="accent" align="center"/>
+    <Button name="ok"   anchor="center" pos="0,40"  size="240,68" color="primary"><Text name="label" anchor="stretch" text="primary 绿" fontSize="28" color="text" align="center"/></Button>
+    <Button name="no"   anchor="center" pos="0,-40" size="240,68" color="danger"><Text name="label" anchor="stretch" text="danger 红" fontSize="28" color="text" align="center"/></Button>
+    <Text name="tip" anchor="bottom-center" pos="0,24" size="480,40" text="标题=accent 金 / 底=panel_bg" fontSize="20" color="text_dim" align="center"/>
+  </Image>
+</Panel>

@@ -1,0 +1,216 @@
+======================================================================
+ npc.tab — 字段与改法说明
+ 自动生成 2026-06-14 · 源 npc.tab · 编码 utf-8 · 共 31 列 57 行数据
+ 注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
+======================================================================
+
+【列结构 / 含义 / 改法】
+ #1  id
+      类型: int
+      默认: (空 → 该类型硬默认)
+      含义: 单位ID
+      改法: 整数(如 100)
+      示例: 130
+ #2  name
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 单位名
+      改法: 文本(勿含 Tab / 换行)
+      示例: 诸葛亮
+ #3  type
+      类型: Enum_UNIT_TYPE
+      默认: (空 → 该类型硬默认)
+      含义: 单位类型
+      改法: 填枚举名之一: utSoldier / utHero / utBuilding / utEquipment  (定义见 Enum.tab 的 UNIT_TYPE 段)
+      示例: utHero
+ #4  unit_kind
+      类型: Enum_UNIT_KIND
+      默认: (空 → 该类型硬默认)
+      含义: 单位种类
+      改法: 填枚举名之一: uSoldier / uHero / uBuilding / uEquipment  (定义见 Enum.tab 的 UNIT_KIND 段)
+      示例: uHero
+ #5  rarity
+      类型: Enum_RARITY
+      默认: (空 → 该类型硬默认)
+      含义: 稀有度
+      改法: 填枚举名之一: rNone / rCommon / rRare / rEpic / rLegend / rMythic  (定义见 Enum.tab 的 RARITY 段)
+      示例: rMythic
+ #6  max_lv
+      类型: int
+      默认: (空 → 该类型硬默认)
+      含义: 最大等级
+      改法: 整数(如 100)
+      示例: 3
+ #7  hp
+      类型: int
+      默认: (空 → 该类型硬默认)
+      含义: HP
+      改法: 整数(如 100)
+      示例: 294
+ #8  atk
+      类型: int
+      默认: (空 → 该类型硬默认)
+      含义: 攻击力
+      改法: 整数(如 100)
+      示例: 101
+ #9  atk_speed
+      类型: float
+      默认: (空 → 该类型硬默认)
+      含义: 攻速
+      改法: 小数(如 1.5)
+      示例: 0.85
+ #10 atk_mode
+      类型: Enum_ATTACK_MODE
+      默认: (空 → 该类型硬默认)
+      含义: 攻击模式
+      改法: 填枚举名之一: amMelee / amRanged / amMix  (定义见 Enum.tab 的 ATTACK_MODE 段)
+      示例: amRanged
+ #11 atk_type
+      类型: Enum_ATTACK_TYPE
+      默认: (空 → 该类型硬默认)
+      含义: 攻击类型
+      改法: 填枚举名之一: atPhysical / atMagic / atMix  (定义见 Enum.tab 的 ATTACK_TYPE 段)
+      示例: atMagic
+ #12 atk_shape
+      类型: Enum_ATK_SHAPE
+      默认: asPoint
+      含义: 攻击形状
+      改法: 填枚举名之一: asPoint / asArea / asLine / asAround  (定义见 Enum.tab 的 ATK_SHAPE 段)
+      示例: asPoint
+ #13 atk_shape_param
+      类型: int
+      默认: 1
+      含义: 形状参数(N/S/W)
+      改法: 整数(如 100)
+      示例: 1
+ #14 element
+      类型: int[]
+      默认: (空 → 该类型硬默认)
+      含义: 元素
+      改法: 逗号分隔整数(如 1,2,3)
+      示例: 5
+ #15 crit_rate
+      类型: float
+      默认: (空 → 该类型硬默认)
+      含义: 暴击率
+      改法: 小数(如 1.5)
+      示例: 0.12
+ #16 armor_pierce
+      类型: float
+      默认: (空 → 该类型硬默认)
+      含义: 破甲
+      改法: 小数(如 1.5)
+      示例: 0.5
+ #17 sprite_key
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 精灵资源键
+      改法: 文本(勿含 Tab / 换行)
+      示例: hero/zhu_ge_liang_lv1
+ #18 anim_type
+      类型: Enum_ANIM_TYPE
+      默认: atFrame
+      含义: 动画类型(atFrame序列帧/atSpine骨骼)
+      改法: 填枚举名之一: atFrame / atSpine  (定义见 Enum.tab 的 ANIM_TYPE 段)
+      示例: atFrame
+ #19 state_seq
+      类型: json
+      默认: {}
+      含义: 状态序列JSON
+      改法: JSON 串: 对象 {"k":v} 或数组 [[..]] ; 含逗号会被 WPS 自动加引号包裹, 解析仍 OK
+      示例: {"idle":"zgl_idle","attack":"zgl_attack","die":"zgl_die"}
+ #20 attr_ids
+      类型: int[]
+      默认: (空 → 该类型硬默认)
+      含义: 属性ID列表
+      改法: 逗号分隔整数(如 1,2,3)
+      示例: 25,26,27
+ #21 skill_ids
+      类型: int[]
+      默认: (空 → 该类型硬默认)
+      含义: 技能ID列表
+      改法: 逗号分隔整数(如 1,2,3)
+      示例: 310,311,312
+ #22 occupy_id
+      类型: int
+      默认: (空 → 该类型硬默认)
+      含义: 占位形状ID
+      改法: 整数(如 100)
+      示例: 2
+ #23 faction
+      类型: string
+      默认: []
+      含义: 阵营
+      改法: 文本(勿含 Tab / 换行)
+      示例: shu
+ #24 movable
+      类型: bool
+      默认: true
+      含义: 可移动(false=放置后固定)
+      改法: true / false
+      示例: true
+ #25 role
+      类型: string
+      默认: -
+      含义: 定位(坦克/战士/法师/射手)
+      改法: 文本(勿含 Tab / 换行)
+      示例: 法师
+ #26 atk_range
+      类型: int
+      默认: 1
+      含义: 射程(格)
+      改法: 整数(如 100)
+      示例: 5
+ #27 troop_type
+      类型: Enum_TROOP_TYPE
+      默认: ttNone
+      含义: 擅长兵种标签(Phase2填;仅计数羁绊不做相克)
+      改法: 填枚举名之一: ttNone / ttShield / ttSpear / ttBow / ttCavalry  (定义见 Enum.tab 的 TROOP_TYPE 段)
+      示例: ttBow
+ #28 is_engineer
+      类型: bool
+      默认: false
+      含义: 是否工兵(合成钥匙,块2.5.3;true仅142)
+      改法: true / false
+      示例: false
+ #29 vs_building
+      类型: float
+      默认: 1.0
+      含义: 对建筑/基地伤害乘子(块2.1 R5)
+      改法: 小数(如 1.5)
+      示例: (无)
+ #30 atk_hit_pct
+      类型: float
+      默认: 0.5
+      含义: 普攻出手点=attack动画时长×此值(0~1);近战=结算帧,远程=发射帧;美术排帧出手画在40%~60%
+      改法: 小数(如 1.5)
+      示例: 0.5
+ #31 move_speed
+      类型: float
+      默认: 1.5
+      含义: 场上单位移动速度(格/秒);器械填0.3投石/1.0连弩/0.6冲车;武将默认1.5;作废全局unit_move_speed
+      改法: 小数(如 1.5)
+      示例: 1.5
+
+===== 以下为迁移注释 / 人工笔记: 重跑脚本不会覆盖本行以下内容 =====
+
+【表头说明 (原 .tab 顶部 # 注释)】
+  # npc.txt - 单位表（v4 加 4 列 image_prompt/image_prompt_en/attire_keywords/signature_color，T232 武将体系设计）
+  # 6 兵种（ID 1-6）+ 32 武将（ID 100-132）+ 12 建筑（ID 200-211）
+  # 数值线性倍率：兵 1.0/1.8/3.2(HP) + 1.0/1.6/2.5(ATK) | 武将 max_lv=5 同 planner-numbers §2.2
+  # faction ∈ {neutral, shu, wei, wu, qun}
+  # combat_power ≈ HP × ATK × ATK_SPD（参考 planner-numbers §2.1）
+  # occupy_id: 1=1x1 / 2=2x2 / 3=2x1_h / 4=1x2_v / 5=1x3 / 6=2x3 / 7=3x1（详 occupy.txt）
+  # related_units: json，[{"npc_id":N,"skill_id":M}]
+  # v4 新增：image_prompt(中文 LLM 生图 prompt) / image_prompt_en(英文) / attire_keywords(服饰短关键词) / signature_color(代表色)
+  # 兵种/建筑/中立单位的 4 列填 "-" 占位
+
+【表内设计注释 (原 .tab 数据区 # 注释, 按原顺序)】
+  # ===== 40 武将（utHero, max_lv=3, 正金字塔 红4/橙8/紫12/蓝16）— Phase2 roster 重做 =====
+  # ----- 红 rMythic 4 -----
+  # ----- 橙 rLegend 8 -----
+  # ----- 紫 rEpic 12 -----
+  # ----- 蓝 rRare 16 -----
+  # ===== 12 建筑（utBuilding，保留不动）=====
+
+【人工笔记】(可在此手写补充, 重跑脚本不会删除)

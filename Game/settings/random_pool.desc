@@ -1,0 +1,141 @@
+======================================================================
+ random_pool.tab — 字段与改法说明
+ 自动生成 2026-06-14 · 源 random_pool.tab · 编码 utf-8 · 共 12 列 42 行数据
+ 注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
+======================================================================
+
+【列结构 / 含义 / 改法】
+ #1  pool_id
+      类型: int
+      默认: 0
+      含义: ��ID
+      改法: 整数(如 100)
+      示例: 1002
+ #2  entry_id
+      类型: int
+      默认: 0
+      含义: ��Ŀ���
+      改法: 整数(如 100)
+      示例: 2
+ #3  generate_type
+      类型: Enum_GENERATE_TYPE
+      默认: gtHeroById
+      含义: ��������
+      改法: 填枚举名之一: gtHeroById / gtHeroByRarity / gtHeroFromSet / gtSoldier / gtBuilding / gtBuff / gtSkillCard / gtGold / gtDiamond / gtExp  (定义见 Enum.tab 的 GENERATE_TYPE 段)
+      示例: gtBuilding
+ #4  gen_id
+      类型: int
+      默认: 0
+      含义: ����ָ��ID
+      改法: 整数(如 100)
+      示例: 0
+ #5  gen_id_set
+      类型: int[]
+      默认: (空 → 该类型硬默认)
+      含义: ����ID��
+      改法: 逗号分隔整数(如 1,2,3)
+      示例: "200,206,210"
+ #6  gen_rarity
+      类型: Enum_RARITY
+      默认: rNone
+      含义: ����ϡ�ж�
+      改法: 填枚举名之一: rNone / rCommon / rRare / rEpic / rLegend / rMythic  (定义见 Enum.tab 的 RARITY 段)
+      示例: rNone
+ #7  gen_amount
+      类型: int
+      默认: 0
+      含义: �̶���ֵ��
+      改法: 整数(如 100)
+      示例: 0
+ #8  gen_amount_min
+      类型: int
+      默认: 0
+      含义: ��ֵ����
+      改法: 整数(如 100)
+      示例: 0
+ #9  gen_amount_max
+      类型: int
+      默认: 0
+      含义: ��ֵ����
+      改法: 整数(如 100)
+      示例: 0
+ #10 gen_level
+      类型: int
+      默认: 1
+      含义: �����ȼ�
+      改法: 整数(如 100)
+      示例: 1
+ #11 weight
+      类型: int
+      默认: 0
+      含义: Ȩ��
+      改法: 整数(如 100)
+      示例: 70
+ #12 formula_list
+      类型: json
+      默认: {}
+      含义: �ſع�ʽ�б�
+      改法: JSON 串: 对象 {"k":v} 或数组 [[..]] ; 含逗号会被 WPS 自动加引号包裹, 解析仍 OK
+      示例: {}
+
+===== 以下为迁移注释 / 人工笔记: 重跑脚本不会覆盖本行以下内容 =====
+
+【表头说明 (原 .tab 顶部 # 注释)】
+  # random_pool.txt - 统一随机池表（合成 1001 / 刷新 1002 / 等级奖励 1003）
+  # 设计文档：Docs/plans/2026-05-16-unified-pool-system.md 架构师 §1.1（Round 14 规格修订）
+  # 一行 = 一个候选条目。抽池时跑 formula_list（多公式 AND，空 {} = 恒真兜底），全 true 的条目按 weight 归一化加权采样 1 个。
+  # generate_type 见 Enum.txt GENERATE_TYPE；gen_* 列描述产出物。
+  # formula_list（json 列）：[[公式ID,参数1,参数2,参数3],...] 整数嵌套数组。子项固定 4 元素，公式用不到的参数填 0。
+  # 数据行：可选列留空（fallback 默认值行）；comment 注释行无说明列填 - 占位。
+  # --- 公式 ID 速查（见 script_formula.txt）：1 AlwaysTrue / 2 HasEngineer / 3 NoEngineer / 4 InputLvPair /
+  #     5 InputLvSumIn / 6 InputUnitKindPair / 7 InputUnitKindHas / 8 CampLevelGte / 9 CampLevelEq /
+  #     10 HasBuff / 11 HasAnyBuff / 12 ChapterIs / 13 NotHasBuff / 14 InputLvCondition / 15 EngineerSynth ---
+  #
+  # === 1001 合成池（权重稀释模型，非互斥）===
+  #  顶层 3006 分支：legend 条目挂 [10,3006,0,0](HasBuff)；其余全挂 [13,3006,0,0](NotHasBuff)。
+  #  Part 1 武将条目：不判工兵 → 工兵在不在都在候选；挂 [14,lv档,0,0](InputLvCondition) + [8,营地档,0,0]。
+  #  Part 2 建筑条目：判工兵 → [15,eng_lv档,other卡,0](EngineerSynth)；weight 高，工兵参与时稀释武将。
+  #  组合系条目：Part 1 内特定兵种组合 → 专属武将系，多挂 [6,npcA,npcB,0](InputUnitKindPair)。
+  # === 1002 刷新池 ===
+  #  基础项 formula_list={} 恒真；武将项挂 [8,营地档,0,0](CampLevelGte)；buff 特定条目挂 [10,buff_id,0,0]。
+  # === 1003 等级奖励池 ===
+  #  主 levelup 池；章节专属挂 [12,章节,0,0](ChapterIs)；营地档差异 = 同奖励多条目 + 不同 [8,档,0,0] + 不同 weight。
+
+【表内设计注释 (原 .tab 数据区 # 注释, 按原顺序)】
+  # ===== 1001 合成池 — 顶层 3006 分支（赵子龙模式，选了 3006 只出 rLegend 武将）=====
+  # ===== 1001 合成池 — Part 1 武将（不判工兵，工兵参与时被建筑权重稀释）=====
+  # rRare 基础武将：InputLvCondition=1（任意 lv）+ 营地档≥1
+  # rEpic：InputLvCondition=2（lv_sum>=4）+ 营地档≥2
+  # rLegend：InputLvCondition=3（lv_sum>=5）+ 营地档≥3
+  # rMythic：InputLvCondition=4（双 3 级）+ 营地档≥4
+  # ===== 1001 合成池 — Part 1 组合系（特定兵种组合 → 专属武将系，多挂 InputUnitKindPair）=====
+  # 枪+刀盾(1+2) → 近战物理系（关张系 100,101,120,121）
+  # 枪+弓(1+3) → 远程混合系（黄忠马超系 105,104,125,126）
+  # 枪+术(1+5) → 法物混合系（周瑜系 106,107,123,124）
+  # 刀盾+弓(2+3) → 近远配系（太史慈系 102,116,121,122）
+  # 刀盾+谋(2+6) → 坦克辅助系（赵云系 102,113,117,129）
+  # 弓+术(3+5) → 远程法系（诸葛亮系 130,106,123,125）
+  # ===== 1001 合成池 — Part 2 建筑（判工兵，工兵参与时高权重稀释武将）=====
+  # 工兵 lv 不限 + 另一卡不限 → 基础建筑（箭楼/火油桶/望楼）
+  # 工兵 lv2 + 另一卡不限 → 中阶建筑（投石车/烽火台/木牛流马/风火轮）
+  # 工兵 lv3 + 另一卡不限 → 高阶建筑（神兵营/谋士台/连弩车/阵眼石/水寨）
+  # 工兵 lv 不限 + 另一卡为术士(5) → 法术系建筑（火油桶/烽火台/谋士台）
+  # ===== 1002 刷新池 — 基础项（恒出，formula_list={}）=====
+  # [Phase2 停用·兵种卡已删] 1002	1	gtSoldier	0	"1,2,3,4,5,6"	rNone	0	0	0	1	600	{}
+  # ===== 1002 刷新池 — 营地等级解锁武将（CampLevelGte）=====
+  # [Phase4-D 停用·红卡只合成] 1002	7	gtHeroByRarity	0		rMythic	0	0	0	1	5	"[[8,5,0,0]]"
+  # ===== 1002 刷新池 — 营地等级解锁高级建筑（CampLevelGte）=====
+  # ===== 1002 刷新池 — buff 特定条目（持有通关奖励 buff 时追加候选，HasBuff）=====
+  # 持 buff 2002（刷新成本-3金）→ 追加稀有建筑权重
+  # 持 buff 3006（赵子龙模式）→ 刷新池追加 rLegend 武将
+  # 持 buff 3008（瞬间获得橙卡）→ 刷新池追加指定 rLegend 关羽
+  # ===== 1003 等级奖励池 — 主 levelup 池 =====
+  # ===== 1003 等级奖励池 — 营地等级差异（同奖励多条目 + 不同 CampLevelGte 门控 + 不同 weight）=====
+  # buff 2001 全场暴击：营地越高权重越高（原 camp_lv_modifier 软门控的离散化表达）
+  # buff 3001 全场冰冻：营地≥2 才进池，营地≥3 追加权重
+  # 武将 100 关羽：营地≥3 才进池（高营地稀有奖励）
+  # ===== 1003 等级奖励池 — 章节专属（ChapterIs）=====
+  # ===== 1004 商店池（Phase4-D / Phase6-A 营帐上限3级:档1-3 平滑重分布）：营帐档 CampLevelEq × 稀有度，红将不产，weight=‰ =====
+  # 蓝单调降 72→42→18% / 紫 28→43→47% / 橙 0→15→35%（档3 橙35%=E 橙阀目标；已无 camp4/5 entries）
+
+【人工笔记】(可在此手写补充, 重跑脚本不会删除)

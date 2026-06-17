@@ -1,0 +1,71 @@
+======================================================================
+ Enum.tab — 字段与改法说明
+ 自动生成 2026-06-14 · 源 Enum.tab · 编码 utf-8 · 共 3 列 145 行数据
+ 注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
+======================================================================
+
+【列结构 / 含义 / 改法】
+ #1  EnumType
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 枚举类型
+      改法: 文本(勿含 Tab / 换行)
+      示例: BATTLE_PHASE
+ #2  EnumName
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 枚举名
+      改法: 文本(勿含 Tab / 换行)
+      示例: bpInit
+ #3  EnumValue
+      类型: int
+      默认: (空 → 该类型硬默认)
+      含义: 枚举值
+      改法: 整数(如 100)
+      示例: 0
+
+===== 以下为迁移注释 / 人工笔记: 重跑脚本不会覆盖本行以下内容 =====
+
+【表头说明 (原 .tab 顶部 # 注释)】
+  # Enum.txt - 全局枚举定义（v3 扩展 + 7 新枚举）
+  # 格式：EnumType / EnumName / EnumValue
+  # 加载顺序：本表必须最先加载（EnumRegistry.InjectToLua 前），Enum_XXX 字段类型会自动转 int
+  # 注入 Lua 全局表：EnumType[EnumName] = EnumValue
+
+【表内设计注释 (原 .tab 数据区 # 注释, 按原顺序)】
+  # ===== BATTLE_PHASE 对局阶段 =====
+  # ===== UNIT_TYPE 单位类型 =====
+  # ===== UNIT_KIND 单位类型（与 UNIT_TYPE 数值对齐，同步双列）=====
+  # ===== ATTACK_MODE 攻击方式 =====
+  # ===== ATTACK_TYPE 攻击类型 =====
+  # ===== ELEMENT 元素（7+1）=====
+  # ===== RARITY 稀有度（v3 +rMythic）=====
+  # ===== MONSTER_TYPE 怪物类型（v3 扩展）=====
+  # ===== REWARD_TYPE 奖励类型 =====
+  # ===== CARD_TYPE 卡片类型 =====
+  # ===== DRAG_CELL_STATE 拖拽 cell 4 态 =====
+  # ===== OCCUPY_ANCHOR 占位锚点 =====
+  # ===== v3 新增：WAVE_TYPE 波次类型 =====
+  # ===== v3 新增：BANNER_COLOR 横幅颜色 =====
+  # ===== v3 新增：CHAPTER_THEME 章节主题 =====
+  # ===== v3 新增：LANE_TYPE Lane 类型 =====
+  # ===== v3 新增：LANE_PREF Lane 偏好 =====
+  # ===== v3 新增：ATK_TARGET 攻击目标优先级 =====
+  # ===== 2026-05-21 新增：ATK_SHAPE 攻击范围类型 =====
+  # asPoint  单点: 距离内最近 N 个目标受伤害（N=atk_shape_param）
+  # asArea   区域: 距离内最近 1 目标为中心 S×S 正方形内所有怪受伤害（S=atk_shape_param）
+  # asLine   通道: 自身到最远射程矩形长，W 宽为通道（W=atk_shape_param）
+  # asAround 范围: 自身为中心 S×S 正方形内所有怪受伤害（S=atk_shape_param，atk_range 字段无意义）
+  # ===== Task 2.8 新增：BOND_EFFECT 羁绊效果类型 =====
+  # ===== Task 2.8 新增：BOND_SCOPE 羁绊作用范围 =====
+  # ===== Task 2.7 新增：CAST_TARGET 技能卡释放目标 =====
+  # ===== 统一随机池新增：GENERATE_TYPE 产出物类型（random_pool.txt 用）=====
+  # ===== P1.3 新增：SKILL_EFFECT 13 基础技能效果（skill-system-architecture.md §2.3）=====
+  # ===== P1.3 新增：TARGET_TYPE 目标决策（10 种）— 决定落点/作用对象筛选 =====
+  # 现 CAST_TARGET 保留给玩家手放卡用；TARGET_TYPE 给技能 + 子技能用
+  # ===== 2026-05-29 (Q1) 新增：ANIM_TYPE 动画类型（npc.tab.anim_type 列）=====
+  # atFrame 序列帧动画（默认，逐张 PNG 切播）
+  # atSpine Spine 骨骼动画（数据驱动，需 spine-unity SDK 集成；目前 stub 状态 fallback 到 frame）
+  # ===== 2026-06-01 (Phase1) 新增：TROOP_TYPE 擅长兵种标签（npc.tab.troop_type；不做格子相克，仅计数羁绊）=====
+
+【人工笔记】(可在此手写补充, 重跑脚本不会删除)

@@ -1,0 +1,51 @@
+======================================================================
+ element_resist.tab — 字段与改法说明
+ 自动生成 2026-06-14 · 源 element_resist.tab · 编码 utf-8 · 共 4 列 48 行数据
+ 注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
+======================================================================
+
+【列结构 / 含义 / 改法】
+ #1  attacker_element
+      类型: Enum_ELEMENT
+      默认: elNone
+      含义: 攻击方元素
+      改法: 填枚举名之一: elNone / elWater / elFire / elWind / elEarth / elThunder / elElectric / elPoison / elPhysical  (定义见 Enum.tab 的 ELEMENT 段)
+      示例: elWater
+ #2  defender_element
+      类型: Enum_ELEMENT
+      默认: elNone
+      含义: 防御方元素
+      改法: 填枚举名之一: elNone / elWater / elFire / elWind / elEarth / elThunder / elElectric / elPoison / elPhysical  (定义见 Enum.tab 的 ELEMENT 段)
+      示例: elFire
+ #3  multiplier
+      类型: float
+      默认: 1.0
+      含义: 倍率
+      改法: 小数(如 1.5)
+      示例: 1.5
+ #4  note
+      类型: string
+      默认: (空 → 该类型硬默认)
+      含义: 说明
+      改法: 文本(勿含 Tab / 换行)
+      示例: 水克火
+
+===== 以下为迁移注释 / 人工笔记: 重跑脚本不会覆盖本行以下内容 =====
+
+【表头说明 (原 .tab 顶部 # 注释)】
+  # element_resist.txt - 7 元素克制矩阵（49 行）
+  # 5 元素循环克制：水→火→风→土→雷→水（克制 ×1.5 / 被克 ×0.7 / 同等 ×1.0）
+  # 电对水 ×1.3，其他元素同等 ×1.0
+  # 毒附加 5% HP DOT 5s（特殊处理，矩阵中标 1.0 表示无直接倍率，由 attack_logic 加 DOT）
+  # elNone 对任意 = 1.0（无元素，物理或建筑攻击）
+
+【表内设计注释 (原 .tab 数据区 # 注释, 按原顺序)】
+  # ===== 水（克火 被电）=====
+  # ===== 火（克风 被水）=====
+  # ===== 风（克土 被火）=====
+  # ===== 土（克雷 被风）=====
+  # ===== 雷（克水 被土）=====
+  # ===== 电（独立对水 1.3）=====
+  # ===== 毒（独立 + DOT 5% HP/5s）=====
+
+【人工笔记】(可在此手写补充, 重跑脚本不会删除)

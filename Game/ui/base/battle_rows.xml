@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 对局列表行模板（热更 UI · 迁移用）。被 HDUIXmlHost 启动期扫入 builder（ui/templates/*.xml）。
+     UI_CreateFromTemplate(list, "<name>", "<inst>") 实例化到 List 内容容器；List 的 VLG 强制行宽=内容宽、行高取 size.y。 -->
+<Templates>
+
+  <!-- 伤害统计行：左名称（弹性宽）+ 右伤害（定宽 180）。单行定高 32。 -->
+  <Image name="dmg_row" size="600,32" color="#38301FE6">
+    <Text name="rowname" anchor="stretch" margin="10,0,200,0" text="" fontSize="16" color="#FFF2BFFF" align="left" />
+    <Text name="rowdmg" anchor="right" pos="-10,0" size="180,32" text="" fontSize="15" color="#FF994DFF" align="right" />
+  </Image>
+
+  <!-- 伤害统计空提示 -->
+  <Text name="dmg_empty" size="600,60" text="暂无伤害记录" fontSize="18" color="#B3B3A6FF" align="center" />
+
+  <!-- 增益项：名称（顶部单行）+ 描述（下方 wrap，定高约 2 行）。定高 78（描述过长会溢出，buff 描述一般短）。 -->
+  <Image name="buff_entry" size="560,78" color="#38301FE6">
+    <Text name="bname" anchor="stretch-top" pos="0,-6" size="0,24" margin="10,0,10,0" text="" fontSize="19" color="#FFF2BFFF" align="left" />
+    <Text name="bdesc" anchor="stretch" margin="10,34,10,6" text="" fontSize="15" color="#D1D1BDFF" align="top-left" wrap="true" />
+  </Image>
+
+  <!-- 增益空提示 -->
+  <Text name="buff_empty" size="560,60" text="本局还未获得任何增益" fontSize="18" color="#B3B3A6FF" align="center" />
+
+  <!-- 结算奖励行：居中文本 + 右侧隐藏的「领取」「翻倍」按钮（task 行才显，由 wnd_battle_result.lua 控制）。定高 44。 -->
+  <Image name="reward_row" size="548,44" color="#00000000">
+    <Text name="rlabel" anchor="stretch" margin="8,0,8,0" text="" fontSize="28" color="#FFF2D9FF" align="center" />
+    <Button name="btn_claim" anchor="right" pos="-96,0" size="84,38" color="#528047FF" onClick="WndResult_OnTaskClaim" visible="false">
+      <Text name="lbl" anchor="stretch" text="领取" fontSize="20" color="#FFFFFFFF" align="center" />
+    </Button>
+    <Button name="btn_double" anchor="right" pos="-6,0" size="84,38" color="#DBA633FF" onClick="WndResult_OnTaskDouble" visible="false">
+      <Text name="lbl" anchor="stretch" text="翻倍" fontSize="20" color="#FFFFFFFF" align="center" />
+    </Button>
+  </Image>
+
+  <!-- 库存卡（左竖条 vertical List 行）：根=slot 底图(=拖拽源·UI_AttachDragSource 运行时挂 DragInputBridge)，
+       立绘(留底 22 给名) + 名(底) + lv角标(右上) + 定位标签(左上,默隐) + 售价(右中,默隐)。size.y=132=List 行高。 -->
+  <Image name="inv_card" size="198,132" color="#2E241CA6">
+    <Image name="portrait" anchor="stretch" margin="4,4,4,22" preserveAspect="true" />
+    <Text name="cname" anchor="stretch-bottom" pos="0,0" size="0,20" text="" fontSize="15" color="#FFFFFFFF" align="center" />
+    <Text name="lvbadge" anchor="top-right" pos="-2,-2" size="44,18" text="" fontSize="13" color="#FFF266FF" align="top-right" />
+    <Image name="roletag" anchor="top-left" pos="2,-2" size="40,18" color="#666666EB" visible="false">
+      <Text name="roletxt" anchor="stretch" text="" fontSize="13" color="#FFFFFFFF" align="center" />
+    </Image>
+    <Image name="sellbg" anchor="right" pos="-1,6" size="34,46" color="#D19E1FEB" visible="false">
+      <Text name="selltxt" anchor="stretch" text="" fontSize="13" color="#000000FF" align="center" />
+    </Image>
+  </Image>
+
+  <!-- 商场卡（顶部带 horizontal List 行）：根=Button(点击买·onClick→Shop_OnCardClick·GO 键反查 idx)，
+       立绘 + 名(顶) + 售价条(底)。size.x=150=List 列宽。 -->
+  <Button name="shop_card" size="150,200" color="#2E241CBF" onClick="Shop_OnCardClick">
+    <Image name="pic" anchor="stretch" margin="6,24,6,30" preserveAspect="true" />
+    <Text name="sname" anchor="stretch-top" pos="0,0" size="0,22" text="" fontSize="15" color="#FFFFFFFF" align="center" />
+    <Image name="buybg" anchor="stretch-bottom" pos="0,0" size="0,26" color="#D9A626E6">
+      <Text name="buytxt" anchor="stretch" text="" fontSize="15" color="#000000FF" align="center" />
+    </Image>
+  </Button>
+
+</Templates>

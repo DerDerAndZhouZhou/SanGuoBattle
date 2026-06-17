@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 阶段1b InheritFrom 模板 demo：实例化 common.xml 的 btn_primary / row_item 模板 + 差量覆盖。 -->
+<Panel name="wnd_inherit">
+  <Image name="mask" anchor="stretch" margin="0,0,0,0" color="#00000099"/>
+  <Image name="card" anchor="center" pos="0,0" size="700,540" color="#1E2838F2">
+    <Text name="title" anchor="top-center" pos="0,-32" size="660,46" text="阶段1b InheritFrom 模板" fontSize="32" color="#FFE08C" align="center"/>
+
+    <!-- btn_primary 模板 × 3，差量覆盖：a=纯模板默认 / b=覆盖颜色 / c=覆盖尺寸+色+字号+文本 -->
+    <Button InheritFrom="btn_primary" name="btn_a" anchor="top-center" pos="0,-96" onClick="WndInherit_OnClick">
+      <Text name="label" text="确定（绿·模板默认）"/>
+    </Button>
+    <Button InheritFrom="btn_primary" name="btn_b" anchor="top-center" pos="0,-180" color="#B5302BFF" onClick="WndInherit_OnClick">
+      <Text name="label" text="取消（覆盖成红）"/>
+    </Button>
+    <Button InheritFrom="btn_primary" name="btn_c" anchor="top-center" pos="0,-264" size="380,72" color="#2E5FB0FF" onClick="WndInherit_OnClick">
+      <Text name="label" text="覆盖 尺寸+色+字号" fontSize="26"/>
+    </Button>
+
+    <!-- row_item 模板 × 3，覆盖 label 文本；r2 额外覆盖深层 icon 颜色（验证多级差量覆盖） -->
+    <List name="list" anchor="bottom-center" pos="0,18" size="640,150" color="#00000055" spacing="6" padding="8,8,8,8">
+      <Image InheritFrom="row_item" name="r1"><Text name="label" text="模板行 1（仅覆盖 label）"/></Image>
+      <Image InheritFrom="row_item" name="r2"><Text name="label" text="模板行 2（并覆盖 icon 蓝）"/><Image name="icon" color="#50C8FFEE"/></Image>
+      <Image InheritFrom="row_item" name="r3"><Text name="label" text="模板行 3"/></Image>
+    </List>
+
+    <Button name="btn_close" anchor="top-right" pos="-12,-12" size="56,56" color="#B5302BFF" onClick="WndInherit_OnClose">
+      <Text name="label" anchor="stretch" text="X" fontSize="34" color="#FFFFFF" align="center"/>
+    </Button>
+  </Image>
+
+  <Scripts><Script event="OnLoad" fn="WndInherit_OnLoad"/></Scripts>
+</Panel>

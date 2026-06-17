@@ -1,0 +1,9 @@
+# HeroDefense 库只跟踪 Game / Build / ArtResource / uieditor，其余全忽略。
+# （HeroDefenseEngine = 另一独立库；游戏正式包不入库、直接上平台；
+#   Docs/Tools/.claude/findings/progress/task_plan 等开发件不入库）
+/*
+!/.gitignore
+!/Game
+!/Build
+!/ArtResource
+!/uieditor

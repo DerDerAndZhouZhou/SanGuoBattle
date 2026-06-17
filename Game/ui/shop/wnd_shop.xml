@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 商场顶部带（热更 UI · 迁移自 C# ShopController v7）。逻辑 lua/ui/wnd_shop.lua。
+     顶部带(左让出背包 210·右 8·顶贴屏幕·高 230)：标题 + 金币 + 刷新 + horizontal List(shop_card 8 卡) + toast。
+     默认收起，由 HUD 右侧栏「商店」键 Shop_Toggle 切显隐。shop_band raycast 挡（拖场上单位入商场回收守卫）；根 Panel 不挡。
+     由 "BattleHudShown" 事件控制根显隐 + 注册 Battle_SetShopRef(band)。 -->
+<Panel name="wnd_shop" anchor="stretch" margin="0,0,0,0">
+
+  <Image name="shop_band" anchor="stretch-top" pos="0,0" size="0,230" margin="210,0,8,0" color="#1A1424EB" visible="false">
+    <Text name="shop_title" anchor="top-left" pos="8,-4" size="80,24" text="商场" fontSize="18" color="#FFE080FF" align="left" />
+    <Text name="gold" anchor="top-left" pos="96,-4" size="220,24" text="金币: 0" fontSize="18" color="#FFD94CFF" align="left" />
+    <Button name="btn_refresh" anchor="right" pos="-12,0" size="104,48" color="#D9A633F2" onClick="Shop_OnRefresh">
+      <Text name="lbl" anchor="stretch" text="刷新" fontSize="18" color="#FFFFFFFF" align="center" />
+    </Button>
+    <List name="shop_list" anchor="center" pos="-40,-10" size="1270,200" direction="horizontal" spacing="10" padding="0,0,0,0" color="#00000000" />
+    <Text name="toast" anchor="bottom" pos="0,4" size="420,30" text="" fontSize="22" color="#FF8C73FF" align="center" visible="false" />
+  </Image>
+
+  <Scripts>
+    <Script event="OnLoad" fn="Shop_OnLoad" />
+  </Scripts>
+</Panel>

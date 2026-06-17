@@ -1,0 +1,68 @@
+======================================================================
+ trait_synergy.tab — 字段与改法说明
+ 自动生成 2026-06-14 · 源 trait_synergy.tab · 编码 utf-8 · 共 8 列 8 行数据
+ 注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
+======================================================================
+
+【列结构 / 含义 / 改法】
+ #1  trait_id
+      类型: int
+      默认: 0
+      含义: 羁绊ID
+      改法: 整数(如 100)
+      示例: 1
+ #2  name
+      类型: string
+      默认: -
+      含义: 名称
+      改法: 文本(勿含 Tab / 换行)
+      示例: 骑阵·锋
+ #3  tag_field
+      类型: string
+      默认: faction
+      含义: 计数列
+      改法: 文本(勿含 Tab / 换行)
+      示例: troop_type
+ #4  tag_value
+      类型: string
+      默认: shu
+      含义: 目标值
+      改法: 文本(勿含 Tab / 换行)
+      示例: ttCavalry
+ #5  break_n
+      类型: int
+      默认: 3
+      含义: 触发数
+      改法: 整数(如 100)
+      示例: 2
+ #6  effect
+      类型: string
+      默认: eAtkPct
+      含义: 效果
+      改法: 文本(勿含 Tab / 换行)
+      示例: eAtkPct
+ #7  value
+      类型: float
+      默认: 0
+      含义: 数值
+      改法: 小数(如 1.5)
+      示例: 0.08
+ #8  note
+      类型: string
+      默认: -
+      含义: 说明
+      改法: 文本(勿含 Tab / 换行)
+      示例: 骑2张+8%攻
+
+===== 以下为迁移注释 / 人工笔记: 重跑脚本不会覆盖本行以下内容 =====
+
+【表头说明 (原 .tab 顶部 # 注释)】
+  # trait_synergy.tab - 计数式羁绊（凑够 N 个同标签 → 全队 buff）。round2 §2.5 / FINAL Q5。
+  # tag_field: 读 npc 哪个列计数(faction/troop_type)；tag_value: 该列目标值；break_n: 凑够几个触发。
+  # effect/value: 全队增益（复用 bond 的 effect 语义，字符串名 Phase4 synergy_manager 映射落地）。
+  # 消费端 Phase4（synergy_manager 扫场上 + Unit_Spawn 后注入）；本表 Phase1 先建 schema + 数据。
+
+【表内设计注释 (原 .tab 数据区 # 注释, 按原顺序)】
+  (无)
+
+【人工笔记】(可在此手写补充, 重跑脚本不会删除)

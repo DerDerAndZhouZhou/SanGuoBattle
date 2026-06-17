@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 阶段2c 动态列表 demo：List 留空，Lua 在 OnLoad 用数据驱动 UI_CreateFromTemplate 填行。
+     这是迁移真实面板（库存/商店/伤害统计）的核心生产模式。色名走 theme.xml。 -->
+<Panel name="wnd_dynlist">
+  <Image name="mask" anchor="stretch" margin="0,0,0,0" color="mask"/>
+  <Image name="card" anchor="center" pos="0,0" size="640,520" color="panel_bg">
+    <Text name="title" anchor="top-center" pos="0,-28" size="600,44" text="动态列表（Lua 数据驱动填充）" fontSize="28" color="accent" align="center"/>
+    <List name="list" anchor="center" pos="0,-6" size="600,360" color="#00000055" spacing="6" padding="8,8,8,8"/>
+    <Button name="btn_refresh" anchor="bottom-center" pos="0,22" size="260,62" color="info" onClick="WndDyn_OnRefresh">
+      <Text name="label" anchor="stretch" text="重新随机填充" fontSize="26" color="text" align="center"/>
+    </Button>
+    <Button name="btn_close" anchor="top-right" pos="-12,-12" size="52,52" color="danger" onClick="WndDyn_OnClose">
+      <Text name="label" anchor="stretch" text="X" fontSize="32" color="text" align="center"/>
+    </Button>
+  </Image>
+  <Scripts><Script event="OnLoad" fn="WndDyn_OnLoad"/></Scripts>
+</Panel>
