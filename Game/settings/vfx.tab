@@ -39,3 +39,13 @@ cast_charge	聚气蓄力	vfx/cast_charge	0.6	false	200	target
 cast_team_aura	全队增益光环	vfx/cast_team_aura	0.8	false	200	target
 cast_summon_circle	召唤法阵	vfx/cast_summon_circle	0.8	false	200	target
 cast_burst	大招爆气	vfx/cast_burst	0.8	false	240	target
+hit_fire	火焰灼击	vfx/hit_fire	0.25	false	192	target
+hit_ice	寒冰碎击	vfx/hit_ice	0.25	false	192	target
+hit_thunder	雷电炸击	vfx/hit_thunder	0.20	false	193	target
+area_phys_slash	群斩冲击	vfx/area_phys_slash	0.50	false	200	cell
+area_fire	火海	vfx/area_fire	1.20	false	220	cell
+area_ice	冰封领域	vfx/area_ice	1.00	false	215	cell
+area_thunder	雷暴	vfx/area_thunder	0.60	false	220	cell
+vuln_mark	易伤红纹	vfx/vuln_mark	0.0	true	205	target
+ground_aura_loop	地面增益光环	vfx/ground_aura_loop	0.0	true	150	cell
+gold_sparkle	产金闪光	vfx/gold_sparkle	0.60	false	200	self

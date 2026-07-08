@@ -16,7 +16,7 @@
 --     4. 2s 后开始备战倒计时
 --   wtNormal：直接进入备战倒计时
 --
--- 命名约定：CLAUDE.md §6
+-- 命名约定：AGENTS.md §6
 --   Wave_* 全局 / Wave_State 幂等
 
 Wave_State = Wave_State or {
@@ -316,7 +316,9 @@ function Wave_BeginSpawn()
         Wave_State.current_wave, Wave_State.spawn_total, #groups, mode_hp, mode_spd, mode_count))
 end
 
--- 解析 monster_spawn_list: [{"monster_id":"mon_001","count":3,"interval":1.5,"lane":1,"delay":0}, ...]
+-- 解析 monster_spawn_list:
+-- [{"monster_id":"mon_001","count":3,"interval":1.5,"lane":1,"delay":0,"spawn_mode":"enemy_random"}, ...]
+-- 固定格可选: "spawn_mode":"fixed_cell","row":4,"col":9（spawn_row/spawn_col 同义）
 function Wave_ParseSpawnList(raw)
     local groups = {}
     -- 极简 json 解析：手动找 { ... }
@@ -327,6 +329,9 @@ function Wave_ParseSpawnList(raw)
         local interval = tonumber(string.match(obj, '"interval"%s*:%s*([%d%.]+)') or "1.0")
         local lane = tonumber(string.match(obj, '"lane"%s*:%s*(%-?%d+)') or "1")
         local delay = tonumber(string.match(obj, '"delay"%s*:%s*([%d%.]+)') or "0")
+        local spawn_mode = string.match(obj, '"spawn_mode"%s*:%s*"([^"]+)"') or string.match(obj, '"mode"%s*:%s*"([^"]+)"')
+        local row = tonumber(string.match(obj, '"row"%s*:%s*(%-?%d+)') or string.match(obj, '"spawn_row"%s*:%s*(%-?%d+)') or "")
+        local col = tonumber(string.match(obj, '"col"%s*:%s*(%-?%d+)') or string.match(obj, '"spawn_col"%s*:%s*(%-?%d+)') or "")
         if m_id then
             groups[#groups + 1] = {
                 monster_id = m_id,
@@ -334,6 +339,9 @@ function Wave_ParseSpawnList(raw)
                 interval   = interval,
                 lane       = lane,
                 delay      = delay,
+                spawn_mode = spawn_mode,
+                row        = row,
+                col        = col,
             }
         end
     end
@@ -361,7 +369,7 @@ function Wave_ScheduleSpawnGroup(group, modifier)
         local t = delay + (i - 1) * intv
         local tid = Timer_After(t, function()
             if Enemy_Spawn ~= nil then
-                Enemy_Spawn(mid, lane, Battle_State and Battle_State.level_id or 1001, modifier)
+                Enemy_Spawn(mid, lane, Battle_State and Battle_State.level_id or 1001, modifier, group)
             end
             Wave_State.spawn_done = Wave_State.spawn_done + 1
             if Wave_State.spawn_done >= Wave_State.spawn_total then
@@ -467,3 +475,4 @@ function Wave_ResetAll()
     Wave_State.own_base_hit_this_wave = false
     Wave_State._gc_cache = nil
 end
+

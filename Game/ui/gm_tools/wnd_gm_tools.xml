@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 局内 GM 工具。入口在背包条 GM 小按钮；空白遮罩或各窗口关闭按钮都关闭。 -->
+<Panel name="wnd_gm_tools" anchor="stretch" margin="0,0,0,0">
+
+  <Button name="mask" anchor="stretch" margin="0,0,0,0" color="#00000088" onClick="GM_HideAll">
+    <Text name="empty" anchor="stretch" text="" fontSize="1" color="#00000000" align="center" />
+  </Button>
+
+  <Image name="tool_panel" anchor="center" pos="0,0" size="360,260" color="#17131FEB">
+    <Text name="title" anchor="stretch-top" pos="0,-10" size="0,40" text="GM 工具" fontSize="24" color="#FFE080FF" align="center" />
+    <Button name="btn_close" anchor="top-right" pos="-10,-10" size="42,34" color="#8C4040FF" onClick="GM_HideAll">
+      <Text name="lbl" anchor="stretch" text="X" fontSize="18" color="#FFFFFFFF" align="center" />
+    </Button>
+    <Button name="btn_add_hero" anchor="center" pos="0,34" size="260,58" color="#4D74B8F2" onClick="GM_ShowHeroPicker">
+      <Text name="lbl" anchor="stretch" text="添加武将到背包" fontSize="22" color="#FFFFFFFF" align="center" />
+    </Button>
+    <Button name="btn_spawn_monster" anchor="center" pos="0,-46" size="260,58" color="#9B4D38F2" onClick="GM_ShowMonsterPicker">
+      <Text name="lbl" anchor="stretch" text="生成怪物" fontSize="22" color="#FFFFFFFF" align="center" />
+    </Button>
+  </Image>
+
+  <Image name="picker_panel" anchor="center" pos="0,0" size="1680,950" color="#17131FF2" visible="false">
+    <Text name="picker_title" anchor="stretch-top" pos="0,-10" size="0,42" text="GM 选择" fontSize="26" color="#FFE080FF" align="center" />
+    <Button name="picker_close" anchor="top-right" pos="-14,-12" size="54,38" color="#8C4040FF" onClick="GM_HideAll">
+      <Text name="lbl" anchor="stretch" text="关闭" fontSize="17" color="#FFFFFFFF" align="center" />
+    </Button>
+    <List name="picker_list" anchor="stretch" margin="45,62,45,46" direction="vertical" spacing="10" padding="0,0,0,0" color="#00000000" />
+    <Text name="toast" anchor="bottom" pos="0,8" size="760,32" text="" fontSize="20" color="#9CFFB5FF" align="center" visible="false" />
+  </Image>
+
+  <Scripts>
+    <Script event="OnLoad" fn="GM_OnLoad" />
+  </Scripts>
+</Panel>

@@ -9,7 +9,7 @@
 --
 -- 入口：Battle_OnSceneReady(level_id) 由 C# BattleSceneController 调
 --
--- 命名约定：CLAUDE.md §6
+-- 命名约定：AGENTS.md §6
 --   Battle_* / Result_* 全局 / Battle_State 幂等
 
 Battle_State = Battle_State or {
@@ -36,6 +36,8 @@ Battle_State = Battle_State or {
     last_next_level_id  = 0,
     -- 核心循环 P0-3：结算页整包数据（Result_Build*Payload 填，C# BattleResultController poll）
     result_payload      = nil,
+    returning_to_menu   = false, -- 发起回主界面后立刻置 true；UI 轮询据此丢弃迟到结算/奖励弹窗。
+    exit_cleanup_done   = false,
     failed_wave_idx     = 0,   -- 失败时所在波（复活后据此重开本波）
     -- 关卡进度内存兜底（Save_* 桥未就位时用，重启回退）
     mem_max_unlocked    = 0,
@@ -85,6 +87,8 @@ function Battle_OnSceneReady(level_id)
     Battle_State.last_is_first_clear = false
     Battle_State.last_next_level_id = 0
     Battle_State.result_payload = nil
+    Battle_State.returning_to_menu = false
+    Battle_State.exit_cleanup_done = false
     Battle_State.failed_wave_idx = 0
     Battle_State.unit_handles = {}
     Battle_State.enemy_handles = {}
@@ -95,7 +99,8 @@ function Battle_OnSceneReady(level_id)
     do
         local mode_id = level_row and (Row_GetInt and Row_GetInt(level_row, "gameplay_mode_id", 1) or 1) or 1
         if Mode_Init ~= nil then Mode_Init(mode_id) end
-        Battle_ShowRightBase = (mode_id == 4)
+        -- v6：右基地(敌方城墙)显隐 = PVP(mode4) 或 挑战模式(time_ranking·P2c 玩家可破对方城墙取胜)
+        Battle_ShowRightBase = (mode_id == 4) or (Challenge_IsMode ~= nil and Challenge_IsMode())
         print(string.format("[battle] gameplay_mode=%d show_right_base=%s", mode_id, tostring(Battle_ShowRightBase)))
         -- R6：假对局 bot（bot_playbook.tab 有该模式条目才激活；通关模式无条目=不启）
         if Bot_TryStart ~= nil then Bot_TryStart(mode_id) end
@@ -154,23 +159,27 @@ function Battle_OnSceneReady(level_id)
     Event_Emit(Events.LEVEL_STARTED, Battle_State.level_id)
     Event_Emit("BattleStateChanged", "Idle")
 
-    -- 启动第一波
-    if Wave_StartLevel ~= nil then
+    -- 启动：挑战模式（gameplay_mode time_ranking=true）= 计分计时对局，不走波次清怪胜负（P2c）；
+    --   否则通关塔防波次。挑战模式直接进 WaveActive（攻击/AI/bot tick 已起），玩家随时部署。
+    if Challenge_IsMode ~= nil and Challenge_IsMode() then
+        Battle_State.phase = "WaveActive"
+        Event_Emit("BattleStateChanged", "WaveActive")
+        if Challenge_Start ~= nil then Challenge_Start() end
+        print("[battle] challenge mode → 计分计时对局开始（跳过波次）")
+    elseif Wave_StartLevel ~= nil then
         Wave_StartLevel(Battle_State.level_id)
     end
 end
 
--- ============ R1c (2026-06-10) 三区列阈值刷新（块1-D1.2） ============
--- 己方区 = 网格左起 N 列，N = 基地等级驱动（camp_level.own_zone_cols）。
--- 敌方区列数 M：通关=关卡/地图配置固定值（数值阶段/R7 补，当前无数据→0）；假对局=对手 bot 基地等级镜像（R6）。
--- 接入点：Battle_OnSceneReady 初始化 + CampUpgraded 事件（基地升级→己方区扩列）。
+-- ============ 三区 fallback 刷新（块1-D1.2） ============
+-- 2026-07-08：优先由 Scene2D Cell.zone 定义每格 own/enemy/public；这里的 own/enemy 只作为无 zone 旧布局 fallback。
+-- 接入点：Battle_OnSceneReady 初始化。CampUpgraded 不再扩列。
 function Battle_RefreshZones()
     if Battle_SetZones == nil then return end
-    local own = (Camp_GetOwnZoneCols and Camp_GetOwnZoneCols()) or 2
-    local enemy = 0  -- 通关敌方区列数=关卡/地图配置（数值阶段/R7）；当前仅孙尚香测试态 → 0
+    -- 2026-06-27 玩法重构 P1b：分区固定——己方=最左 2 列、敌方=最右 2 列（不再随营帐升级扩列）。
+    local own, enemy = 2, 2
     Battle_SetZones(own, enemy)
-    print(string.format("[battle] zones refreshed own=%d enemy=%d (camp_lv=%d)",
-        own, enemy, (Camp_GetLevel and Camp_GetLevel()) or 1))
+    print(string.format("[battle] zones fixed own=%d enemy=%d", own, enemy))
 end
 
 -- ============ 注册 hook（监听全场事件，同步 state） ============
@@ -184,10 +193,7 @@ function Battle_RegisterEventHooks()
         Battle_State.castle_hp = hp
         Battle_State.castle_max_hp = max_hp
     end)
-    -- R1c：基地升级 → 己方区列数随之扩张（own_zone_cols 由 camp_level.tab 按等级配置）
-    Event_On("CampUpgraded", function(new_lv, max_hp)
-        if Battle_RefreshZones ~= nil then Battle_RefreshZones() end
-    end)
+    -- 2026-06-27 玩法重构 P1b：分区固定 2/2、营帐不再升级 → 取消 CampUpgraded 扩列联动。
     Event_On("GoldChanged", function(gold)
         Battle_State.gold_in_battle = gold
     end)
@@ -230,7 +236,7 @@ function Battle_GetConfigText(key, default_val)
     return v
 end
 
--- 存档桥可用性（CLAUDE.md §6/§10：xLua delegate 注入后是 userdata，判 nil 不判真假）
+-- 存档桥可用性（AGENTS.md §6/§10：xLua delegate 注入后是 userdata，判 nil 不判真假）
 function Battle_SaveBridgeReady()
     return Save_GetInt ~= nil and Save_SetInt ~= nil
         and Save_GetString ~= nil and Save_SetString ~= nil
@@ -361,6 +367,7 @@ function Battle_OnFailed(reason)
     if Wave_ResetAll ~= nil then Wave_ResetAll() end
     if Attack_StopTick ~= nil then Attack_StopTick() end
     if Enemy_StopAITick ~= nil then Enemy_StopAITick() end
+    if Challenge_Stop ~= nil then Challenge_Stop() end   -- P2c：停挑战计时（破墙/失败出口）
 
     Battle_State.phase = "Result"
 
@@ -413,6 +420,7 @@ function Battle_OnVictory()
     if Wave_ResetAll ~= nil then Wave_ResetAll() end
     if Attack_StopTick ~= nil then Attack_StopTick() end
     if Enemy_StopAITick ~= nil then Enemy_StopAITick() end
+    if Challenge_Stop ~= nil then Challenge_Stop() end   -- P2c：停挑战计时（破墙/胜利出口）
     local final_gold = 0
     if Economy_OnBattleVictory ~= nil then
         final_gold = Economy_OnBattleVictory()
@@ -582,6 +590,48 @@ function Result_Clear()
     Battle_State.last_result_kind = ""
 end
 
+-- 发起回主界面时立即进入 UI 抑制态。不能等 GameScene OnDisable 后才清，
+-- 否则 battle_result/reward_choose 的 0.2/0.3s 轮询可能在切场景途中迟到打开。
+local function Battle_RunExitCleanup(reason)
+    if Battle_State.exit_cleanup_done == true then return end
+    Battle_State.exit_cleanup_done = true
+    Battle_State.returning_to_menu = true
+    Battle_State.paused = false
+    Battle_State.result_payload = nil
+    Battle_State.last_result_kind = ""
+    Battle_State.last_result_gold = 0
+    Battle_State.last_result_reason = ""
+    Battle_State.last_is_first_clear = false
+    Battle_State.last_next_level_id = 0
+    Battle_State.failed_wave_idx = 0
+
+    if Event_Emit ~= nil then Event_Emit("BattlePaused", false) end
+    if Wave_ResetAll ~= nil then Wave_ResetAll() end
+    if Attack_ResetAll ~= nil then Attack_ResetAll() end
+    if Skill_StopRuntime ~= nil then Skill_StopRuntime() end
+    if Enemy_ResetAll ~= nil then Enemy_ResetAll() end
+    if Unit_ResetAll ~= nil then Unit_ResetAll() end
+    if Challenge_Reset ~= nil then Challenge_Reset() end
+    if Drag_ResetAll ~= nil then Drag_ResetAll() end
+
+    -- 点击返回主界面时不要等 GameScene 卸载，立刻清掉 C# 侧单位 / 怪物 / VFX 句柄。
+    if CS ~= nil and CS.HeroDefense ~= nil and CS.HeroDefense.Battle ~= nil
+        and CS.HeroDefense.Battle.BattleBridge ~= nil
+        and CS.HeroDefense.Battle.BattleBridge.OnBattleSceneExit ~= nil then
+        CS.HeroDefense.Battle.BattleBridge.OnBattleSceneExit()
+    end
+
+    if Battle_SetTimeScale ~= nil then Battle_SetTimeScale(1) end
+    Battle_State.phase = "Idle"
+    Battle_State.ready = false
+    print("[battle] exit cleanup reason=" .. tostring(reason or "unknown"))
+end
+
+function Battle_BeginReturnToMenu()
+    Battle_RunExitCleanup("return_to_menu")
+    if BattleUI_CloseAllForMainMenu ~= nil then BattleUI_CloseAllForMainMenu() end
+end
+
 -- ============ 结算页按钮路由（核心循环 P0-3，C# BattleResultController 转发）============
 
 -- 取「本结算页金币倍率」（广告翻倍点过则为 2，否则 1）
@@ -686,6 +736,7 @@ end
 -- 返回主菜单（暂停面板 wnd_pause / 结算面板复用）：恢复 timeScale + 切回 MainScene。
 --   卸载 GameScene 时 BattleSceneController.OnDisable 自动跑 Lua 清理(Battle_OnSceneExit) + 显回主菜单。
 function Battle_ReturnToMenu()
+    if Battle_BeginReturnToMenu ~= nil then Battle_BeginReturnToMenu() end
     Battle_State.paused = false
     if Battle_SetTimeScale ~= nil then Battle_SetTimeScale(1) end   -- 暂停态 timeScale=0 → 卸载前强制恢复，避免主菜单冻结
     if CS ~= nil and CS.HeroDefense ~= nil then
@@ -871,24 +922,5 @@ end
 -- ============ 退出场景 ============
 
 function Battle_OnSceneExit()
-    print("[battle] OnSceneExit cleanup")
-    if Wave_ResetAll ~= nil then Wave_ResetAll() end
-    if Attack_ResetAll ~= nil then Attack_ResetAll() end
-    -- P0 (2026-05-31)：停技能 runtime tick + 清空 buff/scheduler
-    if Skill_StopRuntime ~= nil then Skill_StopRuntime() end
-    if Enemy_ResetAll ~= nil then Enemy_ResetAll() end
-    if Unit_ResetAll ~= nil then Unit_ResetAll() end
-    if Drag_ResetAll ~= nil then Drag_ResetAll() end
-    -- 防御性：确保 timeScale=1，避免影响主菜单 / 下次进局
-    if Battle_SetTimeScale ~= nil then Battle_SetTimeScale(1) end
-    Battle_State.phase = "Idle"
-    Battle_State.ready = false
-    -- T217 (2026-05-21):清 result state,避免 BattleResultController poll 时 RevivePanel / ResultPanel 残留显示
-    Battle_State.last_result_kind = ""
-    Battle_State.last_result_gold = 0
-    Battle_State.last_result_reason = ""
-    Battle_State.last_is_first_clear = false
-    Battle_State.last_next_level_id = 0
-    Battle_State.result_payload = nil
-    Battle_State.failed_wave_idx = 0
+    Battle_RunExitCleanup("scene_exit")
 end

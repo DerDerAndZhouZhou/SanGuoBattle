@@ -35,12 +35,4 @@ int	int	Enum_GENERATE_TYPE	int	int[]	Enum_RARITY	int	int	int	int	int	json
 1003	23	gtBuff	1001		rNone	0	0	0	1	60	"[[12,2,0,0]]"
 1003	24	gtBuff	1001		rNone	0	0	0	1	60	"[[12,3,0,0]]"
 1003	25	gtBuff	1001		rNone	0	0	0	1	60	"[[12,4,0,0]]"
-1004	1	gtHeroByRarity	0		rRare	0	0	0	1	720	[[9,1,0,0]]
-1004	2	gtHeroByRarity	0		rEpic	0	0	0	1	180	[[9,1,0,0]]
-1004	3	gtHeroByRarity	0		rRare	0	0	0	1	495	[[9,2,0,0]]
-1004	4	gtHeroByRarity	0		rEpic	0	0	0	1	315	[[9,2,0,0]]
-1004	5	gtHeroByRarity	0		rLegend	0	0	0	1	90	[[9,2,0,0]]
-1004	6	gtHeroByRarity	0		rRare	0	0	0	1	315	[[9,3,0,0]]
-1004	7	gtHeroByRarity	0		rEpic	0	0	0	1	405	[[9,3,0,0]]
-1004	8	gtHeroByRarity	0		rLegend	0	0	0	1	180	[[9,3,0,0]]
-1004	9	gtHeroById	142		rRare	0	0	0	1	100	{}
+1004	1	gtHeroById	131		rNone	0	0	0	1	1000	{}

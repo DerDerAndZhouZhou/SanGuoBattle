@@ -8,7 +8,7 @@
 --   - mon_004 黄巾力士 elite：HP 800-1000 优先打武将 atk_target=atHeroFirst（ai 1）
 --   - mon_005 张角 boss：HP 3000，召唤黄巾兵 / 招唤后退（ai 8）
 --
--- 命名约定：CLAUDE.md §6
+-- 命名约定：AGENTS.md §6
 --   - Enemy_* 全局函数
 --   - Enemy_State 幂等
 
@@ -60,14 +60,18 @@ function Enemy_Init()
     Enemy_State.global_freeze_until = 0
     -- R6：网格移动模式（每局重读配置，热更/回退开关生效）+ 怪占格表
     Enemy_State.move_mode = nil
-    Enemy_State.cell_reserved = {}   -- [r*1000+c] = handle（怪不可重叠，块3.2）
+    Enemy_State.spawn_mode = nil       -- P2a：通关怪生成方式（每局重读 GameConfig）
+    Enemy_State.spawn_right_cols = nil
+    Enemy_State.cell_reserved = {}   -- [r*1000+c] = handle（仅 grid/bot 占格不可叠；lane/swarm 不写=可重叠）
+    Enemy_State.stack = {}             -- P2c-rev：同格叠加计数 [cellKey]=count
+    Enemy_State.cell_max_stack = nil   -- 每局重读 GameConfig.cell_max_stack
     Enemy_State.speed_scale = nil    -- 怪/bot 移速全局缩放（2026-06-12 用户调慢显行走）
     -- 监听 buff 全场减速 / 冻结
     Event_On("FreezeAllEnemies", Enemy_OnFreezeAll)
     Event_On("SlowAllEnemies", Enemy_OnSlowAll)
     Event_On("BurnAllEnemies", Enemy_OnBurnAll)
     Enemy_State.ready = true
-    print("[enemy] init done (move_mode=" .. Enemy_MoveMode() .. ")")
+    print("[enemy] init done (move_mode=" .. Enemy_MoveMode() .. " spawn_mode=" .. Enemy_SpawnMode() .. ")")
 end
 
 -- 怪/bot 移动速度全局缩放（GameConfig.enemy_speed_scale；2026-06-12 用户：所有单位慢下来，每格可见行走）
@@ -85,19 +89,137 @@ function Enemy_SpeedScale()
     return scale
 end
 
--- R6 (2026-06-11)：怪移动模式（块3.2 greedy 网格 = 默认；GameConfig.enemy_move_mode=lane 回退旧 lane 直走）
+-- 怪移动模式全局开关（GameConfig.enemy_move_mode）。玩法重构 P2a（2026-06-28）改语义：
+--   auto（默认）= 按敌人类型分流：通关怪 → lane（连续推进·可重叠·halt 挡线·swarm）/ bot 单位 → grid（网格步进·占格不可叠）
+--   grid / lane = 强制全体走该套（调试 / 回退用）
+-- 单敌实际用哪套由 Enemy_IsGridMove(e) 判（读 e.move_kind，spawn 时定）。
 function Enemy_MoveMode()
     if Enemy_State.move_mode ~= nil then return Enemy_State.move_mode end
-    local mode = "grid"
+    local mode = "auto"
     if CS ~= nil and CS.HeroDefense ~= nil and CS.HeroDefense.Config ~= nil then
         local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("GameConfig", "key", "enemy_move_mode")
         if row ~= nil and Row_GetString ~= nil then
-            local v = Row_GetString(row, "value", "grid")
-            if v == "lane" then mode = "lane" end
+            local v = Row_GetString(row, "value", "auto")
+            if v == "grid" or v == "lane" or v == "auto" then mode = v end
         end
     end
     Enemy_State.move_mode = mode
     return mode
+end
+
+-- 单敌是否走 grid 网格步进（true=grid 占格不可叠 / false=lane 连续可叠 swarm）。
+-- 全局 grid/lane 强制全体；auto 时按 e.move_kind（Enemy_Spawn 通关怪="lane" / Enemy_SpawnFromNpc bot="grid"）。
+function Enemy_IsGridMove(e)
+    local g = Enemy_MoveMode()
+    if g == "grid" then return true end
+    if g == "lane" then return false end
+    return (e ~= nil and e.move_kind == "grid")
+end
+
+function Enemy_NormalizeSpawnMode(mode)
+    local v = tostring(mode or ""):lower()
+    if v == "fixed_cell" or v == "fixed" or v == "cell" then return "fixed_cell" end
+    if v == "enemy_random" or v == "enemy_zone_random" or v == "random_enemy_zone" or v == "enemy" then return "enemy_random" end
+    -- 旧配置兼容：旧版 outside/last_col/right_random 不再作为主模式，统一落到敌方区域随机。
+    if v == "" or v == "outside" or v == "last_col" or v == "right_random" then return "enemy_random" end
+    return "enemy_random"
+end
+
+-- 通关怪生成方式（GameConfig.enemy_spawn_mode）：
+--   enemy_random = 从 Scene2D/GridMap 标记的 enemy 区域随机格生成（默认）
+--   fixed_cell   = 使用波次/GM 传入的 row + col 固定格生成；缺坐标时回退 enemy_random
+-- 只影响 Enemy_Spawn（通关怪）；bot 单位部署列由 bot_manager 决定，不走此。
+function Enemy_SpawnMode()
+    if Enemy_State.spawn_mode ~= nil then return Enemy_State.spawn_mode end
+    local mode = "enemy_random"
+    if CS ~= nil and CS.HeroDefense ~= nil and CS.HeroDefense.Config ~= nil then
+        local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("GameConfig", "key", "enemy_spawn_mode")
+        if row ~= nil and Row_GetString ~= nil then
+            mode = Enemy_NormalizeSpawnMode(Row_GetString(row, "value", "enemy_random"))
+        end
+    end
+    Enemy_State.spawn_mode = mode
+    return mode
+end
+
+-- 敌方区域未就绪时的回退列数 N（GameConfig.enemy_spawn_right_cols，默认 3）
+function Enemy_SpawnRightCols()
+    if Enemy_State.spawn_right_cols ~= nil then return Enemy_State.spawn_right_cols end
+    local n = 3
+    if CS ~= nil and CS.HeroDefense ~= nil and CS.HeroDefense.Config ~= nil then
+        local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("GameConfig", "key", "enemy_spawn_right_cols")
+        if row ~= nil and Row_GetFloat ~= nil then
+            local v = math.floor(Row_GetFloat(row, "value", 3))
+            if v > 0 then n = v end
+        end
+    end
+    Enemy_State.spawn_right_cols = n
+    return n
+end
+
+function Enemy_GetGridSize()
+    local rows, cols = 8, 10
+    if GridState_State ~= nil then
+        local r = tonumber(GridState_State.rows)
+        local c = tonumber(GridState_State.cols)
+        if r ~= nil and r > 0 then rows = math.floor(r) end
+        if c ~= nil and c > 0 then cols = math.floor(c) end
+    end
+    return rows, cols
+end
+
+function Enemy_FallbackEnemyRandomCell()
+    local rows, cols = Enemy_GetGridSize()
+    local n = math.min(cols, math.max(1, Enemy_SpawnRightCols()))
+    local min_col = math.max(1, cols - n + 1)
+    return math.random(1, rows), math.random(min_col, cols), false
+end
+
+function Enemy_RandomEnemyZoneCell()
+    local rows, cols = Enemy_GetGridSize()
+    local cells = {}
+    if Battle_IsCellInEnemyZone ~= nil then
+        for r = 1, rows do
+            for c = 1, cols do
+                if Battle_IsCellInEnemyZone(r, c) then
+                    cells[#cells + 1] = { row = r, col = c }
+                end
+            end
+        end
+    end
+    if #cells > 0 then
+        local pick = cells[math.random(1, #cells)]
+        return pick.row, pick.col, true
+    end
+    return Enemy_FallbackEnemyRandomCell()
+end
+
+function Enemy_SpawnCellInt(spawn_cfg, key1, key2)
+    if type(spawn_cfg) ~= "table" then return nil end
+    local v = spawn_cfg[key1]
+    if v == nil and key2 ~= nil then v = spawn_cfg[key2] end
+    local n = tonumber(tostring(v or ""))
+    if n == nil then return nil end
+    return math.floor(n)
+end
+
+function Enemy_ResolveSpawnCell(spawn_cfg)
+    local rows, cols = Enemy_GetGridSize()
+    local cfg_mode = nil
+    if type(spawn_cfg) == "table" then cfg_mode = spawn_cfg.spawn_mode or spawn_cfg.mode end
+    local mode = Enemy_NormalizeSpawnMode(cfg_mode or Enemy_SpawnMode())
+
+    if mode == "fixed_cell" then
+        local row = Enemy_SpawnCellInt(spawn_cfg, "row", "spawn_row")
+        local col = Enemy_SpawnCellInt(spawn_cfg, "col", "spawn_col")
+        if row ~= nil and col ~= nil and row >= 1 and row <= rows and col >= 1 and col <= cols then
+            return row, col, "fixed_cell"
+        end
+        print(string.format("[enemy] fixed_cell spawn invalid row=%s col=%s, fallback enemy_random", tostring(row), tostring(col)))
+    end
+
+    local row, col = Enemy_RandomEnemyZoneCell()
+    return row, col, "enemy_random"
 end
 
 -- ============ 配置访问 ============
@@ -260,6 +382,8 @@ local _ATK_TARGET_NAMES = {
     [1] = "atHeroFirst",
     [2] = "atBuildingFirst",
     [3] = "atNoAttack",
+    [4] = "atRoleFirst",
+    [5] = "atMageFirst",
 }
 function Enemy_AtkTargetName(raw)
     if raw == nil then return "atNearest" end
@@ -270,7 +394,7 @@ end
 
 -- ============ 怪 spawn ============
 
-function Enemy_Spawn(monster_id, lane_id, level_id, modifier)
+function Enemy_Spawn(monster_id, lane_id, level_id, modifier, spawn_cfg)
     local mrow = Enemy_GetMonsterRow(monster_id)
     if mrow == nil then
         print(string.format("[enemy] monster_id=%s not found", tostring(monster_id)))
@@ -280,25 +404,12 @@ function Enemy_Spawn(monster_id, lane_id, level_id, modifier)
     local waypoints = Enemy_GetLaneWaypoints(level_id, lane_id or 1)
     if #waypoints == 0 then return nil end
 
-    -- T205：spawn row 在 grid 全 rows 随机（每只怪从右边 8 行任选一行入场）
-    -- waypoints[1] 仍为 lane 第一个路径点（C# EnemyMover 会先把怪走到这个 row 再沿 lane 横走），
-    -- spawnRow 只决定怪的入场 row 视觉位置；start.col 保留作为出生 X（网格外右第 1 cell）。
-    local start = waypoints[1]
-    local spawn_row = start.row
-    if GridState_State and GridState_State.rows and GridState_State.rows > 0 then
-        spawn_row = math.random(1, GridState_State.rows)
-    end
-    -- 起始位置 = (spawn_row, waypoints[1].col) + lane.spawn_x_offset 固定外推 + Y jitter 子格抖（T198）
+    -- 生成位置：固定格（wave/GM 显式传 row+col）或地图 enemy 区随机。
+    local spawn_row, spawn_col, spawn_mode = Enemy_ResolveSpawnCell(spawn_cfg)
     local spawnX, spawnY = 0, 0
     if Battle_CellToWorldX ~= nil and Battle_CellToWorldY ~= nil then
-        spawnX = Battle_CellToWorldX(spawn_row, start.col)
-        spawnY = Battle_CellToWorldY(spawn_row, start.col)
-        local extra = Enemy_GetLaneSpawnExtra(level_id, lane_id or 1)
-        spawnX = spawnX + (extra.x_offset or 0)
-        local jit = extra.y_jitter or 0
-        if jit > 0 then
-            spawnY = spawnY + (math.random() * 2 - 1) * jit
-        end
+        spawnX = Battle_CellToWorldX(spawn_row, spawn_col)
+        spawnY = Battle_CellToWorldY(spawn_row, spawn_col)
     end
 
     if Battle_SpawnEnemy == nil then
@@ -327,14 +438,17 @@ function Enemy_Spawn(monster_id, lane_id, level_id, modifier)
     local enemy = {
         handle       = handle,
         monster_id   = monster_id,
-        row          = spawn_row,    -- T205：用 spawn_row 替代 start.row 保持 Lua 与实际位置一致
-        col          = start.col,
+        row          = spawn_row,
+        col          = spawn_col,
+        spawn_mode   = spawn_mode,
+        move_kind    = "lane",       -- P2a：通关怪走 lane(连续推进·可重叠·halt 挡线·swarm)
         hp           = math.floor(base_hp * hp_mul),
         max_hp       = math.floor(base_hp * hp_mul),
         atk          = math.floor(base_atk * atk_mul),
         atk_range    = Enemy_RowGetFloat(mrow, "atk_range", 0),
         atk_interval = Enemy_RowGetFloat(mrow, "atk_interval", 1.5),
         atk_target   = Enemy_AtkTargetName(Enemy_RowGet(mrow, "atk_target", nil)),
+        target_role  = Enemy_RowGetString(mrow, "target_role", ""),
         atk_cd       = 0,           -- 攻击冷却（Enemy_CombatStep 跑）
         _halted      = false,       -- 是否已通知 C# 停止位移（去重用）
         speed        = base_spd * speed_mul * Enemy_SpeedScale(),
@@ -388,11 +502,10 @@ function Enemy_Spawn(monster_id, lane_id, level_id, modifier)
         Battle_SetUnitFacing(handle, false)  -- 怪默认朝左（美术原图朝右，flipX 翻转）
     end
 
-    -- R6：grid 模式 → 清 lane waypoints 切步进（greedy 由 Enemy_AITick 驱动）；
-    -- 权威坐标 = Lua 整数 cell，入场列 = 网格外右一列（首步左移进网格）
-    if Enemy_MoveMode() == "grid" and Battle_EnemyGridMode ~= nil then
+    -- P2a：grid 敌人（全局强制 grid，或 e.move_kind=grid）→ 清 lane waypoints 切步进；
+    --   权威坐标=Lua 整数 cell，由固定格/enemy 区随机生成决定。
+    if Enemy_IsGridMove(enemy) and Battle_EnemyGridMode ~= nil then
         Battle_EnemyGridMode(handle)
-        enemy.col = ((GridState_State and GridState_State.cols) or 10) + 1
     end
 
     Enemy_State.enemy_by_handle[handle] = enemy
@@ -462,6 +575,7 @@ function Enemy_Despawn(handle)
     Enemy_State.enemy_by_handle[handle] = nil
     Enemy_State.dot_state[handle] = nil
     Enemy_ReleaseCells(handle)   -- R6：释放占格（死亡让位）
+    Enemy_StackRelease(e)        -- P2c-rev：释放同格叠加计数（让后排怪补位）
     if Battle_DestroyUnit ~= nil then
         Battle_DestroyUnit(handle)
     end
@@ -519,12 +633,12 @@ function Enemy_AITick()
     -- R6：bot 战法挂同一 0.2s 节拍（tech-research「不各起 timer」）
     if Bot_Tick ~= nil then Bot_Tick(Enemy_State.ai_tick_interval) end
 
-    local grid_mode = (Enemy_MoveMode() == "grid")
     for handle, e in pairs(Enemy_State.enemy_by_handle) do
         if e and e.state ~= "die" and e.hp > 0 then
-            -- lane 模式：每 tick 从 C# transform 反查 cell（移动权威在 C#）
-            -- grid 模式：权威坐标在 Lua（Enemy_OnStepDone 落格更新），反查会把 mid-step 的怪拍到中间格 → 跳过
-            if not grid_mode then Enemy_UpdateCell(e) end
+            -- P2a：移动模式逐敌判（通关怪=lane 连续 / bot=grid 步进）
+            -- lane：每 tick 从 C# transform 反查 cell（移动权威在 C#）
+            -- grid：权威坐标在 Lua（Enemy_OnStepDone 落格更新），反查会把 mid-step 的怪拍中间格 → 跳过
+            if not Enemy_IsGridMove(e) then Enemy_UpdateCell(e) end
             -- AI：召唤（boss）
             if e.ai_id == 8 and #e.summon_monster_ids > 0 then
                 e.summon_cd = (e.summon_cd or 0) - Enemy_State.ai_tick_interval
@@ -644,26 +758,41 @@ function Enemy_ReleaseCells(handle)
     end
 end
 
+function Enemy_MoveGoal(e)
+    if e ~= nil and e.atk_target ~= "atNoAttack" then
+        local chase = Enemy_FindBestUnitTarget(e, Enemy_AggroRange(), true)
+        if chase == nil and e.atk_target == "atNearest" then
+            chase = Enemy_FindBestUnitTarget(e, Enemy_AggroRange(), false)
+        end
+        if chase ~= nil then
+            local ur, uc = Enemy_UnitCurrentCell(chase)
+            return ur, uc, "unit"
+        end
+    end
+    local r0, r1, bc = Enemy_BaseRect()
+    local tr = (e.row or 1)
+    if tr < r0 then tr = r0 elseif tr > r1 then tr = r1 end
+    return tr, bc, "base"
+end
+
 -- 单步 greedy 决策（每 AI tick 调一次；步进中跳过）
 function Enemy_GridStep(e)
     if e._stepping then return end
     local rows = (GridState_State and GridState_State.rows) or 8
     local cols = (GridState_State and GridState_State.cols) or 10
-    local r0, r1, bc = Enemy_BaseRect()
-    -- 最近基地格行（行距最小的那行）
-    local tr = (e.row or 1)
-    if tr < r0 then tr = r0 elseif tr > r1 then tr = r1 end
+    local goal_r, goal_c, goal_kind = Enemy_MoveGoal(e)
     -- 候选 {朝基地(左)、上、下}（块3.2），按到基地目标格平方距离升序；
     -- 只保留比当前格严格更近的候选（无"原地"选项时等距格会 A↔B 振荡，2026-06-12 兜底寻路伴生修复）
-    local cur_d2 = ((e.row or 0) - tr) * ((e.row or 0) - tr) + ((e.col or 0) - bc) * ((e.col or 0) - bc)
+    local cur_d2 = ((e.row or 0) - goal_r) * ((e.row or 0) - goal_r) + ((e.col or 0) - goal_c) * ((e.col or 0) - goal_c)
     local raw = {
         { r = e.row,     c = e.col - 1 },
         { r = e.row - 1, c = e.col     },
         { r = e.row + 1, c = e.col     },
     }
+    if goal_kind == "unit" then raw[#raw + 1] = { r = e.row, c = e.col + 1 } end
     local cands = {}
     for _, cand in ipairs(raw) do
-        local d2 = (cand.r - tr) * (cand.r - tr) + (cand.c - bc) * (cand.c - bc)
+        local d2 = (cand.r - goal_r) * (cand.r - goal_r) + (cand.c - goal_c) * (cand.c - goal_c)
         if d2 < cur_d2 then
             cand.d2 = d2
             cands[#cands + 1] = cand
@@ -771,38 +900,102 @@ function Enemy_SetHalted(e, halted)
     end
 end
 
--- 选目标：返回 {kind="unit",unit=u} / {kind="camp"} / nil
-function Enemy_PickTarget(e)
-    local is_melee = (e.atk_range or 0) <= 0
-    local reach = is_melee and 1.5 or ((e.atk_range or 1) + 0.5)
-    -- 营帐是否在攻击范围内
-    local camp_alive = (Camp_IsAlive == nil) or Camp_IsAlive()
-    local camp_in_range = camp_alive and (Enemy_DistToCamp(e.row, e.col) <= reach)
-    -- 范围内最近存活单位
-    local best_u, best_d = nil, math.huge
-    if Unit_GetAllOnField ~= nil then
-        for _, u in ipairs(Unit_GetAllOnField()) do
-            if u and u.hp and u.hp > 0 then
-                -- 2026-06-14 用户：走路中按"真实当前格"索敌(非 walk 目标格)——修"卡片终点位置被攻击"。
-                local ur, uc = u.row, u.col
-                if u.moving and u.cur_row ~= nil then ur, uc = u.cur_row, u.cur_col end
-                local d = Enemy_CellDist(e.row, e.col, ur, uc)
-                if d <= reach and d < best_d then
-                    best_d = d
-                    best_u = u
+function Enemy_CurrentCell(e)
+    if e == nil then return 0, 0 end
+    if e._stepping and Battle_GetEnemyRow ~= nil and Battle_GetEnemyCol ~= nil then
+        local r = Battle_GetEnemyRow(e.handle)
+        local c = Battle_GetEnemyCol(e.handle)
+        if r ~= nil and r >= 1 and c ~= nil and c >= 1 then return r, c end
+    end
+    return e.row or 0, e.col or 0
+end
+
+function Enemy_UnitCurrentCell(u)
+    if u == nil then return 0, 0 end
+    if u.moving and u.cur_row ~= nil then return u.cur_row, u.cur_col end
+    return u.row or 0, u.col or 0
+end
+
+function Enemy_UnitIsBuildingLike(u)
+    if u == nil then return false end
+    if u.is_building or u.is_equipment then return true end
+    if Unit_GetKind ~= nil and u.npc_id ~= nil then return Unit_GetKind(u.npc_id) >= 2 end
+    return false
+end
+
+function Enemy_TargetPriority(e, u)
+    if e == nil or u == nil then return 1 end
+    local role = tostring(e.target_role or "")
+    if role ~= "" and tostring(u.role or "") == role then return 0 end
+    if e.atk_target == "atMageFirst" and tostring(u.role or "") == "法师" then return 0 end
+    if e.atk_target == "atBuildingFirst" and Enemy_UnitIsBuildingLike(u) then return 0 end
+    if e.atk_target == "atHeroFirst" and u.is_hero then return 0 end
+    if e.atk_target == "atNearest" then return 0 end
+    return 1
+end
+
+function Enemy_FindBestUnitTarget(e, max_dist, preferred_only)
+    if e == nil or Unit_GetAllOnField == nil then return nil, nil end
+    local er, ec = Enemy_CurrentCell(e)
+    local best_u, best_d, best_p = nil, math.huge, math.huge
+    for _, u in ipairs(Unit_GetAllOnField()) do
+        if u and u.hp and u.hp > 0 then
+            local ur, uc = Enemy_UnitCurrentCell(u)
+            local d = Enemy_CellDist(er, ec, ur, uc)
+            if d <= max_dist then
+                local p = Enemy_TargetPriority(e, u)
+                if (not preferred_only or p == 0) and (p < best_p or (p == best_p and d < best_d)) then
+                    best_u, best_d, best_p = u, d, p
                 end
             end
         end
     end
-    if is_melee then
-        -- 近战：优先最近单位；无单位但贴营帐 → 打营帐
-        if best_u ~= nil then return { kind = "unit", unit = best_u } end
-        if camp_in_range then return { kind = "camp" } end
-    else
-        -- 远程：营帐在射程内优先打营帐；否则打最近单位
-        if camp_in_range then return { kind = "camp" } end
-        if best_u ~= nil then return { kind = "unit", unit = best_u } end
+    return best_u, best_d
+end
+
+function Enemy_AggroRange()
+    local v = 4
+    if CS ~= nil and CS.HeroDefense ~= nil and CS.HeroDefense.Config ~= nil and Row_GetFloat ~= nil then
+        local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("GameConfig", "key", "enemy_aggro_range")
+        if row ~= nil then
+            local n = Row_GetFloat(row, "value", v)
+            if n > 0 then v = n end
+        end
     end
+    return v
+end
+
+function Enemy_StopGridStepAtCurrentCell(e)
+    if e == nil or not e._stepping or Battle_GetEnemyCellAndStop == nil then return false end
+    local cid = Battle_GetEnemyCellAndStop(e.handle)
+    if cid == nil or cid < 0 then return false end
+    local cols = (GridState_State and GridState_State.cols) or 10
+    local r = math.floor(cid / cols) + 1
+    local c = (cid % cols) + 1
+    local old_k = (e.row or 0) * 1000 + (e.col or 0)
+    if Enemy_State.cell_reserved[old_k] == e.handle then Enemy_State.cell_reserved[old_k] = nil end
+    e.row, e.col = r, c
+    e._stepping = false
+    e._step_r, e._step_c = nil, nil
+    if Enemy_CellState(r, c, (GridState_State and GridState_State.rows) or 8, cols, e.handle) == "free" then
+        Enemy_State.cell_reserved[r * 1000 + c] = e.handle
+    end
+    return true
+end
+
+-- 选攻击目标：返回 {kind="unit",unit=u} / {kind="camp"} / {kind="cell",...} / nil
+function Enemy_PickTarget(e)
+    if e == nil or e.atk_target == "atNoAttack" then return nil end
+    local is_melee = (e.atk_range or 0) <= 0
+    local reach = is_melee and 1.5 or ((e.atk_range or 1) + 0.5)
+    local best_u = Enemy_FindBestUnitTarget(e, reach, false)
+    if best_u ~= nil then return { kind = "unit", unit = best_u } end
+
+    local camp_alive = (Camp_IsAlive == nil) or Camp_IsAlive()
+    local er, ec = Enemy_CurrentCell(e)
+    local camp_in_range = camp_alive and (Enemy_DistToCamp(er, ec) <= reach)
+    if camp_in_range then return { kind = "camp" } end
+
     -- T194：unit/camp 都没目标 → 兜底查 attackable=true 格子（reach 范围内最近一个）
     local cell_target = Enemy_FindAttackableCell(e, reach)
     if cell_target ~= nil then return cell_target end
@@ -814,15 +1007,16 @@ function Enemy_FindAttackableCell(e, reach)
     if GridState_State == nil or GridState_State.cells == nil then return nil end
     if not GridState_State.attackable_cfg then return nil end   -- 短路：grid 整盘 attackable=false 直接跳过遍历
     if GridState_IsAttackable == nil then return nil end
+    local er, ec = Enemy_CurrentCell(e)
     local best_r, best_c, best_d = nil, nil, math.huge
     -- 仅扫 reach 半径内 cell（向上取整）
     local rr = math.ceil(reach)
     for dr = -rr, rr do
         for dc = -rr, rr do
-            local r = e.row + dr
-            local c = e.col + dc
+            local r = er + dr
+            local c = ec + dc
             if GridState_IsAttackable(r, c) then
-                local d = Enemy_CellDist(e.row, e.col, r, c)
+                local d = Enemy_CellDist(er, ec, r, c)
                 if d <= reach and d < best_d then
                     best_d = d; best_r = r; best_c = c
                 end
@@ -850,11 +1044,172 @@ function Enemy_DoAttack(e, target)
     end
 end
 
+-- ============ P2c-rev (2026-06-28)：同行挡线 + 同格叠加 + 超额上下绕行（用户改 P2b 围攻为此）============
+-- 用户模型：①卡片只挡「同行」怪；②被挡的同行怪叠在该单位前一格(同格重叠)攻击；
+--   ③每格最大叠加数 cell_max_stack 可配(如5)；④满了之后到达的怪往上/往下绕到邻行继续推进(绕过该单位)；
+--   ⑤不再做环位围攻。引擎：Battle_EnemyStepToXY 连续移到格子世界点（首调自动清 lane 路点转手动控制；
+--   未 engage 的怪仍走 P2a lane 路点滑行，零回归）。
+
+-- 每格最大叠加数（GameConfig.cell_max_stack，默认 5）
+function Enemy_CellMaxStack()
+    if Enemy_State.cell_max_stack ~= nil then return Enemy_State.cell_max_stack end
+    local v = 5
+    if CS ~= nil and CS.HeroDefense ~= nil and CS.HeroDefense.Config ~= nil and Row_GetFloat ~= nil then
+        local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("GameConfig", "key", "cell_max_stack")
+        if row ~= nil then local n = math.floor(Row_GetFloat(row, "value", 5)); if n >= 1 then v = n end end
+    end
+    Enemy_State.cell_max_stack = v
+    return v
+end
+
+-- 当前格叠加数
+function Enemy_StackCount(key)
+    Enemy_State.stack = Enemy_State.stack or {}
+    return Enemy_State.stack[key] or 0
+end
+
+-- 释放某怪占的叠加格计数
+function Enemy_StackRelease(e)
+    if e._stack_key == nil then return end
+    Enemy_State.stack = Enemy_State.stack or {}
+    local c = Enemy_State.stack[e._stack_key]
+    if c ~= nil and c > 0 then Enemy_State.stack[e._stack_key] = c - 1 end
+    e._stack_key = nil
+end
+
+-- 找「同行」挡线单位：怪所在行、位于怪前方(左/同列)的最靠右(最先遇到)的存活单位；无则 nil（实现「只挡同行」）
+function Enemy_FindBlockingUnit(e)
+    if Unit_GetAllOnField == nil then return nil end
+    local best, best_col = nil, -math.huge
+    for _, u in ipairs(Unit_GetAllOnField()) do
+        if u and u.hp and u.hp > 0 then
+            local ur, uc = u.row, u.col
+            if u.moving and u.cur_row ~= nil then ur, uc = u.cur_row, u.cur_col end
+            if ur == e.row and uc <= (e.col or 0) + 0.001 and uc > best_col then
+                best_col = uc; best = u
+            end
+        end
+    end
+    return best
+end
+
+-- 沿当前行向己方基地推进（engaged 怪靠 StepToXY；路点已被清）
+function Enemy_SwarmAdvanceToBase(e)
+    if Battle_EnemyStepToXY == nil or Battle_CellToWorldX == nil then return end
+    Battle_EnemyStepToXY(e.handle, Battle_CellToWorldX(e.row, 1), Battle_CellToWorldY(e.row, 1))
+end
+
+-- 超额绕行：选邻行(上/下,取叠加少者·越界排除)，侧移到该行的挡格列，下一 tick 在新行推进=绕过单位
+function Enemy_SwarmDetour(e, bc_r, bc_c)
+    local rows = (GridState_State and GridState_State.rows) or 8
+    local cand = {}
+    if bc_r - 1 >= 1 then cand[#cand + 1] = bc_r - 1 end
+    if bc_r + 1 <= rows then cand[#cand + 1] = bc_r + 1 end
+    if #cand == 0 then Enemy_SetHalted(e, true); return end   -- 无处可绕(单行)→停
+    local best, bestc = cand[1], math.huge
+    for _, r in ipairs(cand) do
+        local c = Enemy_StackCount(r * 1000 + bc_c)
+        if c < bestc then bestc = c; best = r end
+    end
+    Enemy_SetHalted(e, false)
+    e._engaged = true
+    if Battle_EnemyStepToXY ~= nil and Battle_CellToWorldX ~= nil then
+        Battle_EnemyStepToXY(e.handle, Battle_CellToWorldX(best, bc_c), Battle_CellToWorldY(best, bc_c))
+    end
+    if e.state ~= "walk" then e.state = "walk" end
+end
+
+-- 攻击挡格里的目标单位（到 reach 才出手）
+local function _swarm_attack_unit(e, u, ur, uc, tick)
+    local reach = ((e.atk_range or 0) <= 0) and 1.5 or ((e.atk_range or 1) + 0.5)
+    if Enemy_CellDist(e.row, e.col, ur, uc) <= reach then
+        e.state = "attack"
+        e.atk_cd = (e.atk_cd or 0) - tick
+        if e.atk_cd <= 0 then
+            Enemy_DoAttack(e, { kind = "unit", unit = u })
+            e.atk_cd = math.max(0.2, e.atk_interval or 1.5)
+        end
+    else
+        e.state = "walk"
+    end
+end
+
+-- swarm 单怪步（Enemy_AITick 0.2s 调，仅通关怪 lane/swarm 走此）
+function Enemy_SwarmStep(e)
+    local tick = Enemy_State.ai_tick_interval
+
+    -- atNoAttack 怪（斥候）：永不攻击直冲基地
+    if e.atk_target == "atNoAttack" then
+        Enemy_StackRelease(e)
+        Enemy_SetHalted(e, false)
+        if e._engaged then Enemy_SwarmAdvanceToBase(e) end
+        if e.state ~= "walk" then e.state = "walk"; if Battle_PlayAnim ~= nil then Battle_PlayAnim(e.handle, "walk") end end
+        return
+    end
+
+    -- ① 同行挡线单位（strict 同行）
+    local u = Enemy_FindBlockingUnit(e)
+    if u ~= nil then
+        local ur, uc = u.row, u.col
+        if u.moving and u.cur_row ~= nil then ur, uc = u.cur_row, u.cur_col end
+        local adjacent = ((e.col or 0) - uc) <= 1.6   -- 走到该单位跟前(进入挡/打范围)
+        local bc_r, bc_c = ur, math.floor(uc + 0.5) + 1   -- 挡格 = 单位前一格(右侧,怪来向)
+        local key = bc_r * 1000 + bc_c
+        if e._stack_key ~= nil and e._stack_key ~= key then Enemy_StackRelease(e) end
+
+        if adjacent then
+            if e._stack_key ~= key then
+                if Enemy_StackCount(key) >= Enemy_CellMaxStack() then
+                    Enemy_SwarmDetour(e, bc_r, bc_c)   -- 满 → 往上/下绕行
+                    return
+                end
+                Enemy_State.stack = Enemy_State.stack or {}
+                Enemy_State.stack[key] = Enemy_StackCount(key) + 1   -- 加入叠加
+                e._stack_key = key
+                e._engaged = true
+            end
+            -- 已在叠加格 → 移到挡格(同格重叠) + 进 reach 攻击
+            Enemy_SetHalted(e, false)
+            if Battle_EnemyStepToXY ~= nil and Battle_CellToWorldX ~= nil then
+                Battle_EnemyStepToXY(e.handle, Battle_CellToWorldX(bc_r, bc_c), Battle_CellToWorldY(bc_r, bc_c))
+            end
+            _swarm_attack_unit(e, u, ur, uc, tick)
+            return
+        end
+        -- 未到跟前 → 释放任何旧叠加，继续朝基地推进（走向该单位）
+        Enemy_StackRelease(e)
+        Enemy_SetHalted(e, false)
+        Enemy_SwarmAdvanceToBase(e)
+        if e.state ~= "walk" then e.state = "walk" end
+        return
+    end
+
+    -- ② 同行无单位 → 基地在 reach 即攻城墙（不限叠加）
+    local camp_alive = (Camp_IsAlive == nil) or Camp_IsAlive()
+    local reach = ((e.atk_range or 0) <= 0) and 1.5 or ((e.atk_range or 1) + 0.5)
+    if camp_alive and Enemy_DistToCamp(e.row, e.col) <= reach then
+        Enemy_StackRelease(e)
+        Enemy_SetHalted(e, true)
+        if e.state ~= "attack" then e.state = "attack"; e.atk_cd = 0 end
+        e.atk_cd = (e.atk_cd or 0) - tick
+        if e.atk_cd <= 0 then Enemy_DoAttack(e, { kind = "camp" }); e.atk_cd = math.max(0.2, e.atk_interval or 1.5) end
+        return
+    end
+
+    -- ③ 无阻挡 → 推进
+    Enemy_StackRelease(e)
+    Enemy_SetHalted(e, false)
+    if e._engaged then Enemy_SwarmAdvanceToBase(e) end
+    if e.state ~= "walk" then e.state = "walk"; if Battle_PlayAnim ~= nil then Battle_PlayAnim(e.handle, "walk") end end
+end
+
 -- 单怪战斗步（Enemy_AITick 每 0.2s 调）
 -- R6：grid 模式行走 = Enemy_GridStep 逐格步进（halted 机制只在 lane 模式用；
 --   grid 模式攻击 = 不再步进即"停"，步进中不打断、落格后才接战）
 function Enemy_CombatStep(e)
-    local grid = (Enemy_MoveMode() == "grid")
+    local grid = Enemy_IsGridMove(e)
+    -- P2b：通关怪(swarm/lane) 走围攻站位逻辑（环位分散 + 挡线 + 推进）；以下为 grid(bot/强制)逻辑。
+    if not grid then return Enemy_SwarmStep(e) end
     -- atNoAttack 怪：永不攻击，保持行走直冲营帐
     if e.atk_target == "atNoAttack" then
         if e.state ~= "walk" then
@@ -868,11 +1223,8 @@ function Enemy_CombatStep(e)
         return
     end
 
-    -- grid 模式：步进途中不接战（落格后再判，视觉/占格干净）
-    local target = nil
-    if not (grid and e._stepping) then
-        target = Enemy_PickTarget(e)
-    end
+    -- 2026-07-06：grid 步进途中也允许撞停接战；命中时停在当前视觉格后进入攻击态。
+    local target = Enemy_PickTarget(e)
     if target == nil then
         -- 无目标 → 行走
         if e.state ~= "walk" then
@@ -887,6 +1239,7 @@ function Enemy_CombatStep(e)
     end
 
     -- 有目标 → 停下攻击
+    if grid and e._stepping then Enemy_StopGridStepAtCurrentCell(e) end
     if e.state ~= "attack" then
         e.state = "attack"
         if not grid then Enemy_SetHalted(e, true) end
@@ -1010,6 +1363,7 @@ function Enemy_ResetAll()
     Enemy_State.enemy_by_handle = {}
     Enemy_State.dot_state = {}
     Enemy_State.cell_reserved = {}   -- R6：清怪占格表
+    Enemy_State.stack = {}           -- P2c-rev：清同格叠加计数
     Enemy_State.global_speed_mul = 1.0
     Enemy_State.global_freeze_until = 0
     Enemy_StopAITick()
@@ -1051,6 +1405,7 @@ function Enemy_SpawnFromNpc(npc_id, lv, row, col, difficulty)
         monster_id   = "bot_" .. tostring(npc_id),
         npc_id       = npc_id,
         is_bot       = true,
+        move_kind    = "grid",       -- P2a：bot 单位走 grid 网格步进(占格不可叠)
         lv           = lv,
         row          = row,
         col          = col,
@@ -1097,3 +1452,4 @@ function Enemy_SpawnFromNpc(npc_id, lv, row, col, difficulty)
     Event_Emit(Events.ENEMY_SPAWNED, handle, enemy.monster_id)
     return enemy
 end
+

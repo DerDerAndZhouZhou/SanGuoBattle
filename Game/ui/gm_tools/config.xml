@@ -1,0 +1,6 @@
+<Config>
+    <!-- 局内 GM 工具面板（显式·无扫描兜底）。GameClient 作用域。 -->
+    <GameClient>
+        <Script File="ui/gm_tools/wnd_gm_tools.lua"/>
+    </GameClient>
+</Config>

@@ -10,7 +10,7 @@
 --
 -- xLua delegate userdata 坑：ConfigBridge.GetTable* 返回的 Dictionary 在 Lua 端是 table，字段名按 C# 大小写访问
 --
--- 命名约定（CLAUDE.md §6）：
+-- 命名约定（AGENTS.md §6）：
 --   - 全局 `Economy_*` 函数（动词式：Economy_AddGold / Economy_SpendGold）
 --   - 状态用 `Economy_State = Economy_State or {...}` 幂等 table（支持热重载）
 --   - 不返回 module table
@@ -31,6 +31,10 @@ Economy_State = Economy_State or {
     crit_dmg_mul       = 1.5,
     gold_cap           = 0,    -- Phase4: 局内金币上限(0=不限)，反通胀
     difficulty_gold_mul= 1.0,  -- Phase6-B: 关卡难度赏金乘子(level.difficulty_gold_mul)，与怪血爬升同曲线防死亡螺旋
+    -- 2026-06-27 玩法重构 P1a：商店经验升级（复用本局 level 轴；Shop_GetLevel 用它）
+    buy_exp_cost       = 4,     -- 买经验花 gold
+    buy_exp_amount     = 4,     -- 每次买经验得 exp
+    shop_level_cap     = 9,     -- 商店等级上限（Shop_GetLevel 封顶；不限制 levelup 本身/肉鸽）
 }
 
 -- ============ 初始化 ============
@@ -49,6 +53,9 @@ function Economy_Init(initial_gold, difficulty_gold_mul)
         Economy_State.refresh_cost_curve  = Economy_ReadJson(cfg, "gacha_refresh_cost_curve", {})
         Economy_State.exp_curve           = Economy_ReadJson(cfg, "levelup_exp_curve", {})
         Economy_State.gold_cap            = Economy_ReadInt(cfg, "gold_cap", 0)
+        Economy_State.buy_exp_cost        = Economy_ReadInt(cfg, "buy_exp_cost", 4)
+        Economy_State.buy_exp_amount      = Economy_ReadInt(cfg, "buy_exp_amount", 4)
+        Economy_State.shop_level_cap      = Economy_ReadInt(cfg, "shop_level_cap", 9)
     end
 
     Economy_State.gold     = initial_gold or 60
@@ -163,6 +170,26 @@ function Economy_AddExp(exp_gain)
     end
 end
 
+-- ============ 买经验（云顶式商店升级手段·2026-06-27 玩法重构 P1a）============
+
+-- 花 gold 换固定 exp（喂 Economy_AddExp → 升级 → 商店等级↑ → 卡池出率改善）。
+-- 已到商店等级上限则不再买（避免无意义消费/越级）。成功 true / 金不够或满级 false。
+function Economy_BuyExp()
+    local cap = Economy_State.shop_level_cap or 9
+    if (Economy_State.level or 1) >= cap then
+        if Event_Emit then Event_Emit("BuyExpFailed", "max_level") end
+        return false
+    end
+    local cost = Economy_State.buy_exp_cost or 4
+    if (Economy_State.gold or 0) < cost then
+        if Event_Emit then Event_Emit("BuyExpFailed", "gold") end
+        return false
+    end
+    Economy_SpendGold(cost, "buy_exp")
+    Economy_AddExp(Economy_State.buy_exp_amount or 4)
+    return true
+end
+
 -- ============ 击杀奖励 ============
 
 -- monster.drop_table_id 决定金币 / 经验掉落（drop.txt）；planner-numbers §3：普通 6-10 / 精英 20-30 / 武将 40-60 / Boss 80-120
@@ -230,3 +257,4 @@ end
 function Economy_GetCritDmgMul()
     return Economy_State.crit_dmg_mul or 1.5
 end
+

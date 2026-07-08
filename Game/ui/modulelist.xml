@@ -5,6 +5,7 @@
     <Module Name="ui/main_menu"/>
     <Module Name="ui/battle_hud"/>
     <Module Name="ui/inventory"/>
+    <Module Name="ui/gm_tools"/>
     <Module Name="ui/shop"/>
     <Module Name="ui/pause"/>
     <Module Name="ui/unit_detail"/>

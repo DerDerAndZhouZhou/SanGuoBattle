@@ -17,6 +17,12 @@
   <!-- 波次（底部居中上方·放大·穿透） -->
   <Text name="wave_text" anchor="bottom" pos="0,80" size="560,64" text="波次 1/5" fontSize="48" color="#FFFFFFFF" align="center" />
 
+  <!-- 人口计数（左下角·2026-06-27 玩法重构 P1c）：场上武将人口/上限（建筑器械不占）。 -->
+  <Text name="pop_text" anchor="bottom-left" pos="16,64" size="240,30" text="人口 0/50" fontSize="24" color="#FFE0A0FF" align="left" mousePassthrough="true" />
+
+  <!-- 挑战模式计分计时（顶部居中·仅挑战模式显示·2026-06-28 玩法重构 P2c）：时间 + 双方比分。 -->
+  <Text name="challenge_text" anchor="top" pos="0,-14" size="680,44" text="" fontSize="30" color="#FFD966FF" align="center" mousePassthrough="true" />
+
   <!-- 右侧操作栏（容器穿透·5 按钮竖排：商店/特效/伤害/倍速/暂停） -->
   <Panel name="sidebar" anchor="right" pos="-12,0" size="110,490">
     <Button name="btn_shop" anchor="center" pos="0,192" size="96,72" color="#D9A633F2" onClick="Shop_Toggle">

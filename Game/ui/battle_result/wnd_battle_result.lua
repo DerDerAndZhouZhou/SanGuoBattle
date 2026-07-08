@@ -113,6 +113,11 @@ end
 
 -- 轮询（全局，便于测试直接调）
 function WndResult_Poll()
+    if BattleUI_ShouldSuppressBattlePanels ~= nil and BattleUI_ShouldSuppressBattlePanels() then
+        if WndResult_State.panel ~= nil then hide_all(); UI_SetActive(WndResult_State.panel, false) end
+        WndResult_State.shown_sig = ""
+        return
+    end
     local payload = Battle_State and Battle_State.result_payload or nil
     if payload == nil then
         if WndResult_State.panel ~= nil then hide_all() end

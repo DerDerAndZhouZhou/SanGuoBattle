@@ -1,0 +1,9 @@
+rarity	pop_cost	note
+Enum_RARITY	int	string
+rNone	0	-
+稀有度	人口消耗	说明(建筑器械不占人口由代码豁免)
+rNone	2	兵种/无稀有度默认
+rRare	3	蓝
+rEpic	5	紫
+rLegend	8	橙
+rMythic	12	红

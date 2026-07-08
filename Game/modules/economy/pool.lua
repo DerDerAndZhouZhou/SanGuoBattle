@@ -3,7 +3,7 @@
 --
 -- 设计文档：Docs/plans/2026-05-16-unified-pool-system.md 架构师 §2.2
 --
--- 职责（全 Lua 业务，CLAUDE.md §1.1）：
+-- 职责（全 Lua 业务，AGENTS.md §1.1）：
 --   - Pool_Generate(pool_id, context) 统一池生成入口
 --   - 遍历 random_pool.txt 条目 → formula_list 门控（多公式 AND）→ 加权随机 → 按 GenerateType 产出物
 --   - 接入点（merge_logic / stash_manager / levelup）改调本模块
@@ -22,13 +22,15 @@
 --   { kind="gold"/"diamond"/"exp", amount=N }
 --   或 nil（空池——理论上不该发生，每池有恒真兜底，调用方仍需降级）
 --
--- 命名约定 CLAUDE.md §6：全局函数 {Prefix}_{Action}，幂等 {Prefix}_State，禁 local M={}/return M
+-- 命名约定 AGENTS.md §6：全局函数 {Prefix}_{Action}，幂等 {Prefix}_State，禁 local M={}/return M
 
 Pool_State = Pool_State or {
     ready          = false,
     hero_unit_kind  = 1,        -- uHero 枚举值（npc.txt unit_kind）
     entry_cache     = {},       -- entry_cache[pool_id] = { rows={...} }
     hero_by_rarity  = nil,      -- { [2]={110,...}, [3]={...}, [4]={...}, [5]={...} } 按 npc.txt rarity int 缓存武将 id
+    formal_hero_set = nil,      -- npc_card_sprite.tab 中已接入卡面资源的武将集合
+    formal_hero_gate_active = false,
 }
 -- R4 (2026-06-11)：工兵判定改 npc.tab is_engineer 列（删旧 engineer_npc_id=4 硬编码——npc 已无 id=4 行，恒假死值）
 function Pool_IsEngineerRow(row)
@@ -40,6 +42,8 @@ end
 function Pool_Init()
     Pool_State.entry_cache = {}
     Pool_State.hero_by_rarity = nil
+    Pool_State.formal_hero_set = nil
+    Pool_State.formal_hero_gate_active = false
     Pool_State.ready = true
     print("[pool] init done")
 end
@@ -47,6 +51,43 @@ end
 local function _cfg()
     if CS == nil or CS.HeroDefense == nil or CS.HeroDefense.Config == nil then return nil end
     return CS.HeroDefense.Config.ConfigBridge
+end
+
+-- 正式卡面放行表：以 npc_card_sprite.tab 作为游戏功能配置。
+-- 表中存在有效卡面键时，所有“随机产武将”的入口只从这些武将里抽，避免产出未接入资源。
+function Pool_LoadFormalHeroGate()
+    if Pool_State.formal_hero_set ~= nil then return end
+    local set = {}
+    local active = false
+    local cfg = _cfg()
+    if cfg ~= nil then
+        local ok, rows = pcall(function()
+            return Row_ListToArray(cfg.GetTableList("npc_card_sprite"))
+        end)
+        if ok and rows ~= nil then
+            for _, row in ipairs(rows) do
+                local npc_id = Row_GetInt(row, "npc_id", 0)
+                local card_sprite_key = Row_GetString(row, "card_sprite_key", "")
+                if npc_id > 0 and card_sprite_key ~= "" then
+                    set[npc_id] = true
+                    active = true
+                end
+            end
+        end
+    end
+    Pool_State.formal_hero_set = set
+    Pool_State.formal_hero_gate_active = active
+    if active then
+        local count = 0
+        for _, _ in pairs(set) do count = count + 1 end
+        print("[pool] formal hero gate active, count=" .. tostring(count))
+    end
+end
+
+function Pool_IsHeroProductionEnabled(npc_id)
+    Pool_LoadFormalHeroGate()
+    if Pool_State.formal_hero_gate_active ~= true then return true end
+    return Pool_State.formal_hero_set[npc_id] == true
 end
 
 -- ============ 条目缓存 ============
@@ -85,7 +126,7 @@ function Pool_LoadHeroIndex()
         if kind == Pool_State.hero_unit_kind and not Pool_IsEngineerRow(row) then
             local rarity = Row_GetInt(row, "rarity", 0)
             local id = Row_GetInt(row, "id", 0)
-            if id > 0 and rarity > 0 then
+            if id > 0 and rarity > 0 and Pool_IsHeroProductionEnabled(id) then
                 by_rarity[rarity] = by_rarity[rarity] or {}
                 local lst = by_rarity[rarity]
                 lst[#lst + 1] = id
@@ -137,7 +178,9 @@ function Pool_BuildContext(pool_id, context)
     context = context or {}
     local ctx = {
         pool_id    = pool_id,
-        camp_level = context.camp_level or (Camp_GetLevel and Camp_GetLevel()) or 1,
+        -- 2026-06-27 玩法重构 P1b：进度轴迁到商店等级（主城去等级化）。池门控公式 CampLevelGte/Eq 读 ctx.camp_level，
+        --   这里改喂 Shop_GetLevel → 1002/1003 等池随商店等级解锁（不再随营帐）。回退 context/camp/1 保安全。
+        camp_level = (Shop_GetLevel and Shop_GetLevel()) or context.camp_level or (Camp_GetLevel and Camp_GetLevel()) or 1,
         buff_list  = context.buff_list or (Rogue_GetActiveBuffIds and Rogue_GetActiveBuffIds()) or {},
         chapter    = context.chapter or (Battle_State and Battle_State.chapter_id) or 1,
     }
@@ -214,11 +257,17 @@ local function _resolve_amount(row)
     return lo
 end
 
--- 集合随机取一个 id
-local function _pick_from_set(row)
+-- 集合随机取一个 id；filter_fn 用于正式美术放行过滤等场景。
+local function _pick_from_set(row, filter_fn)
     local set = Row_GetIntArray(row, "gen_id_set")
     if set == nil or #set == 0 then return nil end
-    return set[math.random(1, #set)]
+    if filter_fn == nil then return set[math.random(1, #set)] end
+    local candidates = {}
+    for _, id in ipairs(set) do
+        if filter_fn(id) then candidates[#candidates + 1] = id end
+    end
+    if #candidates == 0 then return nil end
+    return candidates[math.random(1, #candidates)]
 end
 
 -- 按 generate_type + gen_* 列产出实际物
@@ -230,8 +279,17 @@ function Pool_Produce(row, ctx)
     local GT = GENERATE_TYPE or {}
 
     -- gtHeroById / gtSoldier / gtBuilding：先指定 id，无则集合随机 → kind="unit"
-    if gtype == GT.gtHeroById or gtype == GT.gtSoldier or gtype == GT.gtBuilding
-        or gtype == GT.gtHeroFromSet then
+    if gtype == GT.gtHeroById or gtype == GT.gtHeroFromSet then
+        local npc_id = Row_GetInt(row, "gen_id", 0)
+        if npc_id <= 0 then
+            npc_id = _pick_from_set(row, Pool_IsHeroProductionEnabled)
+        end
+        if npc_id ~= nil and npc_id > 0 and not Pool_IsHeroProductionEnabled(npc_id) then return nil end
+        if npc_id == nil or npc_id <= 0 then return nil end
+        return { kind = "unit", npc_id = npc_id, lv = gen_level }
+    end
+
+    if gtype == GT.gtSoldier or gtype == GT.gtBuilding then
         local npc_id = Row_GetInt(row, "gen_id", 0)
         if npc_id <= 0 then
             npc_id = _pick_from_set(row)
@@ -420,3 +478,4 @@ function Pool_DryRunByTier(pool_id, context)
     end
     return { by_tier = by_tier, by_kind = by_kind, total_weight = dry.total_weight }
 end
+

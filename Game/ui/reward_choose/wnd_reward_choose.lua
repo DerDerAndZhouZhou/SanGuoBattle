@@ -57,6 +57,10 @@ end
 
 -- 轮询（全局，便于测试直接调）
 function WndReward_Poll()
+    if BattleUI_ShouldSuppressBattlePanels ~= nil and BattleUI_ShouldSuppressBattlePanels() then
+        hide()
+        return
+    end
     local choices = Rogue_State and Rogue_State.current_choices or nil
     if choices == nil then hide(); return end
     if ensure_panel() == nil then return end

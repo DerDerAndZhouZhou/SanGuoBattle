@@ -8,7 +8,7 @@
 --   - 提供 DamageStats_GetDPS(handle) 当前 DPS
 --   - DamageStats_Init() 在每波开始时清零（由 Wave_Start 调）
 --
--- 命名约定（CLAUDE.md §6）：
+-- 命名约定（AGENTS.md §6）：
 --   - DamageStats_* 全局函数
 --   - DamageStats_State 幂等
 
@@ -120,3 +120,4 @@ function DamageStats_GetTotalRows()
 end
 
 print("[damage_stats_manager] loaded")
+

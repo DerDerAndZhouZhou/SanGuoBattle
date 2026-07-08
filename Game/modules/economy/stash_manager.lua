@@ -235,11 +235,8 @@ function Stash_FindFirstEmptySlot()
 end
 
 function Stash_GetCapacity()
-    -- v6：容量 = 初始 + 基地每升 1 级 × per（基地等级即时读，升级后自动增长）
-    local base = Stash_State.base_capacity or 8
-    local per  = Stash_State.capacity_per_level or 2
-    local lv   = (Camp_GetLevel and Camp_GetLevel()) or 1
-    return base + math.max(0, lv - 1) * per
+    -- 2026-06-27 玩法重构 P1b：背包容量固定（主城去等级化，不再随营帐升级增长）。
+    return Stash_State.base_capacity or 8
 end
 
 function Stash_IsFull()

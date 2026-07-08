@@ -13,8 +13,11 @@ function Shop_OnLoad(panel)
     WndShop_State.list  = UI_Find(panel, "shop_list")
     WndShop_State.gold  = UI_Find(panel, "gold")
     WndShop_State.toast = UI_Find(panel, "toast")
+    WndShop_State.shop_lv = UI_Find(panel, "shop_lv")
     local rbtn = UI_Find(panel, "btn_refresh")
     if rbtn ~= nil then WndShop_State.refresh_lbl = UI_Find(rbtn, "lbl") end
+    local ebtn = UI_Find(panel, "btn_buyexp")
+    if ebtn ~= nil then WndShop_State.buyexp_lbl = UI_Find(ebtn, "lbl") end
     UI_SetActive(panel, false)
 end
 
@@ -59,6 +62,26 @@ function Shop_SyncNow()
     if WndShop_State.refresh_lbl ~= nil and Shop_GetRefreshCost ~= nil then
         local cost = Shop_GetRefreshCost() or 0
         UI_SetText(WndShop_State.refresh_lbl, "刷新(" .. cost .. "金)")
+    end
+    -- 商店等级 + 经验进度 + 买经验按钮（2026-06-27 玩法重构 P1a UI）
+    local lv = (Shop_GetLevel and Shop_GetLevel()) or 1
+    local cap = (Economy_State and Economy_State.shop_level_cap) or 9
+    if WndShop_State.shop_lv ~= nil then
+        if lv >= cap then
+            UI_SetText(WndShop_State.shop_lv, "商店 Lv." .. lv .. " (满级)")
+        else
+            local exp = (Economy_State and Economy_State.exp) or 0
+            local req = (Economy_GetExpRequired and Economy_GetExpRequired(lv)) or 0
+            UI_SetText(WndShop_State.shop_lv, string.format("商店 Lv.%d  经验 %d/%d", lv, exp, req))
+        end
+    end
+    if WndShop_State.buyexp_lbl ~= nil then
+        if lv >= cap then
+            UI_SetText(WndShop_State.buyexp_lbl, "满级")
+        else
+            local c = (Economy_State and Economy_State.buy_exp_cost) or 4
+            UI_SetText(WndShop_State.buyexp_lbl, "买经验\n-" .. c .. "金")
+        end
     end
     local stock = (Shop_State and Shop_State.stock) or nil
     if stock == nil then return end
@@ -123,6 +146,15 @@ end
 function Shop_OnRefresh(sender)
     if Shop_Refresh ~= nil then Shop_Refresh() end
     WndShop_State.last_hash = ""
+    Shop_SyncNow()
+end
+
+-- 买经验（2026-06-27 玩法重构 P1a UI）：花金升商店等级 → 卡池出率改善。失败弹 toast。
+-- 注：升级仍走现有 levelup→肉鸽三选一（复用本局 level 轴，决策 E）。升级后需手动刷新看新出率（TFT 同款）。
+function Shop_OnBuyExp(sender)
+    if Economy_BuyExp == nil then return end
+    local ok = Economy_BuyExp()
+    if ok ~= true then Shop_ShowToast("金币不足或已满级") end
     Shop_SyncNow()
 end
 

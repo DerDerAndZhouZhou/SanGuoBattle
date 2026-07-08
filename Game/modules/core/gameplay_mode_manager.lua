@@ -6,7 +6,7 @@
 --
 -- 接入点：Battle_OnSceneReady 在 level row 加载后调 Mode_Init(level.gameplay_mode_id)
 --
--- 命名约定：CLAUDE.md §6
+-- 命名约定：AGENTS.md §6
 --   Mode_* 全局 / Mode_State 幂等
 
 Mode_State = Mode_State or {
@@ -85,3 +85,4 @@ function Mode_Reset()
     Mode_State.current_id = 0
     Mode_State.current = nil
 end
+

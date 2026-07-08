@@ -24,30 +24,20 @@ end
 local function refresh()
     local r = WndCamp_State.refs
     if r == nil then return end
-    local info = (Camp_GetUpgradeInfo ~= nil) and Camp_GetUpgradeInfo() or nil
-    if info == nil then return end
-    local cur_lv = info.current_lv or 1
-    local is_max = (info.is_max == true)
+    -- 2026-06-27 玩法重构 P1b：主城去等级化 → 详情改纯展示，隐藏升级按钮（升级体系移到商店）。
     local cur_hp, max_hp = 0, 0
-    if CS and CS.HeroDefense and CS.HeroDefense.Battle and CS.HeroDefense.Battle.BattleBridge then
+    -- 2026-06-28 P2c 顺修：主城真实血量在 grid_state Base_State（R1e 迁此）；C# 桥 Battle_GetCampHp 已 stale，优先读 GridState。
+    if GridState_GetBaseHp ~= nil and GridState_GetBaseMaxHp ~= nil then
+        cur_hp = GridState_GetBaseHp("own")
+        max_hp = GridState_GetBaseMaxHp("own")
+    elseif CS and CS.HeroDefense and CS.HeroDefense.Battle and CS.HeroDefense.Battle.BattleBridge then
         cur_hp = CS.HeroDefense.Battle.BattleBridge.Battle_GetCampHp()
         max_hp = CS.HeroDefense.Battle.BattleBridge.Battle_GetCampMaxHp()
     end
-    if r.title ~= nil then UI_SetText(r.title, "营帐 lv" .. tostring(cur_lv)) end
+    if r.title ~= nil then UI_SetText(r.title, "主城") end
     if r.hp ~= nil then UI_SetText(r.hp, "血量 " .. tostring(cur_hp) .. "/" .. tostring(max_hp)) end
-    if is_max then
-        if r.desc ~= nil then UI_SetText(r.desc, "已满级") end
-        if r.btntext ~= nil then UI_SetText(r.btntext, "已满级") end
-    else
-        local cost   = info.cost or 0
-        local hp_mul = info.next_hp_mul or 1.0
-        local gacha  = info.gacha_boost or 0
-        local reward = info.reward_boost or 0
-        if r.desc ~= nil then UI_SetText(r.desc, string.format("下一级血 x%.1f、传奇 +%d%%、奖励 +%d%%", hp_mul, gacha, reward)) end
-        if r.btntext ~= nil then UI_SetText(r.btntext, "升级（花费 " .. tostring(cost) .. " 金币）") end
-    end
-    -- 无 UI_SetInteractable → 用颜色表达满级禁用（灰）/可升级（蓝）
-    if r.upgrade_btn ~= nil then UI_SetColor(r.upgrade_btn, is_max and "#555566FF" or "#4C8CD9FF") end
+    if r.desc ~= nil then UI_SetText(r.desc, "主城血量固定，不可升级") end
+    if r.upgrade_btn ~= nil then UI_SetActive(r.upgrade_btn, false) end
 end
 
 -- 点击基地 → 打开（CampVisualController 调）

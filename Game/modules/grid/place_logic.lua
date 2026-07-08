@@ -24,7 +24,7 @@
 --     3. 拖拽源是 unit_field：Unit_Destroy 原位
 --     4. 触发事件 + 触觉反馈
 --
--- 命名约定：CLAUDE.md §6
+-- 命名约定：AGENTS.md §6
 --   Place_* 全局函数
 
 Place_State = Place_State or {
@@ -97,6 +97,11 @@ function Place_EvalCell(row, col, source)
         if applicable and p == nil then return 4 end
     end
 
+    -- 2026-06-27 玩法重构 P1c：背包卡新部署到空格(非升级/合成) + 超人口上限 → red（建筑器械 cost=0 不拦）。
+    if is_deploy_from_bag and #intersected == 0 and Pop_CanDeploy ~= nil and not Pop_CanDeploy(source.id) then
+        return 4
+    end
+
     -- 其余可放下场景（空格 / 任意相交 / fully cover / 不同占位 / partial intersect）→ green
     -- 落手时由 Place_Resolve 决定走 直接放置 / 升级 / 合成 / 把相交卡入包后替换
     return 3
@@ -140,7 +145,7 @@ function Place_BboxHitsCamp(row, col, w, h)
 end
 
 -- R1c (2026-06-10) 三区门控：bbox 内每一格都在【己方区】才算 true（背包卡部署落点判定）。
--- Battle_IsCellInOwnZone 由 GridMap.InitZones(own_zone_cols,...) 设定的列阈值判定（己方区=左起 N 列）。
+-- Battle_IsCellInOwnZone 由 C# GridMap 判定；Scene2D Cell.zone 优先，旧列阈值仅作 fallback。
 function Place_BboxInOwnZone(row, col, w, h)
     if Battle_IsCellInOwnZone == nil then return true end  -- API 不可用时不卡（向后兼容）
     for r = row, row + h - 1 do
@@ -349,6 +354,13 @@ function Place_Direct(row, col, source)
     -- 批3 3c (A.1)：仅「从背包部署」(card_inventory/inventory) 传 from_stash=true 触发 on_deploy；
     --   unit_field 删原+重 spawn 兜底是「网格内移动」语义 → 不传（不触发指挥战法）。
     local from_stash = (source.kind == "card_inventory" or source.kind == "inventory")
+    -- 2026-06-27 玩法重构 P1c：背包新部署超人口上限 → 拒绝（建筑器械 cost=0 恒通过；移动/合成不走此路）。
+    if from_stash and Pop_CanDeploy ~= nil and not Pop_CanDeploy(source.id) then
+        if Event_Emit ~= nil then Event_Emit("DeployBlocked", "population") end
+        if Feedback_RedDenied ~= nil then Feedback_RedDenied() end
+        print(string.format("[place] deploy blocked by population npc=%d", source.id or -1))
+        return false
+    end
     local new_u = Unit_Spawn and Unit_Spawn(source.id, row, col, source.lv or 1, spawn_hp, from_stash) or nil
     if new_u == nil then
         print(string.format("[place] direct spawn fail npc=%d (%d,%d)", source.id, row, col))
@@ -536,3 +548,4 @@ function Place_StashDrop(source, target_slot)
     if Stash_SwapByIndex ~= nil then return Stash_SwapByIndex(src_idx, target_slot) end
     return false
 end
+

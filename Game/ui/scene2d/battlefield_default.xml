@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  2D 场景编辑器战场布局导出文件。
+  C# 桥接只读取布局并生成世界 CellView；玩法逻辑仍走 Lua + GridMap/BattleBridge。
+
+  centerX/centerY 为当前运行时最终沙盘中心：旧场景中心(0,-1.28) + grid_x/y_offset_cells。
+  后续编辑器可改为导出逐格 <Cell row="" col="" x="" y="" width="" height=""/>。
+-->
+<Battlefield2D name="battlefield_default" designWidth="1280" designHeight="720">
+  <Grid name="battle_grid"
+        rows="8"
+        cols="10"
+        centerX="2.5575"
+        centerY="-0.60"
+        cellW="1.55"
+        cellH="0.68"
+        perspective="true"
+        topScale="0.82"
+        bottomScale="1.08"
+        z="0"/>
+</Battlefield2D>

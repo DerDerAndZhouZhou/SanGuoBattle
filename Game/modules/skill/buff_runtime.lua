@@ -15,7 +15,7 @@
 --   Buff_State = 单位级运行时 buff（本文件管理）
 --   两套独立，不互通
 --
--- 命名约定 CLAUDE.md §6: 全局函数 + State 表幂等
+-- 命名约定 AGENTS.md §6: 全局函数 + State 表幂等
 
 Buff_State = Buff_State or {
     by_handle = {},   -- [handle] = list of buff records
@@ -273,3 +273,4 @@ if Buff_State._initialized ~= true then
     Buff_State._initialized = true
     print('[buff_runtime] loaded')
 end
+

@@ -7,7 +7,7 @@
 --   - aura 影响半径（格数）+ aura_effects（buff list）
 --   - 受伤回调 → 调 Battle_OnFailed 检测
 --
--- 命名约定：CLAUDE.md §6
+-- 命名约定：AGENTS.md §6
 --   - Camp_* 全局函数
 --   - Camp_State 幂等 table
 
@@ -149,6 +149,7 @@ end
 
 -- 玩家点 升级 按钮（UI 调）
 function Camp_TryUpgrade()
+    do return false end  -- 2026-06-27 玩法重构 P1b：主城去等级化，禁止升级（升级体系移到商店）
     if not Camp_State.ready then return false end
     if Camp_State.level >= 3 then return false end   -- Phase6-A 营帐上限 5→3
     local cost = Camp_GetUpgradeCost()
@@ -229,6 +230,7 @@ local function _LookupCampLevelRow(level_id)
 end
 
 function Camp_Upgrade()
+    do return false, (Camp_State.level or 1), "主城已固定，不可升级" end  -- 2026-06-27 玩法重构 P1b
     local cur = Camp_State.level or 1
     local next_lv = cur + 1
     local row = _LookupCampLevelRow(next_lv)
@@ -270,12 +272,11 @@ function Camp_GetUpgradeInfo()
     }
 end
 
--- R1c (2026-06-10) 结构重设计·块1-D1.1：己方区列数 = 基地等级驱动（camp_level.own_zone_cols）
--- 调用方：battle_manager.Battle_RefreshZones（init + CampUpgraded 时），接 GridMap.InitZones。
--- 取值（各档列数）= 数值，留块5/R7；当前 camp_level.tab lv1=2/lv2=3/lv3=4 占位。
+-- 旧接口保留：Scene2D Cell.zone 已成为己方/敌方区权威来源；该函数仅供无 zone 旧布局 fallback。
 function Camp_GetOwnZoneCols()
     local lv = Camp_State.level or 1
     local row = _LookupCampLevelRow(lv)
     if row == nil then return 2 end  -- 兜底默认 2 列（与 GridMap.OwnZoneCols 默认一致）
     return (Row_GetInt and Row_GetInt(row, "own_zone_cols", 2)) or 2
 end
+

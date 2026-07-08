@@ -1,6 +1,6 @@
 -- Game/lua/module/core/metric_collector.lua
 -- P1.7 新建（2026-05-26）— E 相 C1 metric 埋点 stub
--- 按 CLAUDE.md §12 MVP 数据准入门槛
+-- 按 AGENTS.md §12 MVP 数据准入门槛
 --
 -- 当前实现：本地 PlayerPrefs 落盘（不上传）
 -- TODO P2: 接抖音/微信 SDK 上报
@@ -10,7 +10,7 @@
 --   - win_rate[deck_sig]:  带某英雄组合的胜率
 --   - retention_d1:        次日留存（last_play_date 比对）
 --
--- 命名约定 CLAUDE.md §6: 全局函数 + State 表幂等
+-- 命名约定 AGENTS.md §6: 全局函数 + State 表幂等
 
 Metric_State = Metric_State or {
     pick_rate     = {},   -- [card_id] = {pick=0, shown=0}
@@ -224,3 +224,4 @@ if Metric_State._initialized ~= true then
     Metric_OnSessionStart()
     print('[metric_collector] loaded - pick/win/retention_d1 + 批2(skill_dmg_share/cast_count/time_to_first/nodmg_wave) 埋点已激活')
 end
+

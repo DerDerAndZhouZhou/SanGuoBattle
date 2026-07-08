@@ -7,6 +7,9 @@
 
   <Image name="inv_strip" anchor="stretch-left" pos="8,0" size="210,0" margin="0,80,0,8" color="#14121ADB">
     <Text name="inv_title" anchor="stretch-top" pos="0,-3" size="0,24" text="背包" fontSize="17" color="#F2E6B3FF" align="center" />
+    <Button name="btn_gm" anchor="top-right" pos="-6,-3" size="44,24" color="#7A3FD9F2" onClick="GM_Toggle">
+      <Text name="lbl" anchor="stretch" text="GM" fontSize="13" color="#FFFFFFFF" align="center" />
+    </Button>
     <List name="inv_list" anchor="stretch" margin="6,30,6,6" direction="vertical" spacing="8" padding="0,0,0,0" color="#00000000" />
   </Image>
 

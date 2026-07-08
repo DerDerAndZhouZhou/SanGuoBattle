@@ -1,6 +1,6 @@
 ======================================================================
  wave.tab — 字段与改法说明
- 自动生成 2026-06-14 · 源 wave.tab · 编码 utf-8 · 共 13 列 100 行数据
+ 自动生成 2026-07-08 · 源 wave.tab · 编码 utf-8 · 共 13 列 100 行数据
  注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
 ======================================================================
 
@@ -96,7 +96,8 @@
   #   波 4 = 全兵种 + 近战武将 + 远程武将（多量）
   #   波 5 = 章末 BOSS（mtBoss/mtMegaBoss）+ 杂兵护卫
   # 武将占比按 chapter.txt monster_hero_ratio 字段渐进抬升（关 1-3：10% / ... / 关 19-20：70%）
-  # monster_spawn_list: json，[{monster_id, count, interval, lane, delay}]
+  # monster_spawn_list: json，[{monster_id, count, interval, lane, delay, spawn_mode?, row?, col?}]
+  #   spawn_mode: enemy_random(默认，随机敌方区域) / fixed_cell(固定格，需 row+col；spawn_row/spawn_col 同义)
   # pre_wave_banner_color: red / yellow / dark_red(boss)
   # wave_modifier_json: 全波修饰 {"hp_mul":1.0,"speed_mul":1.0,"atk_mul":1.0}
 

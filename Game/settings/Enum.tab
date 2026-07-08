@@ -94,6 +94,8 @@ ATK_TARGET	atNearest	0
 ATK_TARGET	atHeroFirst	1
 ATK_TARGET	atBuildingFirst	2
 ATK_TARGET	atNoAttack	3
+ATK_TARGET	atRoleFirst	4
+ATK_TARGET	atMageFirst	5
 ATK_SHAPE	asPoint	0
 ATK_SHAPE	asArea	1
 ATK_SHAPE	asLine	2

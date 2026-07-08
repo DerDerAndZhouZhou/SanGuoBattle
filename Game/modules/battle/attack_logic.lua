@@ -14,7 +14,7 @@
 --   - 批1c 三段式：出手帧 t0(Attack_FireT0 锁目标+播动画+排timer) → 命中帧 t_hit(Attack_OnStrike 复验+结算/发弹)；
 --     CD 锚定 t0 立即重置；伤害公式拆 Attacker(攻方半快照)/Defender(守方半命中帧现值)；远程单体 t_hit 才 spawn 追踪弹 snap 随弹携带
 --
--- 命名约定：CLAUDE.md §6
+-- 命名约定：AGENTS.md §6
 --   - Attack_* 全局函数
 --   - Attack_State 幂等
 
@@ -469,6 +469,32 @@ end
 
 -- ============ 主 tick ============
 
+-- 移动中单位只有在真实当前格与怪发生碰撞/贴近时才停下参战，避免沿路远程单位因射程大而隔空刹车。
+function Attack_ShouldStopMovingForCollision(u, enemies)
+    if u == nil or not u.moving then return true end
+    if Unit_GetCurrentCell == nil or Unit_StopWalk == nil then return false end
+    local cr, cc = Unit_GetCurrentCell(u.handle)
+    if cr == nil or cc == nil then return false end
+    local collision_d2 = 1.6 * 1.6
+    enemies = enemies or {}
+    for _, e in ipairs(enemies) do
+        if e ~= nil and (e.hp == nil or e.hp > 0) then
+            local er, ec = e.row or 0, e.col or 0
+            if Enemy_CurrentCell ~= nil then er, ec = Enemy_CurrentCell(e) end
+            local dr = er - cr
+            local dc = ec - cc
+            if (dr * dr + dc * dc) <= collision_d2 then
+                if Unit_StopWalk(u.handle) then
+                    u.cur_row, u.cur_col = nil, nil
+                    return true
+                end
+                return false
+            end
+        end
+    end
+    return false
+end
+
 function Attack_Tick()
     if not Attack_State.ready then return end
     if Battle_State == nil or Battle_State.phase ~= "WaveActive" then return end
@@ -483,11 +509,10 @@ function Attack_Tick()
     if #enemies == 0 and not base_targetable then return end
 
     for _, u in ipairs(units) do
-        -- R2 收尾 (2026-06-11)：行走中不自动攻击（设计块2.2「仅当被非己方卡物理阻拦时停下攻击」——
-        -- 自由行走中不出手；row/col 已先行转移到目标格，行走中开打会从目标格隔空结算，视觉错位）。
-        -- 撞停开打（被非己方卡阻拦）留 R6 敌方卡片化后实装。
+        -- 2026-07-06：行走中与怪物碰撞/贴近时先停在当前视觉格，再进入普攻；自由行走仍不隔空出手。
         -- 批2 (2026-06-14) 施法态门控：前摇中（u.cast_state ~= nil）不普攻（释技与普攻互斥）。
-        if u.state ~= "die" and not u.moving and u.cast_state == nil and (u.atk_speed or 0) > 0 then
+        local can_attack = (not u.moving) or Attack_ShouldStopMovingForCollision(u, enemies)
+        if u.state ~= "die" and can_attack and u.cast_state == nil and (u.atk_speed or 0) > 0 then
             -- 冷却递减（CD 锚定出手节拍，每 tick 该减就减，避免高攻速丢拍）
             if u.atk_cd > 0 then
                 u.atk_cd = u.atk_cd - Attack_State.tick_interval
@@ -741,12 +766,12 @@ function Attack_PlayAttackVisual(u, t_row, t_col)
         if dr <= -1 then atk_anim = "attack_up"
         elseif dr >= 1 then atk_anim = "attack_down" end
     end
-    if Battle_PlayAnim ~= nil then
-        Battle_PlayAnim(u.handle, atk_anim, Attack_AtkSpdBuffMul(u))
-    end
     -- 攻击时朝向目标：目标 col ≥ 自身 col → 朝右；否则朝左（左右靠 flipX 镜像）
     if Battle_SetUnitFacing ~= nil and u.col ~= nil then
         Battle_SetUnitFacing(u.handle, (t_col or 10) >= u.col)
+    end
+    if Battle_PlayAnim ~= nil then
+        Battle_PlayAnim(u.handle, atk_anim, Attack_AtkSpdBuffMul(u))
     end
 end
 

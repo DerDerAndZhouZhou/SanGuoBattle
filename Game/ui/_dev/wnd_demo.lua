@@ -1,7 +1,7 @@
 -- 热更 UI 系统 阶段0 demo 面板逻辑（业务层，CDN 热更）。
 -- 配套布局 = Game/ui/_dev/wnd_demo.xml；C# UIXmlBuilder 构建后触发 OnLoad 钩子调到这里。
 -- 桥接全局（LuaHost.Boot 注册）：UI_LoadPanel / UI_ReloadPanel / UI_DestroyPanel / UI_Find / UI_SetText / UI_SetActive。
--- xLua delegate userdata 坑（CLAUDE.md §6）：判可用性用 `~= nil`，不要 `if fn then`。
+-- xLua delegate userdata 坑（AGENTS.md §6）：判可用性用 `~= nil`，不要 `if fn then`。
 
 -- 打开入口：构建面板。返回面板 GameObject。
 function WndDemo_Open()
@@ -33,3 +33,4 @@ function WndDemo_OnOk(sender)
     print("[WndDemo] 确定按钮点击 → 热重载 wnd_demo")
     UI_ReloadPanel("wnd_demo")
 end
+

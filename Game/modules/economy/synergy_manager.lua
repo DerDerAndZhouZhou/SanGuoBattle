@@ -10,7 +10,7 @@
 --   故 Init 时把 troop_type 类 def 的 tag_value 名 → int（查全局 TROOP_TYPE）；unit 存 troop_type int 对齐。
 --   faction 是 string 列，直接字符串比较。
 --
--- CLAUDE §6: 全局 Synergy_* + Synergy_State 幂等 table
+-- AGENTS §6: 全局 Synergy_* + Synergy_State 幂等 table
 
 Synergy_State = Synergy_State or {
     ready = false,
@@ -119,3 +119,4 @@ if Synergy_State._loaded ~= true then
     Synergy_State._loaded = true
     print("[synergy_manager] loaded")
 end
+

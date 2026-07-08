@@ -10,7 +10,7 @@
 --       统一走 Skill_Cast(0, skill_id, hint)（v2 批4 退役 effect_json 旧路径）；
 --       9003 营帐回血无 etype → Skill_Cast 返 false → 落硬编码 Camp 回血兜底。
 --
--- 命名约定（CLAUDE.md §6）：
+-- 命名约定（AGENTS.md §6）：
 --   - SkillCard_* 全局
 --   - SkillCard_State 幂等
 
@@ -125,3 +125,4 @@ function SkillCard_TestGrant(skill_id)
 end
 
 print("[skill_card_manager] loaded")
+

@@ -8,7 +8,7 @@
 --   - 武将 lv1-5 用同样线性外推（取首两段 1.0 / 1.5 / 2.0 / 2.5 / 3.0 ATK 与 1.0 / 1.4 / 1.8 / 2.3 / 3.0 HP）
 --   - 攻击 AI 由 attack_logic.lua 0.1s tick 接管，本表只持 unit data
 --
--- 命名约定：CLAUDE.md §6
+-- 命名约定：AGENTS.md §6
 --   - Unit_* 全局函数
 --   - Unit_State 幂等 table（unit_by_handle 句柄表）
 
@@ -463,6 +463,7 @@ function Unit_Spawn(npc_id, row, col, lv, init_hp, from_stash)
         state     = "idle",
         sprite_key= Unit_RowGetString(npc, "sprite_key", ""),
         faction   = Unit_RowGetString(npc, "faction", "neutral"),
+        role      = Unit_RowGetString(npc, "role", ""),
         troop_type = Unit_RowGetInt(npc, "troop_type", 0),   -- Phase4 计数羁绊（Enum→int）
         is_building = is_building,
         is_hero   = is_hero,
@@ -668,7 +669,7 @@ function Unit_WalkTo(handle, new_row, new_col)
         if Attack_CancelPending ~= nil then Attack_CancelPending(u) end
         u.walk_seq = (u.walk_seq or 0) + 1
         local seq = u.walk_seq
-        if Battle_SetUnitFacing ~= nil then Battle_SetUnitFacing(handle, new_col >= from_c) end
+        -- 朝向交给 C# GridMover 的首段/拐弯回调处理，避免按最终列数预设导致第一段方向错误。
         if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, "walk") end
         local parts = {}
         for i = 2, #path do parts[#parts + 1] = string.format("%d,%d", path[i].r, path[i].c) end
@@ -719,7 +720,7 @@ function Unit_WalkToMerge(a_handle, b_handle)
     if Attack_CancelPending ~= nil then Attack_CancelPending(a) end
     a.walk_seq = (a.walk_seq or 0) + 1
     local seq = a.walk_seq
-    if Battle_SetUnitFacing ~= nil then Battle_SetUnitFacing(a_handle, to_c >= from_c) end
+    -- 朝向交给 C# GridMover 的首段/拐弯回调处理，避免按最终列数预设导致第一段方向错误。
     if Battle_PlayAnim ~= nil then Battle_PlayAnim(a_handle, "walk") end
     if Battle_UnitWalkPath ~= nil then
         local parts = {}
@@ -745,17 +746,21 @@ end
 
 -- C# GridMover 段方向回调（2026-06-11 四方向移动）：dir 0=右 1=左 2=上 3=下（段主轴判定，拐弯才调）。
 -- 上下段播 walk_up/walk_down（缺帧时 Battle_PlayAnim 自动回退侧面 walk）；左右段播 walk + flipX 镜像。
--- 上下行走不改 facing（沿用上一横向段朝向，竖直帧本身无左右语义）。
+-- 纵向缺专用帧时固定朝右，避免继承旧攻击/拖拽朝向导致竖向移动看起来随机翻转。
 function Unit_OnWalkSegment(handle, dir)
     local u = Unit_State.unit_by_handle[handle]
     if u == nil or not u.moving or u.state == "die" then return end
     local anim = "walk"
     if dir == 2 then anim = "walk_up"
     elseif dir == 3 then anim = "walk_down" end
-    if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, anim) end
-    if (dir == 0 or dir == 1) and Battle_SetUnitFacing ~= nil then
-        Battle_SetUnitFacing(handle, dir == 0)
+    if Battle_SetUnitFacing ~= nil then
+        if dir == 1 then
+            Battle_SetUnitFacing(handle, false)
+        else
+            Battle_SetUnitFacing(handle, true)
+        end
     end
+    if Battle_PlayAnim ~= nil then Battle_PlayAnim(handle, anim) end
 end
 
 -- 2026-06-14 用户：C# GridMover 每到一格回调。更新"当前格" u.cur_row/cur_col → 战斗(Enemy_PickTarget)按真实格索敌

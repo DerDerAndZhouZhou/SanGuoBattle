@@ -23,6 +23,12 @@ local function ensure_panel()
     return WndUnitDetail_State.panel
 end
 
+local function card_sprite_key(npc_id)
+    local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("npc_card_sprite", "npc_id", tostring(npc_id))
+    if row == nil then return "" end
+    return Row_GetString(row, "card_sprite_key", "")
+end
+
 -- 渲染目标（kind=unit/building→npc 表；monster→monster 表）
 local function render(target)
     local panel = ensure_panel()
@@ -44,9 +50,16 @@ local function render(target)
     end
 
     if refs.portrait ~= nil then
-        local sprite_key = Row_GetString(row, "sprite_key", "")
+        local sprite_key = ""
+        if not is_monster then
+            sprite_key = card_sprite_key(target.id)
+        end
+        if sprite_key == "" then
+            local base_key = Row_GetString(row, "sprite_key", "")
+            if base_key ~= "" then sprite_key = base_key .. "_idle_0" end
+        end
         if sprite_key ~= "" then
-            UI_SetImage(refs.portrait, sprite_key .. "_idle_0")   -- 缺图 → UI_SetImage 白兜底
+            UI_SetImage(refs.portrait, sprite_key)   -- 缺图 → UI_SetImage 白兜底
             UI_SetActive(refs.portrait, true)
         else
             UI_SetActive(refs.portrait, false)

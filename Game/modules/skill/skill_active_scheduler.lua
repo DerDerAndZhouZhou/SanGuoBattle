@@ -13,7 +13,7 @@
 --   - 与 skill_card_manager 互补：scheduler 处理"单位主动 cd 释放"；
 --     skill_card_manager 处理"玩家手放卡"（目前 castable 数据全 0）
 --
--- 命名约定 CLAUDE.md §6: 全局函数 + State 表幂等
+-- 命名约定 AGENTS.md §6: 全局函数 + State 表幂等
 
 SkillActive_State = SkillActive_State or {
     -- [unit_handle] = list of timer records
@@ -172,3 +172,4 @@ if SkillActive_State._initialized ~= true then
     SkillActive_State._initialized = true
     print('[skill_active_scheduler] loaded')
 end
+

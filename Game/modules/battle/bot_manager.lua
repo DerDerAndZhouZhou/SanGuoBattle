@@ -10,7 +10,7 @@
 -- 难度（E3）：单套预设阵容 + GameConfig.bot_difficulty_mul 数值缩放（hp/atk）；多套阵容留后。
 -- 调度：挂 Enemy_AITick 0.2s 节拍（tech-research「不各起 timer」），Bot_Tick 由其调用。
 --
--- 命名约定 CLAUDE.md §6：Bot_* 全局函数 + Bot_State 幂等
+-- 命名约定 AGENTS.md §6：Bot_* 全局函数 + Bot_State 幂等
 
 Bot_State = Bot_State or {
     active     = false,
@@ -19,6 +19,8 @@ Bot_State = Bot_State or {
     queue      = {},      -- 未触发的 playbook 条目（按 t_offset 升序）
     difficulty = 1.0,     -- GameConfig.bot_difficulty_mul
     deploy_col = 9,       -- GameConfig.bot_deploy_col
+    source     = {},      -- P2c：playbook 原始条目副本（循环出牌用）
+    loop       = false,   -- P2c：挑战模式 queue 放完后循环重入列
 }
 
 local function _cfg_get(key, default)
@@ -54,6 +56,12 @@ function Bot_TryStart(mode_id)
     table.sort(queue, function(a, b) return a.t_offset < b.t_offset end)
     Bot_State.queue = queue
     Bot_State.elapsed = 0
+    -- P2c：挑战模式（time_ranking）→ 循环出牌（整局持续施压）；存原始条目副本供重入列
+    Bot_State.loop = (Challenge_IsMode ~= nil and Challenge_IsMode()) == true
+    Bot_State.source = {}
+    for _, e in ipairs(queue) do
+        Bot_State.source[#Bot_State.source + 1] = { t_offset = e.t_offset, npc_id = e.npc_id, lv = e.lv, count = e.count }
+    end
     Bot_State.active = (#queue > 0)
     if Bot_State.active then
         print(string.format("[bot] start mode=%d entries=%d difficulty=%.2f deploy_col=%d",
@@ -66,6 +74,8 @@ function Bot_Stop()
     Bot_State.active = false
     Bot_State.queue = {}
     Bot_State.elapsed = 0
+    Bot_State.source = {}
+    Bot_State.loop = false
 end
 
 -- 实时 Utility（E1 部署格 = 实时决策）：选玩家单位最少的行（推进阻力最小），同分随机
@@ -126,8 +136,17 @@ function Bot_Tick(dt)
         Bot_Deploy(entry)
     end
     if #Bot_State.queue == 0 then
-        -- 脚本放完：bot 静默（已部署单位继续推进/战斗）。循环波次/补牌逻辑留数值阶段。
-        Bot_State.active = false
-        print("[bot] playbook 放完，bot 进入静默")
+        if Bot_State.loop and Bot_State.source ~= nil and #Bot_State.source > 0 then
+            -- P2c：挑战模式循环——按当前 elapsed 偏移把原始条目重新入列（下一轮持续施压）
+            for _, e in ipairs(Bot_State.source) do
+                Bot_State.queue[#Bot_State.queue + 1] =
+                    { t_offset = Bot_State.elapsed + e.t_offset, npc_id = e.npc_id, lv = e.lv, count = e.count }
+            end
+        else
+            -- 通关/PVP 脚本放完：bot 静默（已部署单位继续推进/战斗）。
+            Bot_State.active = false
+            print("[bot] playbook 放完，bot 进入静默")
+        end
     end
 end
+

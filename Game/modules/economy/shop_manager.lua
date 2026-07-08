@@ -2,13 +2,13 @@
 -- Phase4-D (2026-06-01) — 抽卡买卡商店（"商场"业务层）
 --
 -- 借云顶之弈：刷新(消金币)→出一批可买卡；点击购买入背包；场上单位拖入商场回收。
--- 业务全 Lua（CLAUDE §1.1）；UI(InventoryController 商场Tab)仅 poll Shop_State.stock + 调 Shop_*。
--- 池: 1004 商店池（营帐档×稀有度 gtHeroByRarity，红将不产=只合成）。价: card_price.tab。
+-- 业务全 Lua（AGENTS §1.1）；UI(InventoryController 商场Tab)仅 poll Shop_State.stock + 调 Shop_*。
+-- 出率(2026-06-27 玩法重构 P1a): shop_odds.tab（商店等级×颜色权重 蓝/紫/橙 + lv2_prob），红将不产=只合成。价: card_price.tab。
 -- 反套利: 红卡 recyclable=false 禁回收；非购买来源(抽卡/掉落)回收 ×0.5；gold_cap 已在 Economy_AddGold 封顶。
 -- 刷新费(v6): 固定值 economy.shop_refresh_cost（不随基地档,用户拍板）。一次出 8 张。
 -- 购买落点(v6): 背包有空→入背包; 背包满→落网格随机空位; 网格也满→拒绝(set last_error='no_space',UI 弹提示)。
 --
--- CLAUDE §6: 全局 Shop_* + Shop_State 幂等 table
+-- AGENTS §6: 全局 Shop_* + Shop_State 幂等 table
 
 Shop_State = Shop_State or {
     ready = false,
@@ -43,6 +43,15 @@ function Shop_Init()
     end
     Shop_State.ready = true
     print(string.format("[shop] init done slot_count=%d refresh_cost(fixed)=%d", Shop_State.slot_count, Shop_State.refresh_cost_fixed or 2))
+end
+
+-- 商店等级（2026-06-27 玩法重构 P1a）：复用本局 Economy level（击杀/买经验喂），封顶 shop_level_cap。
+function Shop_GetLevel()
+    local lv = (Economy_State and Economy_State.level) or 1
+    local cap = (Economy_State and Economy_State.shop_level_cap) or 9
+    if lv > cap then lv = cap end
+    if lv < 1 then lv = 1 end
+    return lv
 end
 
 -- card_price 按 rarity_int 缓存
@@ -104,17 +113,39 @@ local function _npc_rarity(npc_id)
 end
 
 -- 池→stock 填充（共用：付费刷新 / 免费铺货）。不处理扣费/事件。
+-- 2026-06-27 玩法重构 P1a：出率改由 shop_odds.tab（商店等级×颜色权重 + lv2_prob）驱动，不再走 random_pool 1004。
+--   流程：按 shop_level 行 roll 颜色(蓝2/紫3/橙4) → Pool_PickHeroByRarity（含 npc_card_sprite 放行 + 后续武将树80/20）
+--          → 按 lv2_prob roll 卡牌合成等级(1或2，永不3)。某颜色无已接入武将则该格跳过(出卡数<slot)。
+local function _shop_odds_row()
+    local cfg = _cfg(); if cfg == nil then return nil end
+    return cfg.GetTableInfo("shop_odds", "shop_level", tostring(Shop_GetLevel()))
+end
+
 local function _fill_stock()
     Shop_State.stock = {}
-    local ctx = { camp_level = (Camp_GetLevel and Camp_GetLevel()) or 1 }
-    local products = (Pool_GenerateN and Pool_GenerateN(1004, ctx, Shop_State.slot_count or 5)) or {}
-    for _, p in ipairs(products) do
-        if p.kind == "unit" and p.npc_id then
-            local rr = _npc_rarity(p.npc_id)
+    local row = _shop_odds_row()
+    local wr = (row and Row_GetInt(row, "w_rare",   0)) or 100   -- 蓝 rRare(2)
+    local we = (row and Row_GetInt(row, "w_epic",   0)) or 0     -- 紫 rEpic(3)
+    local wl = (row and Row_GetInt(row, "w_legend", 0)) or 0     -- 橙 rLegend(4)
+    local lv2p = (row and Row_GetInt(row, "lv2_prob", 0)) or 0
+    local total = wr + we + wl
+    for _ = 1, (Shop_State.slot_count or 8) do
+        local rarity_int = 2
+        if total > 0 then
+            local roll = math.random(1, total)
+            if roll <= wr then rarity_int = 2
+            elseif roll <= wr + we then rarity_int = 3
+            else rarity_int = 4 end
+        end
+        local npc_id = (Pool_PickHeroByRarity and Pool_PickHeroByRarity(rarity_int)) or nil
+        if npc_id ~= nil and npc_id > 0 then
+            local lv = 1
+            if lv2p > 0 and math.random(1, 100) <= lv2p then lv = 2 end
+            local rr = _npc_rarity(npc_id)
             Shop_State.stock[#Shop_State.stock + 1] = {
-                npc_id = p.npc_id, lv = p.lv or 1, rarity_int = rr, buy_cost = Shop_GetBuyCost(rr, p.lv or 1),
+                npc_id = npc_id, lv = lv, rarity_int = rr, buy_cost = Shop_GetBuyCost(rr, lv),
             }
-            if Metric_OnCardShown ~= nil then Metric_OnCardShown(p.npc_id) end  -- §12 选率分母
+            if Metric_OnCardShown ~= nil then Metric_OnCardShown(npc_id) end  -- §12 选率分母
         end
     end
 end
@@ -211,6 +242,12 @@ function Shop_OnBuyClicked(idx)
     local stash_ok = (Stash_IsFull == nil) or (not Stash_IsFull())
     local gr, gc = nil, nil
     if not stash_ok then
+        -- 2026-06-27 玩法重构 P1c：背包满→买卡直落网格=新部署，超人口上限则拒绝（不扣钱）。
+        if Pop_CanDeploy ~= nil and not Pop_CanDeploy(card.npc_id) then
+            Shop_State.last_error = "population"
+            if Event_Emit then Event_Emit("ShopBuyFailed", "population") end
+            return false
+        end
         gr, gc = Shop_FindRandomEmptyCellFor(card.npc_id)
         if gr == nil then
             Shop_State.last_error = "no_space"
@@ -257,3 +294,4 @@ function Shop_GetStock() return Shop_State.stock or {} end
 function Shop_ResetAll() Shop_State.stock = {} end
 
 if Shop_State._loaded ~= true then Shop_State._loaded = true; print("[shop_manager] loaded") end
+

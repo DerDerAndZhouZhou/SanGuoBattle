@@ -7,5 +7,7 @@
         <Script File="modules/core/rogue_manager.lua"/>
         <Script File="modules/core/script_formula.lua"/>
         <Script File="modules/core/task_manager.lua"/>
+        <Script File="modules/core/population_manager.lua"/>
+        <Script File="modules/core/challenge_manager.lua"/>
     </GameClient>
 </Config>

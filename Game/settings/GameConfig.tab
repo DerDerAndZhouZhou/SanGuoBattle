@@ -1,11 +1,12 @@
 key	value_type	value	note
 string	string	string	string
-
+			
 键名	值类型	值	说明
 audio_default_bgm_volume	float	1.0	默认 BGM 音量（AudioManager._bgmVolume 起始值）
 audio_default_sfx_volume	float	1.0	默认 SFX 音量（AudioManager._sfxVolume 起始值）
 ad_rewarded_video_id	string	your_ad_unit_id	抖音激励视频广告位 ID（小游戏发布前替换为真 unitId）
 tab_default	string	battle	主菜单默认 Tab
+population_cap	int	50	全局人口上限(2026-06-27玩法重构P1c:每局可部署武将的人口预算;建筑器械不占;稀有度消耗见pop_cost.tab)
 tab_names	string	shop,hero,battle,castle,dungeon	主菜单 5 Tab 名（顺序对应 Tab_Shop/Hero/Battle/Castle/Dungeon tag）
 main_menu_bg_key	string	main_menu_bg	主菜单背景图键（art/bg/{key}.png 或 .jpg；空字符串=不显示）
 ui_sort_pause	int	300	暂停面板最高
@@ -66,10 +67,26 @@ anim_fps_idle	float	6	休闲动画帧率(慢)
 anim_fps_die	float	6	死亡动画帧率(慢)
 double_tap_window_ms	int	250	双击时间窗(ms,R3 GestureArbiter)
 double_tap_radius_px	float	20	双击两点距上限(px,R3 GestureArbiter)
-enemy_move_mode	string	grid	怪移动模式(grid=greedy网格步进/lane=旧lane直走回退,R6)
+enemy_move_mode	string	grid	怪移动模式(grid=通关怪/bot都走网格策略AI;auto=通关怪lane可叠/bot grid不可叠;lane=旧连续推进回退)
 bot_difficulty_mul	float	1.0	bot难度系数(hp/atk缩放,E3,数值R7调)
 bot_deploy_col	int	9	bot部署列(敌方区,R6)
 enemy_speed_scale	float	0.5	怪/bot移动速度全局缩放(2026-06-12 用户调慢显行走,数值R7)
+enemy_spawn_mode	string	enemy_random	通关怪生成方式(enemy_random=随机敌方区域[默认]/fixed_cell=固定格;固定格由wave.monster_spawn_list传row+col)
+enemy_spawn_right_cols	int	3	敌方区域未就绪时的回退靠右列数N(兼容旧right_random配置)
+cell_max_stack	int	5	P2c-rev:同一格子最多叠加几只怪攻同一单位(超额怪走到该格往上/下绕到邻行绕过该单位;不做环位围攻)
+enemy_aggro_range	float	4	怪物主动选择优先目标的感知半径(格);无优先目标时继续朝己方城墙推进
+battlefield_layout_enabled	bool	true	启用2D场景编辑器导出的战场布局XML;失败自动回退Unity场景Grid_Container
+battlefield_layout_path	string	ui/scene2d/gamescene.xml	2D战场布局XML路径(Game根相对);后续由2D场景编辑器导出
+battlefield_layout_hide_scene_grid	bool	true	2D布局启用时隐藏Unity场景内旧Grid_Container,避免旧cell与运行时cell重叠
+grid_x_offset_cells	float	1.65	沙盘网格整体右移格数(正=右移/负=左移/0=不动;单位怪城墙随网格走,背景不动;避免左城墙被背包竖条遮挡;改C#需重出包)
+grid_y_offset_cells	float	1	沙盘网格整体上移格数(2026-06-28用户验收;正=上移/负=下移/0=不动;单位怪城墙随网格走,背景不动;改C#需重出包)
+grid_relayout_enabled	bool	true	运行时按grid.tab重新排布场景Cell节点(45度宽扁地面样板;保持原中心不改Unity场景)
+grid_perspective_enabled	bool	true	45度战场透视网格开关(远处行更窄、近处行更宽;只影响视觉Cell位置和高亮缩放,不改逻辑坐标)
+grid_perspective_top_scale	float	0.82	透视网格最远行宽度倍率(相对cell_w;数值越小远景越收窄)
+grid_perspective_bottom_scale	float	1.08	透视网格最近行宽度倍率(相对cell_w;数值越大近景越展开)
+camp_wall_width_cols	float	1.15	左右贴地城墙视觉宽度(按当前cell_w的列宽倍数缩放;仅影响城墙Sprite宽度)
+camp_wall_x_offset_cols	float	0.0	左右城墙向战场外侧偏移列数(只影响视觉位置;0=贴透视网格最外边界;过大会被背包/屏幕边缘遮挡)
+challenge_match_time	int	180	P2c挑战模式对局时长(秒;时间到比分高者胜;gameplay_mode time_ranking=true 的模式生效)
 proj_speed_default	float	8	普攻投射物默认速度(世界单位/秒;替代硬编码8)
 proj_speed_stone	float	5	投石机弹体速度(慢,石弹感)
 proj_speed_bolt	float	12	连弩弹体速度(快)
