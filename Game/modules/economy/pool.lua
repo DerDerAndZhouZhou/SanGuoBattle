@@ -3,7 +3,7 @@
 --
 -- 设计文档：Docs/plans/2026-05-16-unified-pool-system.md 架构师 §2.2
 --
--- 职责（全 Lua 业务，AGENTS.md §1.1）：
+-- 职责（全 Lua 业务，CLAUDE.md §1.1）：
 --   - Pool_Generate(pool_id, context) 统一池生成入口
 --   - 遍历 random_pool.txt 条目 → formula_list 门控（多公式 AND）→ 加权随机 → 按 GenerateType 产出物
 --   - 接入点（merge_logic / stash_manager / levelup）改调本模块
@@ -22,7 +22,7 @@
 --   { kind="gold"/"diamond"/"exp", amount=N }
 --   或 nil（空池——理论上不该发生，每池有恒真兜底，调用方仍需降级）
 --
--- 命名约定 AGENTS.md §6：全局函数 {Prefix}_{Action}，幂等 {Prefix}_State，禁 local M={}/return M
+-- 命名约定 CLAUDE.md §6：全局函数 {Prefix}_{Action}，幂等 {Prefix}_State，禁 local M={}/return M
 
 Pool_State = Pool_State or {
     ready          = false,

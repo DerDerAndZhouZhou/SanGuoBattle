@@ -10,7 +10,7 @@
 --
 -- xLua delegate userdata 坑：ConfigBridge.GetTable* 返回的 Dictionary 在 Lua 端是 table，字段名按 C# 大小写访问
 --
--- 命名约定（AGENTS.md §6）：
+-- 命名约定（CLAUDE.md §6）：
 --   - 全局 `Economy_*` 函数（动词式：Economy_AddGold / Economy_SpendGold）
 --   - 状态用 `Economy_State = Economy_State or {...}` 幂等 table（支持热重载）
 --   - 不返回 module table

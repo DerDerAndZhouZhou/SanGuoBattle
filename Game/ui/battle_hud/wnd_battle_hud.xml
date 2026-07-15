@@ -1,46 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 对局 HUD 横条（热更 UI · 迁移自 C# BattleHudController 横条部分 + ApplyLayoutV2 最终态）。逻辑 lua/ui/wnd_battle_hud.lua。
-     直接 authoring「重排后最终布局」(免运行时 reparent)：波次→底部居中放大 / 经验条→底部居中 / 倍速·暂停→右侧栏竖排。
-     根 Panel + 各 bar mousePassthrough（不挡战场拖拽），仅 5 个右侧按钮 raycast。金币随商场显隐(在 wnd_shop)。
-     由 C# BattleSceneController.ToggleMainMenuUI 进/出对局调 BattleHud_Open/Close（旧 BattleHud GO 始终抑制）。 -->
+<!-- 极简对局 HUD：当前战斗 UI 全部移除，仅保留返回按钮。 -->
 <Panel name="wnd_battle_hud" anchor="stretch" margin="0,0,0,0">
 
-  <!-- 底部带（视觉·穿透不挡战场） -->
-  <Image name="bottombar" anchor="stretch-bottom" pos="0,0" size="0,56" color="#00000080" mousePassthrough="true" />
-
-  <!-- 经验条（底部居中·穿透）：背景 + Filled 填充 + 文字 -->
-  <Image name="exp_bg" anchor="bottom" pos="0,12" size="480,32" color="#4C4C4CCC" mousePassthrough="true">
-    <Image name="exp_fill" anchor="stretch" fill="0.3" fillMethod="horizontal" fillOrigin="0" color="#66D9FFE6" mousePassthrough="true" />
-    <Text name="exp_text" anchor="stretch" text="Lv.1   0/100 EXP" fontSize="22" color="#FFFFFFFF" align="center" />
-  </Image>
-
-  <!-- 波次（底部居中上方·放大·穿透） -->
-  <Text name="wave_text" anchor="bottom" pos="0,80" size="560,64" text="波次 1/5" fontSize="48" color="#FFFFFFFF" align="center" />
-
-  <!-- 人口计数（左下角·2026-06-27 玩法重构 P1c）：场上武将人口/上限（建筑器械不占）。 -->
-  <Text name="pop_text" anchor="bottom-left" pos="16,64" size="240,30" text="人口 0/50" fontSize="24" color="#FFE0A0FF" align="left" mousePassthrough="true" />
-
-  <!-- 挑战模式计分计时（顶部居中·仅挑战模式显示·2026-06-28 玩法重构 P2c）：时间 + 双方比分。 -->
-  <Text name="challenge_text" anchor="top" pos="0,-14" size="680,44" text="" fontSize="30" color="#FFD966FF" align="center" mousePassthrough="true" />
-
-  <!-- 右侧操作栏（容器穿透·5 按钮竖排：商店/特效/伤害/倍速/暂停） -->
-  <Panel name="sidebar" anchor="right" pos="-12,0" size="110,490">
-    <Button name="btn_shop" anchor="center" pos="0,192" size="96,72" color="#D9A633F2" onClick="Shop_Toggle">
-      <Text name="lbl" anchor="stretch" text="商店" fontSize="22" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_buff" anchor="center" pos="0,96" size="96,72" color="#4C6699F2" onClick="SkillCardWnd_Toggle">
-      <Text name="lbl" anchor="stretch" text="特效" fontSize="22" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_damage" anchor="center" pos="0,0" size="96,72" color="#4C6699F2" onClick="DmgStats_Toggle">
-      <Text name="lbl" anchor="stretch" text="伤害" fontSize="22" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_speed" anchor="center" pos="0,-96" size="96,72" color="#D9A64CE6" onClick="Battle_OnSpeedToggleClicked">
-      <Text name="speed_lbl" anchor="stretch" text="1x" fontSize="28" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_pause" anchor="center" pos="0,-192" size="96,72" color="#B26666E6" onClick="Battle_OnPauseClicked">
-      <Text name="pause_lbl" anchor="stretch" text="暂停" fontSize="28" color="#FFFFFFFF" align="center" />
-    </Button>
-  </Panel>
+  <Button name="btn_return" anchor="top-left" pos="10,-10" size="72,44" color="#00000099" onClick="Battle_ReturnToMenu">
+    <Text name="lbl" anchor="stretch" text="返回" fontSize="20" color="#FFFFFFFF" align="center" />
+  </Button>
 
   <Scripts>
     <Script event="OnLoad" fn="BattleHud_OnLoad" />

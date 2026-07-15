@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 局内 GM 工具。入口在背包条 GM 小按钮；空白遮罩或各窗口关闭按钮都关闭。 -->
+<!-- 局内 GM 工具。入口在底部背包托盘；空白遮罩或关闭按钮都关闭。 -->
 <Panel name="wnd_gm_tools" anchor="stretch" margin="0,0,0,0">
 
   <Button name="mask" anchor="stretch" margin="0,0,0,0" color="#00000088" onClick="GM_HideAll">
@@ -19,13 +19,13 @@
     </Button>
   </Image>
 
-  <Image name="picker_panel" anchor="center" pos="0,0" size="1680,950" color="#17131FF2" visible="false">
-    <Text name="picker_title" anchor="stretch-top" pos="0,-10" size="0,42" text="GM 选择" fontSize="26" color="#FFE080FF" align="center" />
-    <Button name="picker_close" anchor="top-right" pos="-14,-12" size="54,38" color="#8C4040FF" onClick="GM_HideAll">
-      <Text name="lbl" anchor="stretch" text="关闭" fontSize="17" color="#FFFFFFFF" align="center" />
+  <Image name="picker_panel" anchor="center" pos="0,0" size="680,930" color="#17131FF2" visible="false">
+    <Text name="picker_title" anchor="stretch-top" pos="0,-10" size="0,42" text="GM 选择" fontSize="24" color="#FFE080FF" align="center" />
+    <Button name="picker_close" anchor="top-right" pos="-12,-10" size="54,36" color="#8C4040FF" onClick="GM_HideAll">
+      <Text name="lbl" anchor="stretch" text="关闭" fontSize="16" color="#FFFFFFFF" align="center" />
     </Button>
-    <List name="picker_list" anchor="stretch" margin="45,62,45,46" direction="vertical" spacing="10" padding="0,0,0,0" color="#00000000" />
-    <Text name="toast" anchor="bottom" pos="0,8" size="760,32" text="" fontSize="20" color="#9CFFB5FF" align="center" visible="false" />
+    <List name="picker_list" anchor="stretch" margin="24,60,24,42" direction="vertical" spacing="10" padding="0,0,0,0" color="#00000000" />
+    <Text name="toast" anchor="bottom" pos="0,7" size="560,28" text="" fontSize="18" color="#9CFFB5FF" align="center" visible="false" />
   </Image>
 
   <Scripts>

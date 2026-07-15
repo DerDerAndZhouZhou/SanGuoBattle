@@ -4,7 +4,7 @@
 -- 技术：tech-research 块2.2 — 整数 cellId（(r-1)*cols+c）+ 模块级定长数组复用，禁字符串 key
 --   （每次寻路 ~80 次 string 分配的隐藏 GC）。8×10=80 格，BFS 上限极小。
 -- 约定：仅 1×1 单位（块2.4-(2) 角色/器械占 1 格；建筑不可移动不走寻路）。
--- 命名：AGENTS.md §6 — 全局 Path_*；状态用幂等 table。
+-- 命名：CLAUDE.md §6 — 全局 Path_*；状态用幂等 table。
 
 Path_State = Path_State or {
     -- BFS 复用数组（按 rows*cols 容量懒扩；元素按本次寻路逐格覆盖，用 visit 代标记免清零）

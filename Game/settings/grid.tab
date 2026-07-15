@@ -1,6 +1,6 @@
 ﻿id	rows	cols	cell_w	cell_h	camp_rect	cell_hp	attackable	note
 int	int	int	float	float	int[]	int	bool	string
-			1.55	0.68		0	false
+			0.72	0.86		0	false
 网格ID	行数	列数	单格世界宽	单格世界高	营帐占位	单格生命值(0=不可破)	格子可被怪攻击	备注
-0	8	10	1.55	0.68	0,0,0,0	0	false	全锁基础模板(v8:45度地面样板;8×10宽扁网格;双基地在网格左右两侧外,非网格格→camp_rect置空,IsCellInCamp恒false)
-1	8	10	1.55	0.68	0,0,0,0	0	false	关1:8×10宽扁网格(80格全可部署);初始解锁最左两列col1-2(16格);双基地在网格外左右两侧(非网格格)
+0	14	11	0.72	0.86	0,0,0,0	0	false	全锁基础模板(占城式竖屏蜂窝网格;14×11;棋盘左右超出相机裁切;上下红绿区域由Scene3D zone定义)
+1	14	11	0.72	0.86	0,0,0,0	0	false	关1:14×11占城式蜂窝网格;棋盘左右超出相机裁切;己方/敌方区域由Scene3D zone定义

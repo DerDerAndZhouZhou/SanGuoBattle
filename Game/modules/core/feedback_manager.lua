@@ -4,11 +4,11 @@
 -- 封装 C# 端 5 个全局函数（HitFeedback_Play / DamageNum_Spawn / VFX_Play / VFX_PlayOnUnit / Device_Vibrate）
 -- 业务 Lua（gameplay / ui / managers）**只调 Feedback_*** 不直调底层 C# 名，方便未来重构。
 --
--- xLua delegate userdata 坑（AGENTS.md §6）：
+-- xLua delegate userdata 坑（CLAUDE.md §6）：
 --   C# Action 注入 Lua 后是 userdata 而非 function。
 --   判断可用性必须用 `if Feedback_State.fn ~= nil`，不能用 `if Feedback_State.fn then`。
 --
--- 命名约定（AGENTS.md §6）：
+-- 命名约定（CLAUDE.md §6）：
 --   - 全局 `Feedback_*` 函数（动词式：Feedback_Hit / Feedback_DamageNumber）
 --   - 状态用 `Feedback_State = Feedback_State or {...}` 幂等 table（支持热重载）
 --   - 不返回 module table（no `local M = {} / return M`）

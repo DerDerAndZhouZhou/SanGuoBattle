@@ -9,7 +9,7 @@
 --
 -- 入口：Battle_OnSceneReady(level_id) 由 C# BattleSceneController 调
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   Battle_* / Result_* 全局 / Battle_State 幂等
 
 Battle_State = Battle_State or {
@@ -236,7 +236,7 @@ function Battle_GetConfigText(key, default_val)
     return v
 end
 
--- 存档桥可用性（AGENTS.md §6/§10：xLua delegate 注入后是 userdata，判 nil 不判真假）
+-- 存档桥可用性（CLAUDE.md §6/§10：xLua delegate 注入后是 userdata，判 nil 不判真假）
 function Battle_SaveBridgeReady()
     return Save_GetInt ~= nil and Save_SetInt ~= nil
         and Save_GetString ~= nil and Save_SetString ~= nil

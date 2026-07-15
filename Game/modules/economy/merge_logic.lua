@@ -11,7 +11,7 @@
 --   - 合成 vfx + 飘字 + 触觉（Feedback_SynthSuccess）
 --   - 升级 vfx + 触觉（Feedback_LevelUp）
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   Merge_* 全局函数
 
 Merge_State = Merge_State or {

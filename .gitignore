@@ -1,6 +1,6 @@
 # HeroDefense 库只跟踪 Game / Build / ArtResource / uieditor，其余全忽略。
 # （HeroDefenseEngine = 另一独立库；游戏正式包不入库、直接上平台；
-#   Docs/Tools/.codex/.agents/codexwork/findings/progress/task_plan 等开发件不入库）
+#   Docs/Tools/.claude/CLAUDE.md/findings/progress/task_plan 等开发件不入库）
 /*
 !/.gitignore
 !/Game
@@ -8,7 +8,7 @@
 !/ArtResource
 !/uieditor
 
-# Codex/Claude 生成与参考临时资源，保留本地，不上传 Product 仓。
+# AI 生成与参考临时资源，保留本地，不上传 Product 仓。
 # 正式入包素材需整理后复制到 Game/resources/... 再提交。
 /ArtResource/generated/
 /ArtResource/references/

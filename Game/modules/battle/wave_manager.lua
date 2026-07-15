@@ -16,7 +16,7 @@
 --     4. 2s 后开始备战倒计时
 --   wtNormal：直接进入备战倒计时
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   Wave_* 全局 / Wave_State 幂等
 
 Wave_State = Wave_State or {

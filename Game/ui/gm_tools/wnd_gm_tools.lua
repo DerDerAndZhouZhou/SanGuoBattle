@@ -1,7 +1,8 @@
 -- 局内 GM 工具（热更 UI）。入口由背包条 GM 小按钮调用 GM_Toggle。
 -- 工具：
---   1) 添加武将到背包：10 列卡片网格，点击后把武将卡加入 Stash_State.cards。
---   2) 生成怪物：10 列卡片网格，点击后生成在最右列中间行。
+--   1) 添加武将到背包：竖屏 4 列卡片网格，点击后把武将卡加入 Stash_State.cards。
+--   2) 生成怪物：竖屏 4 列卡片网格，点击后生成在最后一排中间格。
+local GM_PICKER_COLS = 4
 GM_State = GM_State or {
     panel = nil,
     tool_panel = nil,
@@ -169,14 +170,14 @@ local function rebuild_picker(items)
     if GM_State.picker_list == nil then return end
     UI_DestroyChildren(GM_State.picker_list)
     GM_State.card_map = {}
-    local row_count = math.ceil(#items / 10)
+    local row_count = math.ceil(#items / GM_PICKER_COLS)
     for r = 1, row_count do
         local row = UI_CreateFromTemplate(GM_State.picker_list, "gm_card_row", "gm_row_" .. r)
         if row ~= nil then
-            for c = 1, 10 do
+            for c = 1, GM_PICKER_COLS do
                 local btn = UI_Find(row, "slot_" .. c)
                 if btn ~= nil then
-                    local idx = (r - 1) * 10 + c
+                    local idx = (r - 1) * GM_PICKER_COLS + c
                     set_card(btn, items[idx])
                 end
             end
@@ -223,8 +224,8 @@ local function gm_spawn_monster(monster_id)
     if Enemy_Spawn == nil then return false end
     local rows = (GridState_State and GridState_State.rows) or 8
     local cols = (GridState_State and GridState_State.cols) or 10
-    local row = math.max(1, math.ceil(rows / 2))
-    local col = math.max(1, cols)
+    local row = math.max(1, rows)
+    local col = math.max(1, math.ceil(cols / 2))
     local e = Enemy_Spawn(monster_id, 1, (Battle_State and Battle_State.level_id) or 1001, nil, {
         spawn_mode = "fixed_cell",
         row = row,

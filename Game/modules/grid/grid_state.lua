@@ -16,7 +16,7 @@
 --   GridState_GetBaseHp(side) / GetBaseMaxHp(side) / IsBaseAlive(side) / RefillBase(side, hp)
 --   Base_State.{left,right}_{hp,max_hp}  城墙 CampVisualController poll 读
 --
--- 命名约定：AGENTS.md §6  GridState_* 全局 / GridState_State 幂等
+-- 命名约定：CLAUDE.md §6  GridState_* 全局 / GridState_State 幂等
 
 GridState_State = GridState_State or {
     rows = 0,

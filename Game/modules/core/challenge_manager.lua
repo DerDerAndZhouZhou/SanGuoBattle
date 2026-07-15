@@ -12,7 +12,7 @@
 --   计分钩子：Events.ENEMY_KILLED（bot 单位死→玩家加分）+ "UnitKilled"（玩家单位死→bot 加分）。
 --   结算统一走 Battle_OnVictory/OnFailed（内含 Metric_OnBattleSettle，§12 硬门槛不回归）。
 --
--- 命名约定 AGENTS.md §6：Challenge_* 全局 / Challenge_State 幂等。
+-- 命名约定 CLAUDE.md §6：Challenge_* 全局 / Challenge_State 幂等。
 
 Challenge_State = Challenge_State or {
     active      = false,

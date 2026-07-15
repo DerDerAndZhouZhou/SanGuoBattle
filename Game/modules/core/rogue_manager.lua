@@ -10,7 +10,7 @@
 --   - 裁决 A：取消 rarity 保底（1003 条目无 rarity 列，回查重抽无意义）
 --   - 玩家选定 → Rogue_DispatchPoolReward 按 kind 分发应用
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 -- Rogue_State 幂等 table
 
 Rogue_State = Rogue_State or {

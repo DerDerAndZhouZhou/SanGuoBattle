@@ -3,7 +3,7 @@
 --
 -- 设计文档：Docs/plans/2026-05-16-unified-pool-system.md 架构师 §2.1 / §3（Round 14 规格修订）
 --
--- 职责（全 Lua 业务，AGENTS.md §1.1）：
+-- 职责（全 Lua 业务，CLAUDE.md §1.1）：
 --   - ScriptFormula_Check(formula_id, p1, p2, p3, ctx) 派发入口 → _G[func_name](p1,p2,p3,ctx)
 --   - 15 个 Formula_XXX 公式实现（恒真 / 工兵 / lv 对 / 营地等级 / buff / 章节 / lv 条件 / 工兵合成）
 --   - script_formula.txt 的「加载」由 C# ConfigManager 完成；本模块只读表 + 派发 + 判定
@@ -14,14 +14,14 @@
 --   - 删旧公式 13(CampLevelWeightMul)；新增 13 NotHasBuff / 14 InputLvCondition / 15 EngineerSynth
 --   - 找不到公式 / func 未定义 → 安全降级返回 false
 --
--- 命名约定 AGENTS.md §6：全局函数 {Prefix}_{Action}，幂等 {Prefix}_State，禁 local M={}/return M
+-- 命名约定 CLAUDE.md §6：全局函数 {Prefix}_{Action}，幂等 {Prefix}_State，禁 local M={}/return M
 
 ScriptFormula_State = ScriptFormula_State or {
     ready         = false,
     formula_cache = {},   -- formula_cache[id] = { func_name=... }
 }
 
--- ============ 内部枚举表：lv 条件（Formula_InputLvCondition 用，AGENTS.md 要求写在 Lua 内）============
+-- ============ 内部枚举表：lv 条件（Formula_InputLvCondition 用，CLAUDE.md 要求写在 Lua 内）============
 -- LV_CONDITION[condition_id] = { {lvA,lvB}, ... }（无序对集合）
 -- 1-4：稀有度档位解锁（lv_sum 渐进）；11-16：精确单对
 LV_CONDITION = {

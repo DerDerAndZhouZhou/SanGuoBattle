@@ -17,7 +17,7 @@
 --   C# GestureArbiter（UnitView/DragInputBridge 共用）分类出 tap/双击 →
 --   本模块 Battle_OnTap（轻点弹详情）/ Battle_OnDoubleTap（先清详情再收回背包）。
 --
--- 命名约定 AGENTS.md §6：全局 Battle_* 函数 + Inspect_State 幂等 table；无 module table。
+-- 命名约定 CLAUDE.md §6：全局 Battle_* 函数 + Inspect_State 幂等 table；无 module table。
 
 -- 幂等状态 table（domain reload / 重复 require 安全）
 Inspect_State = Inspect_State or {

@@ -8,7 +8,7 @@
 --   v2 批4 (2026-06-14)：退役 effect_json 旧子系统（RunGlobal/RunAtCell/ParseEffect/DamageValue/
 --     GetDmgPctForTier/ApplyDebuffsTo + skill_dmg_pct）；技能效果全走 effect_ids → skill_effect.tab。
 --
--- 命名约定 AGENTS.md §6：全局 Skill_* 函数；无 module table
+-- 命名约定 CLAUDE.md §6：全局 Skill_* 函数；无 module table
 
 -- 技能基础伤害基准 —— 技能卡无施法单位，伤害 = SKILL_BASE_DMG × value。
 SKILL_BASE_DMG = SKILL_BASE_DMG or 120

@@ -6,7 +6,7 @@
 --   部署入口（背包→网格新部署 / 商店买卡落网格）按 Pop_CanDeploy 拦截（见 place_logic / shop_manager）。
 --   人口只计"场上单位"（Unit_GetAllOnField），背包卡不计。
 --
--- 命名约定 AGENTS §6：全局 Pop_* + Pop_State 幂等 table；无 require / 不返回 module table。
+-- 命名约定 CLAUDE §6：全局 Pop_* + Pop_State 幂等 table；无 require / 不返回 module table。
 
 Pop_State = Pop_State or {
     cap_cache  = nil,   -- GameConfig.population_cap 缓存

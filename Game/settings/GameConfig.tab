@@ -78,10 +78,12 @@ enemy_aggro_range	float	4	怪物主动选择优先目标的感知半径(格);无
 battlefield_layout_enabled	bool	true	启用2D场景编辑器导出的战场布局XML;失败自动回退Unity场景Grid_Container
 battlefield_layout_path	string	ui/scene2d/gamescene.xml	2D战场布局XML路径(Game根相对);后续由2D场景编辑器导出
 battlefield_layout_hide_scene_grid	bool	true	2D布局启用时隐藏Unity场景内旧Grid_Container,避免旧cell与运行时cell重叠
+battlefield_layout3d_enabled	bool	true	启用Scene3D/2.5D战场布局XML;成功时优先于Scene2D布局;失败自动回退Scene2D/旧Grid_Container
+battlefield_layout3d_path	string	ui/scene3d/gamescene.xml	Scene3D/2.5D战场布局XML路径(Game根相对);由3D地图编辑器导出
 grid_x_offset_cells	float	1.65	沙盘网格整体右移格数(正=右移/负=左移/0=不动;单位怪城墙随网格走,背景不动;避免左城墙被背包竖条遮挡;改C#需重出包)
 grid_y_offset_cells	float	1	沙盘网格整体上移格数(2026-06-28用户验收;正=上移/负=下移/0=不动;单位怪城墙随网格走,背景不动;改C#需重出包)
 grid_relayout_enabled	bool	true	运行时按grid.tab重新排布场景Cell节点(45度宽扁地面样板;保持原中心不改Unity场景)
-grid_perspective_enabled	bool	true	45度战场透视网格开关(远处行更窄、近处行更宽;只影响视觉Cell位置和高亮缩放,不改逻辑坐标)
+grid_perspective_enabled	bool	false	战场透视网格开关(false=矩形平铺格;true=远处行更窄、近处行更宽;只影响视觉Cell位置和高亮缩放,不改逻辑坐标)
 grid_perspective_top_scale	float	0.82	透视网格最远行宽度倍率(相对cell_w;数值越小远景越收窄)
 grid_perspective_bottom_scale	float	1.08	透视网格最近行宽度倍率(相对cell_w;数值越大近景越展开)
 camp_wall_width_cols	float	1.15	左右贴地城墙视觉宽度(按当前cell_w的列宽倍数缩放;仅影响城墙Sprite宽度)

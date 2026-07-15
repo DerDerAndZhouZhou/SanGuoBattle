@@ -15,7 +15,7 @@
 -- 触发：unit_logic.lua Unit_Spawn / Unit_Destroy 末尾调 Bond_CheckActivate
 -- 消费：attack_logic.lua 取 Bond_GetBuffs().atk_pct 乘进伤害（其他系统按需自取）
 --
--- AGENTS.md §6：全局 Bond_* 函数 / 状态用 Bond_State = Bond_State or {...} 幂等 table
+-- CLAUDE.md §6：全局 Bond_* 函数 / 状态用 Bond_State = Bond_State or {...} 幂等 table
 -- Task 2.2 loop 3 经验：走 CS.HeroDefense.Config.ConfigBridge（非裸 global ConfigBridge），List 用 0-based 索引
 
 Bond_State = Bond_State or {

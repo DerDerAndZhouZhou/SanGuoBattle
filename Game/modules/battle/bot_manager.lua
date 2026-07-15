@@ -10,7 +10,7 @@
 -- 难度（E3）：单套预设阵容 + GameConfig.bot_difficulty_mul 数值缩放（hp/atk）；多套阵容留后。
 -- 调度：挂 Enemy_AITick 0.2s 节拍（tech-research「不各起 timer」），Bot_Tick 由其调用。
 --
--- 命名约定 AGENTS.md §6：Bot_* 全局函数 + Bot_State 幂等
+-- 命名约定 CLAUDE.md §6：Bot_* 全局函数 + Bot_State 幂等
 
 Bot_State = Bot_State or {
     active     = false,

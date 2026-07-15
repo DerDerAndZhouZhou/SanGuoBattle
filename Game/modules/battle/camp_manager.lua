@@ -7,7 +7,7 @@
 --   - aura 影响半径（格数）+ aura_effects（buff list）
 --   - 受伤回调 → 调 Battle_OnFailed 检测
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   - Camp_* 全局函数
 --   - Camp_State 幂等 table
 

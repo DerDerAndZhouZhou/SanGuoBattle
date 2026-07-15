@@ -16,7 +16,7 @@
 --   src_kind = "card_inventory"  → 从背包卡片拖（新放置）
 --   src_kind = "unit_field"      → 从场上单位拖（移动 / 合成 / 升级）
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   Drag_* 全局 / Drag_State 幂等
 
 Drag_State = Drag_State or {

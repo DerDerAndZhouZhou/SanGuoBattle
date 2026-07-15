@@ -8,7 +8,7 @@
 --   - 武将 lv1-5 用同样线性外推（取首两段 1.0 / 1.5 / 2.0 / 2.5 / 3.0 ATK 与 1.0 / 1.4 / 1.8 / 2.3 / 3.0 HP）
 --   - 攻击 AI 由 attack_logic.lua 0.1s tick 接管，本表只持 unit data
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   - Unit_* 全局函数
 --   - Unit_State 幂等 table（unit_by_handle 句柄表）
 

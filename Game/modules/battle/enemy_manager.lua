@@ -8,7 +8,7 @@
 --   - mon_004 黄巾力士 elite：HP 800-1000 优先打武将 atk_target=atHeroFirst（ai 1）
 --   - mon_005 张角 boss：HP 3000，召唤黄巾兵 / 招唤后退（ai 8）
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   - Enemy_* 全局函数
 --   - Enemy_State 幂等
 

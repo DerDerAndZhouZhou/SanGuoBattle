@@ -2,13 +2,13 @@
 -- Phase4-D (2026-06-01) — 抽卡买卡商店（"商场"业务层）
 --
 -- 借云顶之弈：刷新(消金币)→出一批可买卡；点击购买入背包；场上单位拖入商场回收。
--- 业务全 Lua（AGENTS §1.1）；UI(InventoryController 商场Tab)仅 poll Shop_State.stock + 调 Shop_*。
+-- 业务全 Lua（CLAUDE §1.1）；UI(InventoryController 商场Tab)仅 poll Shop_State.stock + 调 Shop_*。
 -- 出率(2026-06-27 玩法重构 P1a): shop_odds.tab（商店等级×颜色权重 蓝/紫/橙 + lv2_prob），红将不产=只合成。价: card_price.tab。
 -- 反套利: 红卡 recyclable=false 禁回收；非购买来源(抽卡/掉落)回收 ×0.5；gold_cap 已在 Economy_AddGold 封顶。
 -- 刷新费(v6): 固定值 economy.shop_refresh_cost（不随基地档,用户拍板）。一次出 8 张。
 -- 购买落点(v6): 背包有空→入背包; 背包满→落网格随机空位; 网格也满→拒绝(set last_error='no_space',UI 弹提示)。
 --
--- AGENTS §6: 全局 Shop_* + Shop_State 幂等 table
+-- CLAUDE §6: 全局 Shop_* + Shop_State 幂等 table
 
 Shop_State = Shop_State or {
     ready = false,

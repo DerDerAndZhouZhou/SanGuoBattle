@@ -11,7 +11,7 @@
 --   Profile_Save()                        -- 存盘点（局结算/暂停/退出）→ 全部已加载块落盘
 --   -- 模块可 Event_On("ON_PROFILE_SAVE", fn) 在保存前把运行时状态刷进自己的块；ON_PROFILE_LOAD 同理
 --
--- 全局函数风格（无 local M）；状态走幂等 table（AGENTS.md §6）。无 json 依赖，自带 Lua 字面量序列化。
+-- 全局函数风格（无 local M）；状态走幂等 table（CLAUDE.md §6）。无 json 依赖，自带 Lua 字面量序列化。
 -- ============================================================
 
 Profile_State = Profile_State or {

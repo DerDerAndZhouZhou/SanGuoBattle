@@ -24,7 +24,7 @@
 --     3. 拖拽源是 unit_field：Unit_Destroy 原位
 --     4. 触发事件 + 触觉反馈
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   Place_* 全局函数
 
 Place_State = Place_State or {

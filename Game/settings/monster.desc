@@ -1,6 +1,6 @@
 ======================================================================
  monster.tab — 字段与改法说明
- 自动生成 2026-06-14 · 源 monster.tab · 编码 utf-8 · 共 26 列 80 行数据
+ 自动生成 2026-07-09 · 源 monster.tab · 编码 utf-8 · 共 26 列 80 行数据
  注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
 ======================================================================
 
@@ -63,7 +63,7 @@
       类型: Enum_ATK_TARGET
       默认: (空 → 该类型硬默认)
       含义: 攻击目标类型
-      改法: 填枚举名之一: atNearest / atHeroFirst / atBuildingFirst / atNoAttack  (定义见 Enum.tab 的 ATK_TARGET 段)
+      改法: 填枚举名之一: atNearest / atHeroFirst / atBuildingFirst / atNoAttack / atRoleFirst / atMageFirst  (定义见 Enum.tab 的 ATK_TARGET 段)
       示例: atNearest
  #11 ai_id
       类型: int
@@ -76,7 +76,7 @@
       默认: (空 → 该类型硬默认)
       含义: 精灵资源键
       改法: 文本(勿含 Tab / 换行)
-      示例: monster/yellow_turban_grunt
+      示例: monster/mon_spearman
  #13 state_seq_json
       类型: json
       默认: {}
@@ -148,7 +148,7 @@
       默认: 0
       含义: 暗黑源头npc_id
       改法: 整数(如 100)
-      示例: 1
+      示例: 0
  #25 dark_color_shift
       类型: string
       默认: shift_hue:0,saturation:1,brightness:1

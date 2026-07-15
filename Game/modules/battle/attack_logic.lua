@@ -14,7 +14,7 @@
 --   - 批1c 三段式：出手帧 t0(Attack_FireT0 锁目标+播动画+排timer) → 命中帧 t_hit(Attack_OnStrike 复验+结算/发弹)；
 --     CD 锚定 t0 立即重置；伤害公式拆 Attacker(攻方半快照)/Defender(守方半命中帧现值)；远程单体 t_hit 才 spawn 追踪弹 snap 随弹携带
 --
--- 命名约定：AGENTS.md §6
+-- 命名约定：CLAUDE.md §6
 --   - Attack_* 全局函数
 --   - Attack_State 幂等
 
