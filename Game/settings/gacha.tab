@@ -2,8 +2,3 @@
 string	string	string	int	string	int	int	string	string
 
 抽卡池ID	抽卡池名	池类型	解锁关卡	货币类型	花费	保底次数	保底目标	说明
-basic_gacha	寻常征兵	basic	0	gold	30	0		局内基础刷新（仅出兵种 + 蓝紫武将）
-hero_gacha	名将集结	hero	1	diamond	200	60	rLegend	60 抽保底 Legend 武将
-limited_gacha	五虎归位	limited	5	diamond	280	80	hero_wuhushangjiang	限时五虎专属
-free_gacha	桃园相约	free	0	free	0	0		每日 1 次免费抽
-ad_gacha	看广告免费抽	ad	0	ad	0	0		看广告免费抽 1 次（每日 3 次）

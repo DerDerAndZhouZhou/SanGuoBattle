@@ -2,37 +2,3 @@ pool_id	entry_id	generate_type	gen_id	gen_id_set	gen_rarity	gen_amount	gen_amoun
 int	int	Enum_GENERATE_TYPE	int	int[]	Enum_RARITY	int	int	int	int	int	json
 0	0	gtHeroById	0		rNone	0	0	0	1	0	{}
 ��ID	��Ŀ���	��������	����ָ��ID	����ID��	����ϡ�ж�	�̶���ֵ��	��ֵ����	��ֵ����	�����ȼ�	Ȩ��	�ſع�ʽ�б�
-1002	2	gtBuilding	0	"200,206,210"	rNone	0	0	0	1	70	{}
-1002	4	gtHeroByRarity	0		rRare	0	0	0	1	180	"[[8,2,0,0]]"
-1002	5	gtHeroByRarity	0		rEpic	0	0	0	1	80	"[[8,3,0,0]]"
-1002	6	gtHeroByRarity	0		rLegend	0	0	0	1	15	"[[8,4,0,0]]"
-1002	8	gtBuilding	0	"203,204,207,209,211"	rNone	0	0	0	1	40	"[[8,3,0,0]]"
-1002	9	gtBuilding	0	"201,202,205"	rNone	0	0	0	1	120	"[[10,2002,0,0]]"
-1002	10	gtHeroByRarity	0		rLegend	0	0	0	1	60	"[[10,3006,0,0]]"
-1002	11	gtHeroById	100		rNone	0	0	0	1	50	"[[10,3008,0,0]]"
-1003	1	gtBuff	1001		rNone	0	0	0	1	60	{}
-1003	2	gtBuff	1002		rNone	0	0	0	1	60	{}
-1003	3	gtBuff	1003		rNone	0	0	0	1	50	{}
-1003	4	gtBuff	1005		rNone	0	0	0	1	40	{}
-1003	5	gtBuff	1007		rNone	0	0	0	1	50	{}
-1003	6	gtBuff	1008		rNone	0	0	0	1	45	{}
-1003	7	gtBuff	1015		rNone	0	0	0	1	40	{}
-1003	8	gtBuff	2002		rNone	0	0	0	1	22	{}
-1003	9	gtBuff	2003		rNone	0	0	0	1	20	{}
-1003	10	gtBuff	3007		rNone	0	0	0	1	10	{}
-1003	11	gtBuff	4001		rNone	0	0	0	1	3	{}
-1003	12	gtSkillCard	9001		rNone	0	0	0	1	5	{}
-1003	13	gtSkillCard	9002		rNone	0	0	0	1	5	{}
-1003	14	gtSkillCard	9003		rNone	0	0	0	1	5	{}
-1003	15	gtBuff	2001		rNone	0	0	0	1	25	"[[8,1,0,0]]"
-1003	16	gtBuff	2001		rNone	0	0	0	1	15	"[[8,2,0,0]]"
-1003	17	gtBuff	2001		rNone	0	0	0	1	25	"[[8,4,0,0]]"
-1003	18	gtBuff	3001		rNone	0	0	0	1	12	"[[8,2,0,0]]"
-1003	19	gtBuff	3001		rNone	0	0	0	1	18	"[[8,3,0,0]]"
-1003	20	gtHeroById	100		rNone	0	0	0	1	3	"[[8,3,0,0]]"
-1003	21	gtHeroById	101		rNone	0	0	0	1	3	"[[8,3,0,0]]"
-1003	22	gtBuff	1001		rNone	0	0	0	1	60	"[[12,1,0,0]]"
-1003	23	gtBuff	1001		rNone	0	0	0	1	60	"[[12,2,0,0]]"
-1003	24	gtBuff	1001		rNone	0	0	0	1	60	"[[12,3,0,0]]"
-1003	25	gtBuff	1001		rNone	0	0	0	1	60	"[[12,4,0,0]]"
-1004	1	gtHeroById	131		rNone	0	0	0	1	1000	{}

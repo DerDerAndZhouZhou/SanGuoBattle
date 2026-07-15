@@ -2,9 +2,3 @@ unit_type	from_lv	to_lv	gold_cost	require_count	hp_mul	atk_mul	visual_scale	note
 Enum_UNIT_TYPE	int	int	int	int	float	float	float	string
 
 单位类型	起始等级	目标等级	金币花费	需求数量	HP倍率	攻击力倍率	视觉缩放	备注
-utSoldier	1	2	0	2	1.8	1.6	1.0	1★→2★ 需 2 张同种
-utSoldier	2	3	0	2	1.78	1.56	1.15	2★→3★ 需 2 张 2★（总消耗 4 张 1★）
-utHero	1	2	0	2	1.6	1.6	1.0	武将 1→2 (§5.5 ×1.6)
-utHero	2	3	0	2	2.56	2.56	1.05	武将 2→3 (§5.5 ×1.6^2)
-utBuilding	1	2	100	2	1.5	1.4	1.0	建筑 1→2 需金币
-utBuilding	2	3	300	2	1.5	1.4	1.15	建筑 2→3 需金币

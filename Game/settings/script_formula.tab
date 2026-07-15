@@ -2,18 +2,3 @@ id	func_name	note
 int	string	string
 0
 公式ID	Lua全局函数名	说明
-1	Formula_AlwaysTrue	恒真，兜底/无条件项（参数无）
-2	Formula_HasEngineer	合成输入含工兵(npc_id=4)（参数无）
-3	Formula_NoEngineer	合成输入不含工兵（参数无）
-4	Formula_InputLvPair	两输入卡 lv 无序匹配 (p1,p2)
-5	Formula_InputLvSumIn	两输入卡 lv_sum 落在 [p1,p2,p3] 任一（0 跳过）
-6	Formula_InputUnitKindPair	两输入卡 npc_id 无序匹配 (p1,p2)
-7	Formula_InputUnitKindHas	输入含某 npc_id(p1)
-8	Formula_CampLevelGte	营地等级 >= p1
-9	Formula_CampLevelEq	营地等级 == p1
-10	Formula_HasBuff	玩家持有指定通关 buff(p1)
-11	Formula_HasAnyBuff	持有 [p1,p2,p3] 中任一 buff（0 跳过）
-12	Formula_ChapterIs	当前章节 == p1
-13	Formula_NotHasBuff	玩家不持有指定 buff(p1)
-14	Formula_InputLvCondition	两合成卡 lv 无序对 ∈ 内部枚举表 LV_CONDITION[p1]
-15	Formula_EngineerSynth	输入含工兵且工兵 lv 满足 p1(0=不限/1-3=恰好)、另一卡 npc_id 匹配 p2(0=不限)

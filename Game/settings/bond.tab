@@ -2,8 +2,3 @@ bond_id	name	require_npc_ids	effect_type	effect_value	scope	description
 int	string	int[]	Enum_BOND_EFFECT	float	Enum_BOND_SCOPE	string
 0			eAtkPct	0	eInBattle	
 羁绊ID	羁绊名	所需武将ID	效果类型	效果数值	作用范围	说明
-1	桃园结义	103,100,101	eAtkPct	0.08	eInBattle	刘关张共在场全队 ATK+8%
-2	五虎上将	100,101,102,104,105	eHpPct	0.12	eInBattle	五虎共在场全队 HP+12%
-3	卧龙凤雏	130,123	eSkillCdPct	0.10	eInBattle	孔明士元共在场 CD-10%
-4	东吴四英	106,140,126,127	eAtkPct	0.10	eInBattle	周瑜陆逊黄盖甘宁共在场全队ATK+10%
-5	魏武霸业	132,107,108	eAtkPct	0.08	eInBattle	曹操司马懿郭嘉共在场全队ATK+8%

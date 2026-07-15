@@ -2,9 +2,3 @@
 int	string	int	int	json	Enum_OCCUPY_ANCHOR	json	string
 				[]		[0,0]
 形状ID	形状名	宽	高	形状掩码JSON	锚点	中心偏移JSON	预制体键
-1	1x1	1	1	[[1]]	oaTopLeft	[0,0]	occupy_1x1
-2	2x2	2	2	[[1,1],[1,1]]	oaTopLeft	[0,0]	occupy_2x2
-3	2x1_h	2	1	[[1,1]]	oaTopLeft	[0,0]	occupy_2x1
-4	1x2_v	1	2	[[1],[1]]	oaTopLeft	[0,0]	occupy_1x2
-5	1x3	1	3	[[1],[1],[1]]	oaTopLeft	[1,0]	occupy_1x3
-7	3x1	3	1	[[1,1,1]]	oaTopLeft	[0,1]	occupy_3x1

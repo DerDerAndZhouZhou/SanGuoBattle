@@ -2,39 +2,3 @@ id	name	type	rarity	effect_json	duration	stackable	description	requires_chapter
 int	string	string	Enum_RARITY	json	float	bool	string	int
 				{}				0
 BuffID	Buff名	Buff类型	稀有度	效果JSON	持续秒数	可叠加	说明	需求章节
-1001	汉室复兴-ATK+10%	atk_percent	rCommon	{"target":"all_ally","atk_mul":1.1}	-1	true	全场友军攻击+10%	0
-1002	兵甲坚牢-HP+15%	hp_percent	rCommon	{"target":"all_ally","hp_mul":1.15}	-1	true	全场友军 HP+15%	0
-1003	粮草-瞬间+50金	instant_gold	rCommon	{"add_gold":50}	0	false	立即获得 50 金币	0
-1004	粮草-瞬间+30金	instant_gold	rCommon	{"add_gold":30}	0	false	立即获得 30 金币	0
-1005	矢箭充足-范围+0.5格	range_percent	rCommon	{"target":"all_ally","range_add":0.5}	-1	true	全场远程单位射程+0.5格	0
-1006	兵气如虹-攻速+5%	atk_speed_percent	rCommon	{"target":"all_ally","atk_speed_mul":1.05}	-1	true	全场攻速+5%	0
-1007	刘备仁义-HP+10%	hp_percent	rCommon	{"target":"all_ally","hp_mul":1.10}	-1	true	全场友军 HP+10%	0
-1008	关羽义气-暴击+3%	crit_add	rCommon	{"target":"all_hero","crit_add":0.03}	-1	true	全场武将暴击+3%	0
-1009	张飞威武-ATK+8%	atk_percent	rCommon	{"target":"all_hero","atk_mul":1.08}	-1	true	全场武将 ATK+8%	0
-1010	弓兵集训-ATK+12%	atk_percent	rCommon	{"target":"all_archer","atk_mul":1.12}	-1	true	全场弓兵 ATK+12%	0
-1011	枪兵集训-ATK+12%	atk_percent	rCommon	{"target":"all_spearman","atk_mul":1.12}	-1	true	全场枪兵 ATK+12%	0
-1012	刀盾集训-HP+15%	hp_percent	rCommon	{"target":"all_swordshield","hp_mul":1.15}	-1	true	全场刀盾兵 HP+15%	0
-1013	草船借箭-瞬间获得 1 张弓兵	instant_card	rCommon	{"card_id":"napc_003","count":1}	0	false	立即获得 1 张 1 级弓兵卡	0
-1014	招贤纳士-瞬间获得 1 张枪兵	instant_card	rCommon	{"card_id":"napc_001","count":1}	0	false	立即获得 1 张 1 级枪兵卡	0
-1015	粮道无阻-击杀金币+15%	gold_drop_mul	rCommon	{"gold_drop_mul":1.15}	-1	false	击杀金币+15%	0
-1016	布防加固-减伤+5%	dmg_reduce	rCommon	{"target":"all_ally","dmg_reduce":0.05}	-1	true	全场友军受到伤害-5%	0
-1017	全速行军-移速+10%	speed_percent	rCommon	{"target":"all_ally","speed_mul":1.10}	-1	true	友军移速+10%（建筑无效）	0
-2001	全场暴击+5%	crit_add	rRare	{"target":"all_ally","crit_add":0.05}	-1	true	全场友军暴击率+5%	0
-2002	刷新成本-3金	gold_econ	rRare	{"gacha_refresh_discount":3}	-1	false	抽卡刷新费用永久-3金	0
-2003	苦肉计-HP低于50%时ATK+30%	conditional_atk	rRare	{"target":"all_ally","hp_threshold":0.5,"atk_mul":1.3}	-1	false	HP<50% 时 ATK+30%	0
-2004	瞬间金币+150	instant_gold	rRare	{"add_gold":150}	0	false	立即获得 150 金币	0
-2005	木牛流马-每5s产15金	gold_gen	rRare	{"add_gold_per_sec":3.0}	-1	true	每秒产 3 金（5s 累计 15）	0
-2006	风火轮-弹射+1次	bounce_count	rRare	{"target":"all_ally","bounce_add":1}	-1	true	全场弹射类技能+1次	0
-2007	草船借箭-瞬间获得1张稀有兵种	instant_card	rRare	{"card_id":"random_soldier","rarity":"rCommon","count":2}	0	false	立即获得2张随机1级兵种卡	0
-2008	八阵图-周围 ATK+20%	aura_buff	rRare	{"target":"adjacent_ally","atk_mul":1.20,"aoe_radius":2.5}	-1	false	友军周围 2.5 格 ATK+20%	0
-3001	全场冰冻3秒	instant_freeze	rEpic	{"freeze_all_enemies":3.0}	0	false	全场敌人冰冻 3 秒	0
-3002	赤壁火攻-全场烧伤	instant_burn	rEpic	{"burn_dmg_per_sec":80,"burn_dur":5,"target":"all_enemy"}	0	false	全场敌人烧伤 5s	0
-3003	羁绊预激活	bond_trigger	rEpic	{"random_bond_effect":true}	-1	false	随机激活 1 个未达成羁绊	3
-3004	武将之心-全场武将HP+30%	hp_percent	rEpic	{"target":"all_hero","hp_mul":1.30}	-1	true	全场武将 HP+30%	0
-3005	谋士秘籍-法术伤害+40%	magic_dmg_mul	rEpic	{"target":"all_ally","magic_dmg_mul":1.40}	-1	true	全场法术伤害+40%	0
-3006	赵子龙模式-下次合成必产Legend	guaranteed_synth	rEpic	{"next_synth_legend":true}	-1	false	下次合成必产 Legend	0
-3007	空城计-全场敌减速50%	instant_slow	rEpic	{"slow_all_enemies":0.5,"duration":8}	0	false	全场敌人减速 50% 持续 8s	0
-3008	瞬间获得橙卡	instant_card	rEpic	{"card_id":"random_legend","rarity":"rLegend","count":1}	0	false	立即获得 1 张随机 Legend 武将卡	0
-4001	桃园三结义	bond_trigger	rMythic	{"bond_id":1}	-1	false	瞬间激活桃园三结义羁绊	3
-4002	五虎上将	bond_trigger	rMythic	{"bond_id":2}	-1	false	瞬间激活五虎上将羁绊	4
-4003	卧龙凤雏	bond_trigger	rMythic	{"bond_id":3}	-1	false	瞬间激活卧龙凤雏羁绊	3

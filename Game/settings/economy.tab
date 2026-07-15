@@ -2,28 +2,3 @@ key	value_type	value	note
 string	string	string	string
 
 键名	值类型	值	说明
-gacha_refresh_cost_curve	json	{"1":10,"2":10,"3":10,"4":15,"5":20,"6":15,"7":15,"8":15,"9":15,"10":20}	波次费用曲线
-camp_upgrade_cost_curve	json	{"1":80,"2":180}	营地升级金币(Phase6-A 上限3级:升2=80/升3=180,平滑+100,各≤cap300;升营帐=换更高稀有刷新池)
-fail_keep_gold_ratio	float	0.30	失败保留局内金币比
-victory_extra_gold_ratio	float	1.50	胜利额外奖励倍率
-ad_double_gold_ratio	float	2.0	看广告翻倍
-crit_default	float	0.05	默认暴击率
-crit_dmg_mul	float	1.5	暴击伤害倍率
-levelup_exp_curve	json	{"1":80,"2":160,"3":280,"4":450,"5":680,"6":960,"7":1300,"8":1700,"9":2160,"10":2700}	等级经验需求
-diamond_initial	int	100	新玩家钻石
-stamina_max	int	120	体力上限
-stamina_regen_min	int	5	体力恢复 1 点所需分钟
-stamina_cost_per_battle	int	5	单局体力消耗
-levelup_first_3_min_rare	bool	true	前 3 次 levelup 必出 ≥1 张稀有
-levelup_every_5_min_epic	bool	true	每 5 次 levelup 必出 ≥1 张史诗
-ad_unlock_slot_per_battle	int	2	单局看广告解锁格数
-ad_revive_per_battle	int	1	单局复活次数
-gold_cap	int	300	局内金币上限(反通胀)
-shop_refresh_cost	int	2	商店刷新固定费(v6用户拍板:固定刷新费不随基地档;云顶式;§12可调)
-shop_refresh_cost_curve	json	{"1":10,"2":10,"3":10}	商店刷新费(Phase6-A:营帐升级不提高刷新价→全档恒10;营帐上限3级)
-shop_slot_count	int	8	商店每次刷新卡数(v6:5→8居中)
-shop_level_cap	int	9	商店等级上限(2026-06-27玩法重构:商店经验升级→改卡池出率;Shop_GetLevel封顶;不限制levelup本身)
-buy_exp_cost	int	4	买经验花费金币(云顶式商店升级手段)
-buy_exp_amount	int	4	每次买经验获得经验值
-inventory_base_capacity	int	8	背包初始格数(v6固定8格起)
-inventory_capacity_per_camp_level	int	2	基地每升1级背包+格数(v6)

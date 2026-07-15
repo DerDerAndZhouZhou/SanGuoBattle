@@ -2,15 +2,3 @@
 string	string	json	json	bool	int	string
 		{}	{}			
 任务ID	任务类型	条件JSON	奖励JSON	允许广告翻倍	权重	说明
-IB001	in_battle	{"refresh_count":3}	{"gold":30}	true	10	本局刷新 3 次
-IB002	in_battle	{"refresh_count":5}	{"gold":50}	true	8	本局刷新 5 次
-IB003	in_battle	{"refresh_count":10}	{"gold":100}	true	5	本局刷新 10 次
-IB007	in_battle	{"synth_count":3}	{"gold":50}	true	10	合成 3 次武将
-IB008	in_battle	{"synth_count":5}	{"gold":100}	true	8	合成 5 次武将
-IB009	in_battle	{"synth_count":8}	{"gold":200}	true	5	合成 8 次武将
-IB010	in_battle	{"synth_epic":1}	{"gold":200}	true	5	合成 1 个紫色武将
-IB011	in_battle	{"synth_legend":1}	{"gold":500}	true	2	合成 1 个橙色武将
-IB012	in_battle	{"kill_count":100}	{"gold":50}	true	8	击杀 100 怪
-DT001	daily	{"kill_count":100}	{"gold":80,"refresh_ticket":1}	true	10	日常击杀 100 怪
-DT002	daily	{"battle_win":1}	{"gold":50,"exp":50}	true	10	日常通关 1 场
-MT001	main	{"chapter_complete":1}	{"diamond":50,"hero":"hero_zhaoyun"}	false	1	通关第 1 章
