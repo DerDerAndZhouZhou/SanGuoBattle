@@ -68,3 +68,7 @@ function Event_FireCSEvent(eventName, ...)
     -- if bridge then bridge:FireEvent(eventName, ...) end
     Event_Emit(eventName, ...)
 end
+
+function Anim_OnFrameEvent(handle, state, name)
+    Event_Emit("anim_frame_event", handle, state, name)
+end

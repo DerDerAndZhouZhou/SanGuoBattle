@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Battlefield3D name="gamescene_v2" designWidth="720" designHeight="1280" rows="12" cols="5" projection="flat" cameraSize="6.0">
+  <TileGrid originX="-2.75" originY="2.26" cellW="1.22" cellH="1.22" rowStepY="0.41" staggerRows="true" staggerX="0.61" rowDepth="10" defaultMaterial="neutral" defaultZone="public">
+    <Band rowFrom="1" rowTo="5" zone="enemy" material="enemy" />
+    <Band rowFrom="6" rowTo="7" zone="public" material="neutral" />
+    <Band rowFrom="8" rowTo="12" zone="own" material="own" />
+  </TileGrid>
+  <CampWall side="left" visible="false" />
+  <CampWall side="right" visible="false" />
+  <Materials>
+    <Material id="neutral" sprite="tile/neutral" top="#6A8050" side="#4C633E" edge="#2D3E28" />
+    <Material id="enemy" sprite="tile/enemy" top="#C9344F" side="#A72742" edge="#78172E" />
+    <Material id="own" sprite="tile/own" top="#78D943" side="#59B934" edge="#2E7B24" />
+  </Materials>
+  <Grid rows="12" cols="5" />
+</Battlefield3D>

@@ -6,16 +6,19 @@
     <Text name="empty" anchor="stretch" text="" fontSize="1" color="#00000000" align="center" />
   </Button>
 
-  <Image name="tool_panel" anchor="center" pos="0,0" size="360,260" color="#17131FEB">
+  <Image name="tool_panel" anchor="center" pos="0,0" size="360,350" color="#17131FEB">
     <Text name="title" anchor="stretch-top" pos="0,-10" size="0,40" text="GM 工具" fontSize="24" color="#FFE080FF" align="center" />
     <Button name="btn_close" anchor="top-right" pos="-10,-10" size="42,34" color="#8C4040FF" onClick="GM_HideAll">
       <Text name="lbl" anchor="stretch" text="X" fontSize="18" color="#FFFFFFFF" align="center" />
     </Button>
-    <Button name="btn_add_hero" anchor="center" pos="0,34" size="260,58" color="#4D74B8F2" onClick="GM_ShowHeroPicker">
+    <Button name="btn_add_hero" anchor="center" pos="0,74" size="260,58" color="#4D74B8F2" onClick="GM_ShowHeroPicker">
       <Text name="lbl" anchor="stretch" text="添加武将到背包" fontSize="22" color="#FFFFFFFF" align="center" />
     </Button>
-    <Button name="btn_spawn_monster" anchor="center" pos="0,-46" size="260,58" color="#9B4D38F2" onClick="GM_ShowMonsterPicker">
+    <Button name="btn_spawn_monster" anchor="center" pos="0,-6" size="260,58" color="#9B4D38F2" onClick="GM_ShowMonsterPicker">
       <Text name="lbl" anchor="stretch" text="生成怪物" fontSize="22" color="#FFFFFFFF" align="center" />
+    </Button>
+    <Button name="btn_switch_mode" anchor="center" pos="0,-86" size="260,58" color="#6B539EEA" onClick="GM_SwitchBattleMode">
+      <Text name="lbl" anchor="stretch" text="切换模式" fontSize="22" color="#FFFFFFFF" align="center" />
     </Button>
   </Image>
 

@@ -85,3 +85,10 @@ portrait_dongzhuo	portrait	ui/portrait/portrait_dongzhuo	false		董卓立绘
 portrait_lvbu	portrait	ui/portrait/portrait_lvbu	false		吕布立绘
 portrait_yuanshao	portrait	ui/portrait/portrait_yuanshao	false		袁绍立绘
 portrait_caocao	portrait	ui/portrait/portrait_caocao	false		曹操立绘
+banner_core	banner	ui/guofeng/banner_core	false		核心模式主视觉
+banner_challenge	banner	ui/guofeng/banner_challenge	false		挑战模式主视觉
+paper_bg	panel	ui/guofeng/paper_bg	false		国风宣纸平铺底
+frame_ink	frame	ui/guofeng/frame_ink	true		国风墨线九宫框
+btn_seal	button	ui/guofeng/btn_seal	true		朱砂印章主按钮
+btn_jade	button	ui/guofeng/btn_jade	true		墨玉次按钮
+card_silk	frame	ui/guofeng/card_silk	true		绢本卡框

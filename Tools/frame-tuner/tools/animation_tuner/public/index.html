@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HeroDefense 帧动画制作器</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>HeroDefense 帧动画制作器</h1>
+      <p>扁平 PNG · anim json v1 · 本机 127.0.0.1</p>
+    </div>
+    <div class="top-actions">
+      <button id="save-button" class="primary" disabled>保存动画</button>
+      <span id="status" role="status">正在连接本地服务…</span>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="browser-panel">
+      <section class="panel">
+        <h2>目录树</h2>
+        <p class="muted">根目录固定为 <code>Product/Game/resources/art</code></p>
+        <div class="path-row">
+          <button id="folder-up" title="上一级">↑</button>
+          <code id="folder-path">/</code>
+        </div>
+        <div id="directory-list" class="directory-list"></div>
+        <details>
+          <summary>本目录 PNG（<span id="png-count">0</span>）</summary>
+          <ul id="png-list" class="plain-list"></ul>
+        </details>
+        <button id="scan-button" class="wide">扫描当前目录</button>
+      </section>
+
+      <section class="panel">
+        <h2>动画组</h2>
+        <label for="base-select">按最长 state 后缀识别</label>
+        <select id="base-select" class="wide" disabled>
+          <option value="">请先扫描目录</option>
+        </select>
+      </section>
+
+      <section class="panel">
+        <h2>未分组 PNG</h2>
+        <p class="muted">Ctrl/Shift 可多选。填写后必须能重建实际文件名。</p>
+        <select id="ungrouped-list" class="wide ungrouped-list" multiple size="6" disabled></select>
+        <label for="manual-base">base_key（相对 art 根）</label>
+        <input id="manual-base" type="text" placeholder="hero/cao_cao">
+        <label for="manual-state">state</label>
+        <input id="manual-state" type="text" placeholder="attack_left">
+        <button id="manual-button" class="wide" disabled>验证并载入</button>
+      </section>
+    </aside>
+
+    <main class="editor-area">
+      <section id="load-error" class="error-panel hidden" role="alert">
+        <div>
+          <h2>现有 anim json 无法读取</h2>
+          <p id="load-error-message"></p>
+          <p>为防止静默覆盖，保存已锁定。确认丢弃坏文件内容后，可重置为 PNG 默认序列。</p>
+        </div>
+        <button id="reset-button" class="danger">重置为 PNG 默认</button>
+      </section>
+
+      <section class="panel editor-header">
+        <div>
+          <h2 id="editor-title">尚未载入动画</h2>
+          <p id="load-source" class="muted">从左侧选择目录并扫描。</p>
+        </div>
+        <div class="state-controls">
+          <label for="state-select">状态</label>
+          <select id="state-select" disabled></select>
+          <label class="check-label"><input id="loop-toggle" type="checkbox" disabled> 循环播放</label>
+        </div>
+      </section>
+
+      <section class="panel preview-panel">
+        <div id="preview-stage" class="preview-stage bg-grid">
+          <img id="reference-image" class="reference-image hidden" alt="">
+          <img id="preview-image" class="preview-image hidden" alt="当前动画帧">
+          <span id="preview-empty">选择动画后预览</span>
+        </div>
+        <div class="preview-controls">
+          <button id="play-button" disabled>▶ 播放</button>
+          <button id="stop-button" disabled>■ 停止</button>
+          <label for="background-select">背景</label>
+          <select id="background-select">
+            <option value="black">黑</option>
+            <option value="white">白</option>
+            <option value="transparent">透明</option>
+            <option value="grid" selected>网格</option>
+          </select>
+          <button id="reference-button" disabled>当前选中设为参考</button>
+          <button id="clear-reference-button" disabled>清除参考</button>
+          <span id="preview-readout">帧 - / 时间 -</span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <h2>源帧库</h2>
+            <p class="muted">源 PNG 只读；加入序列不会移动或删除文件。</p>
+          </div>
+          <button id="add-source-button" disabled>加入所选源帧</button>
+        </div>
+        <div id="source-grid" class="frame-grid source-grid empty-grid">暂无源帧</div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <h2>播放序列</h2>
+            <p class="muted">单击单选；Ctrl 多选；Shift 连选；拖动选中帧可成块重排。</p>
+          </div>
+          <div class="button-row">
+            <button id="copy-button" disabled>复制选中</button>
+            <button id="delete-button" disabled>删除选中</button>
+          </div>
+        </div>
+
+        <div class="edit-row">
+          <label for="selected-duration">选中帧时长（秒）</label>
+          <input id="selected-duration" type="number" min="0.001" step="0.001" value="0.0625">
+          <button id="apply-selected-duration" disabled>应用到选中</button>
+          <label for="state-duration">整状态时长</label>
+          <input id="state-duration" type="number" min="0.001" step="0.001" value="0.0625">
+          <button id="apply-state-duration" disabled>应用到全部</button>
+        </div>
+
+        <div id="sequence-grid" class="frame-grid sequence-grid empty-grid">暂无序列帧</div>
+        <div id="sequence-drop-end" class="drop-end hidden">拖到这里移至末尾</div>
+
+        <div class="event-editor">
+          <label for="event-name">给首个选中帧添加事件</label>
+          <input id="event-name" type="text" placeholder="hit">
+          <button id="add-event-button" disabled>添加事件</button>
+          <span class="muted">同帧可有多个事件，重名允许，空白拒绝。</span>
+        </div>
+      </section>
+
+      <p class="save-note">保存后提示：改动需重生 manifest 后生效。</p>
+    </main>
+  </div>
+
+  <script src="/model.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
+

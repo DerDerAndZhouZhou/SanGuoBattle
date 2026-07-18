@@ -2,3 +2,5 @@ id	chapter_id	level_in_chapter	name_cn	is_chapter_boss	scene_bg_key	sky_bg_key	w
 int	int	int	string	bool	string	string	int	int	int	int	int	int	json	json	int	int	int	string	string	int	float
 													{}	{}						1	1.0
 关卡ID	章节ID	章内序号	关卡名	章节Boss	场景背景键	天空背景键	波次数	营地ID	起始金币	网格ID	战斗BGM	解锁兵种	首通奖励JSON	复刷奖励JSON	前一关ID	后一关ID	推荐战力	BOSS怪物ID	章节主题色	玩法模式ID	击杀赏金难度乘子
+1001	1	1	挑战对局	false			0	1	1000	2	0	0	{}	{}	0	0	0			5	1.0
+1002	1	2	核心占格对局	false			0	1	1000	2	0	0	{}	{}	1001	0	0			6	1.0

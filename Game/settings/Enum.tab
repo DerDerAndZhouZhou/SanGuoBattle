@@ -149,3 +149,9 @@ TROOP_TYPE	ttShield	1
 TROOP_TYPE	ttSpear	2
 TROOP_TYPE	ttBow	3
 TROOP_TYPE	ttCavalry	4
+SKILL_TRIGGER	passive	0
+SKILL_TRIGGER	active_cd	1
+SKILL_TRIGGER	on_deploy	2
+SKILL_TRIGGER	on_attack	3
+SKILL_TRIGGER	on_kill	4
+SKILL_TRIGGER	on_dmg_taken	5

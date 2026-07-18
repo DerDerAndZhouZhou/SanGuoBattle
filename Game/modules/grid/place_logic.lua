@@ -47,6 +47,7 @@ end
 --   - 其它情况可放 → green (state=3)
 --   - 出界/营帐/未解锁 → red (state=4)
 function Place_EvalCell(row, col, source)
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then return 4 end
     if source == nil then return 0 end
     local w = source.w or 1
     local h = source.h or 1
@@ -184,6 +185,7 @@ end
 -- 4) 其余任何相交（partial / multi / 异占位 cover / 非合成对 / 合成池 miss）→ Place_ReplaceAll：
 --    所有相交卡 → 背包，source → target
 function Place_Resolve(row, col, source)
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then return false end
     if source == nil then return false end
     local w = source.w or 1
     local h = source.h or 1
@@ -258,6 +260,7 @@ end
 -- 1. 所有 intersected → Stash_AddCard + Unit_Destroy（背包无上限，无需 pre-check）
 -- 2. source 落 target：unit_field → Unit_MoveTo；inventory → Unit_Spawn + 扣卡
 function Place_ReplaceAll(row, col, source, intersected)
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then return false end
     if source == nil then return false end
     intersected = intersected or {}
     -- v6 背包恢复上限：相交卡要入包，先确认有空位（来自背包的 source 落场后腾出 1 格）。
@@ -323,6 +326,7 @@ end
 -- ============ 直接放置 ============
 
 function Place_Direct(row, col, source)
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then return false end
     -- 卡片血量持久化：spawn_hp = source 当前血量（card_inventory 用 source.hp）
     local spawn_hp = source.hp
     -- unit_field 拖拽：移动（删原 → 新 spawn）
@@ -394,6 +398,7 @@ end
 --
 -- 返回 ok（true = 已处理；false = 未识别合法语义，让 drag_logic 走 AnimateReturn）
 function Place_StashDrop(source, target_slot)
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then return false end
     -- Round 6 — Issue 2 诊断：入口日志
     if source == nil then
         print("[place] StashDrop fail: source=nil")

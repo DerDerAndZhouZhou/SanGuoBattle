@@ -22,6 +22,10 @@ Shop_State = Shop_State or {
 
 local function _cfg() return CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge end
 
+local function _core_mode()
+    return BattleV2_IsCoreMode ~= nil and BattleV2_IsCoreMode()
+end
+
 local function _rbool(r, k)
     if Row_GetBool ~= nil then return Row_GetBool(r, k, false) end
     local s = (Row_GetString and Row_GetString(r, k, "false")) or "false"
@@ -123,6 +127,16 @@ end
 
 local function _fill_stock()
     Shop_State.stock = {}
+    if _core_mode() then
+        local skus = (Order_GetSquadSkus ~= nil and Order_GetSquadSkus()) or {}
+        for _, sku in ipairs(skus) do
+            Shop_State.stock[#Shop_State.stock + 1] = {
+                npc_id = sku.npc_id, lv = 1, rarity_int = 0,
+                buy_cost = sku.price, squad_sku = true,
+            }
+        end
+        return
+    end
     local row = _shop_odds_row()
     local wr = (row and Row_GetInt(row, "w_rare",   0)) or 100   -- 蓝 rRare(2)
     local we = (row and Row_GetInt(row, "w_epic",   0)) or 0     -- 紫 rEpic(3)
@@ -153,6 +167,10 @@ end
 -- 刷新：扣费 → Pool_GenerateN(1004) 填 stock
 function Shop_Refresh()
     if not Shop_State.ready then return false end
+    if _core_mode() then
+        Shop_State.last_error = "locked"
+        return false
+    end
     local cost = Shop_GetRefreshCost()
     if Economy_GetGold == nil or Economy_GetGold() < cost then
         if Event_Emit then Event_Emit("ShopRefreshFailed", "gold") end
@@ -233,6 +251,14 @@ function Shop_OnBuyClicked(idx)
     Shop_State.last_error = nil
     local card = Shop_State.stock[idx]
     if card == nil or card.buy_cost <= 0 then return false end
+    if _core_mode() then
+        if Order_SelectSquadByNpcId ~= nil and Order_SelectSquadByNpcId(card.npc_id) then
+            if Event_Emit ~= nil then Event_Emit("ShopChanged") end
+            return true
+        end
+        Shop_State.last_error = (Order_State and Order_State.last_error) or "locked"
+        return false
+    end
     if Economy_GetGold == nil or Economy_GetGold() < card.buy_cost then
         Shop_State.last_error = "gold"
         if Event_Emit then Event_Emit("ShopBuyFailed", "gold") end
@@ -284,6 +310,7 @@ end
 
 -- 回收：场上 / 背包卡拖入商场出售。返回回收值(>0)或 false。
 function Shop_RecycleUnit(npc_id, lv, source)
+    if _core_mode() then return false end
     local value = Shop_GetSellValue(npc_id, lv, source)
     if value <= 0 then return false end                          -- 红卡/不可回收/无价 → 拒
     if Economy_AddGold then Economy_AddGold(value, "shop_recycle") end

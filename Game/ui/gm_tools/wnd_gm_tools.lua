@@ -205,6 +205,26 @@ function GM_ShowMonsterPicker(sender)
     rebuild_picker(monster_list())
 end
 
+local function gm_config_level(key)
+    local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("GameConfig", "key", key)
+    if row == nil or Row_GetInt == nil then return 0 end
+    return Row_GetInt(row, "value", 0)
+end
+
+function GM_SwitchBattleMode(sender)
+    local challenge_level = gm_config_level("challenge_level_id")
+    local core_level = gm_config_level("core_level_id")
+    if challenge_level <= 0 or core_level <= 0 or Battle_LoadLevel == nil then
+        show_toast("模式关卡配置缺失")
+        return
+    end
+    local current = Battle_State and Battle_State.level_id or 0
+    local target = current == core_level and challenge_level or core_level
+    GM_HideAll(sender)
+    if Battle_SetSpeed ~= nil then Battle_SetSpeed(1) end
+    Battle_LoadLevel(target)
+end
+
 local function gm_add_hero(npc_id)
     local ok = false
     if Stash_AddCard ~= nil then ok = Stash_AddCard(npc_id, 1, "gm") == true end

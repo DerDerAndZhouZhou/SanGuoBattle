@@ -42,6 +42,7 @@ end
 
 -- 点击基地 → 打开（CampVisualController 调）
 function CampDetail_Open()
+    if BattleV2_IsCoreMode ~= nil and BattleV2_IsCoreMode() then return end
     local panel = ensure_panel()
     if panel == nil then return end
     refresh()

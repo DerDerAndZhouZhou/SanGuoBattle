@@ -1,0 +1,21 @@
+{
+  "stateWords": [
+    "idle",
+    "walk",
+    "walk_up",
+    "walk_down",
+    "attack",
+    "attack_up",
+    "attack_down",
+    "die",
+    "cast"
+  ],
+  "defaultDur": 0.0625,
+  "loopRules": {
+    "exact": ["idle"],
+    "prefix": ["walk"]
+  },
+  "port": 5179,
+  "bodyLimitBytes": 1048576
+}
+

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "base_key": "hero/cao_cao_lv1",
+  "states": {
+    "walk": {
+      "loop": true,
+      "frames": [
+        { "img": 0, "dur": 0.1 },
+        { "img": 1, "dur": 0.1 },
+        { "img": 2, "dur": 0.1 },
+        { "img": 3, "dur": 0.1 },
+        { "img": 4, "dur": 0.1 },
+        { "img": 5, "dur": 0.1 },
+        { "img": 6, "dur": 0.1 },
+        { "img": 7, "dur": 0.1 }
+      ],
+      "events": []
+    },
+    "attack": {
+      "loop": false,
+      "frames": [
+        { "img": 0, "dur": 0.05 },
+        { "img": 1, "dur": 0.06 },
+        { "img": 2, "dur": 0.075 },
+        { "img": 3, "dur": 0.09 },
+        { "img": 4, "dur": 0.04 },
+        { "img": 5, "dur": 0.055 },
+        { "img": 6, "dur": 0.08 },
+        { "img": 7, "dur": 0.1 }
+      ],
+      "events": [
+        { "frame": 4, "name": "hit" }
+      ]
+    },
+    "attack_up": {
+      "loop": false,
+      "frames": [
+        { "img": 0, "dur": 0.05 },
+        { "img": 1, "dur": 0.06 },
+        { "img": 2, "dur": 0.075 },
+        { "img": 3, "dur": 0.09 },
+        { "img": 4, "dur": 0.04 },
+        { "img": 5, "dur": 0.055 },
+        { "img": 6, "dur": 0.08 },
+        { "img": 7, "dur": 0.1 }
+      ],
+      "events": []
+    },
+    "attack_down": {
+      "loop": false,
+      "frames": [
+        { "img": 0, "dur": 0.05 },
+        { "img": 1, "dur": 0.06 },
+        { "img": 2, "dur": 0.075 },
+        { "img": 3, "dur": 0.09 },
+        { "img": 4, "dur": 0.04 },
+        { "img": 5, "dur": 0.055 },
+        { "img": 6, "dur": 0.08 },
+        { "img": 7, "dur": 0.1 }
+      ],
+      "events": []
+    }
+  }
+}

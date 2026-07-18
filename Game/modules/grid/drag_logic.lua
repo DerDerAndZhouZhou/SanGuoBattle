@@ -55,6 +55,7 @@ end
 -- src_kind_str: "card_inventory" / "unit_field" / "unit_test"
 function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
     if not Drag_State.ready then return end
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then return end
     if Drag_State.source ~= nil then
         -- 已在拖拽 → 忽略（DragInputBridge 已锁定第一指）
         return
@@ -66,6 +67,12 @@ function Battle_OnDragBegin(src_id_str, src_kind_str, sx, sy)
     if src_id == 0 then
         print("[drag] OnDragBegin invalid src_id=" .. tostring(src_id_str))
         return
+    end
+    if src_kind == "squad_shop" then
+        if Order_SelectSquadByNpcId == nil or not Order_SelectSquadByNpcId(src_id) then
+            if Shop_ShowToast ~= nil then Shop_ShowToast("当前不能挂载该队伍") end
+            return
+        end
     end
 
     -- 解析 source（lv / occupy / from_handle）
@@ -222,6 +229,10 @@ end
 
 function Battle_OnDragMove(sx, sy)
     if Drag_State.source == nil then return end
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then
+        Drag_ResetAll()
+        return
+    end
     if Battle_ScreenToCellRow == nil or Battle_ScreenToCellCol == nil then return end
 
     -- ghost 位置始终跟随鼠标（无论在哪个 UI 区域都要显示）
@@ -282,6 +293,17 @@ function Battle_OnDragMove(sx, sy)
     local col = cursor_col - center_dc
     -- 同尺寸 snap：落位 bbox 触到同尺寸单位时锚点吸附到目标（修「偏 1 格就 red」体验问题）
     row, col = Drag_SnapAnchorToTarget(row, col, source)
+
+    if source.kind == "squad_shop" then
+        local hero = Unit_GetByCell ~= nil and Unit_GetByCell(row, col) or nil
+        local summary = hero ~= nil and Order_GetHeroSummary ~= nil and Order_GetHeroSummary(hero.handle) or nil
+        local new_state = summary ~= nil and summary.alive and 3 or 4
+        Drag_ClearMovePath()
+        Drag_SetHighlightForBbox(row, col, 1, 1, new_state)
+        Drag_State.last_target_cell = { row = row, col = col }
+        Drag_State.last_target_state = new_state
+        return
+    end
 
     -- 跨 cell 时计算新状态（用 anchor row/col 而非 cursor row/col 当 cache key，避免同一 anchor 重复刷）
     if Drag_State.last_target_cell == nil
@@ -364,6 +386,10 @@ end
 
 function Battle_OnDragEnd(sx, sy)
     if Drag_State.source == nil then return end
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then
+        Drag_ResetAll()
+        return
+    end
     -- 2026-06-14 用户：松手(释放)时才改变卡片状态。若拖的是【移动中】单位 → 此刻先停在它"当前视觉格"
     --   (按下时没停、一直在走),后续 eval/resolve 都从当前格算 = "先停下来再移动";拖回当前格即原地停。
     do
@@ -417,7 +443,30 @@ function Battle_OnDragEnd(sx, sy)
         or source.kind == "inventory" or source.kind == "card_inventory")
     -- Bug 2 fix：松手落点在背包面板内 → 视为回退到背包（不走战场放置）
     local over_inv = (Battle_IsPointerOverInventory ~= nil) and Battle_IsPointerOverInventory(sx, sy) or false
-    if sell_eligible then
+    if source.kind == "squad_shop" then
+        local ok = false
+        if over_inv and Battle_GetInventorySlotAtScreen ~= nil then
+            local hero_index = Battle_GetInventorySlotAtScreen(sx, sy)
+            local hero_handle = BattleV2_State and BattleV2_State.own_hero_handles
+                and BattleV2_State.own_hero_handles[hero_index] or nil
+            ok = hero_handle ~= nil and Order_AttachPendingToHero ~= nil
+                and Order_AttachPendingToHero(hero_handle)
+        elseif not over_shop and row > 0 and col > 0 and Order_AttachPendingAtCell ~= nil then
+            ok = Order_AttachPendingAtCell(row, col)
+        end
+        if ok then
+            if Shop_ShowToast ~= nil then Shop_ShowToast("队伍已挂载") end
+            if Feedback_VibrateSuccess ~= nil then Feedback_VibrateSuccess() end
+        else
+            Drag_AnimateReturn(source)
+            if Shop_ShowToast ~= nil then
+                local err = (Order_State and Order_State.last_error) or ""
+                if err == "gold" then Shop_ShowToast("基金不足")
+                elseif err == "squad_limit" then Shop_ShowToast("该武将队伍已满")
+                else Shop_ShowToast("请拖到己方武将所在格") end
+            end
+        end
+    elseif sell_eligible then
         local pwx = (Battle_ScreenToWorldX ~= nil) and Battle_ScreenToWorldX(sx, sy) or sx
         local pwy = (Battle_ScreenToWorldY ~= nil) and Battle_ScreenToWorldY(sx, sy) or sy
         if source.kind == "unit_field" then
@@ -463,6 +512,9 @@ function Battle_OnDragEnd(sx, sy)
                 print(string.format("[drag] sell rejected(stash) npc=%s (红卡/不可售)", tostring(npc_id)))
             end
         end
+    elseif over_inv and BattleV2_IsCoreMode ~= nil and BattleV2_IsCoreMode() then
+        -- mode 6 的该命中区是左上武将卡，仅接兵种 SKU；武将重摆不能借此收回背包。
+        Drag_AnimateReturn(source)
     elseif over_inv then
         -- Issue 3 — 落手在背包内 → 反查 target slot index → 触发合成/升级/互换
         -- 背包→背包：同 id 同 lv → 升级 / 异种可合 → 合成 / 否则 → SwapByIndex
@@ -647,6 +699,11 @@ end
 
 -- 重置（场景退出）
 function Drag_ResetAll()
+    if Drag_State.source ~= nil and Drag_State.source.kind == "unit_field"
+        and Drag_State.source.from_handle and Drag_State.source.from_handle > 0
+        and Battle_SetUnitHpBarVisible ~= nil then
+        Battle_SetUnitHpBarVisible(Drag_State.source.from_handle, true)
+    end
     if Drag_State.ghost_handle == -1 then
         if Battle_HideUIGhost ~= nil then Battle_HideUIGhost() end
     elseif Drag_State.ghost_handle > 0 and Battle_DestroyUnit ~= nil then

@@ -56,6 +56,18 @@ function Attack_GameConfigFloat(key, default_val)
     return v
 end
 
+-- 核心对局兵种克制：盾→弓→枪→骑→盾。mode 5 必须恒为 1，避免挑战数值回归。
+function Attack_GetTroopCounterMul(attacker_type, defender_type)
+    if BattleV2_IsCoreMode == nil or not BattleV2_IsCoreMode() then return 1.0 end
+    local tt = _G.TROOP_TYPE or {}
+    local beats = {
+        [tt.ttShield or 1] = tt.ttBow or 3, [tt.ttBow or 3] = tt.ttSpear or 2,
+        [tt.ttSpear or 2] = tt.ttCavalry or 4, [tt.ttCavalry or 4] = tt.ttShield or 1,
+    }
+    if beats[attacker_type] ~= defender_type then return 1.0 end
+    return 1.0 + Attack_GameConfigFloat("v2_troop_counter_bonus", 0)
+end
+
 -- ============ 初始化 ============
 
 function Attack_Init()
@@ -234,6 +246,7 @@ function Attack_CalcDamage_Attacker(attacker, target_for_facing)
         atk_elem_list= atk_elem_list,
         atk_type     = attacker.atk_type or "atPhysical",
         armor_pierce = attacker.armor_pierce or 0,
+        troop_type   = attacker.troop_type or 0,
     }
 end
 
@@ -275,7 +288,9 @@ function Attack_ResolveDefense(target_enemy, snap)
         local m = (target_enemy.magic_reduce or 0)
         reduce = ((p + m) * 0.5) * (1 - pierce)
     end
-    local dmg = (snap.dmg or 0) * elem_mul * (1 - reduce)
+    local troop_mul = Attack_GetTroopCounterMul(snap.troop_type or 0, target_enemy.troop_type or 0)
+    local dmg = (snap.dmg or 0) * elem_mul * troop_mul * (1 - reduce)
+    if troop_mul > 1 then dmg = dmg + 0.0001 end -- 避免 100×1.15 的浮点表示被 floor 成 114
     return math.max(1, math.floor(dmg)), snap.is_crit
 end
 
@@ -512,7 +527,8 @@ function Attack_Tick()
         -- 2026-07-06：行走中与怪物碰撞/贴近时先停在当前视觉格，再进入普攻；自由行走仍不隔空出手。
         -- 批2 (2026-06-14) 施法态门控：前摇中（u.cast_state ~= nil）不普攻（释技与普攻互斥）。
         local can_attack = (not u.moving) or Attack_ShouldStopMovingForCollision(u, enemies)
-        if u.state ~= "die" and can_attack and u.cast_state == nil and (u.atk_speed or 0) > 0 then
+        local order_allows = Order_CanAutoAttack == nil or Order_CanAutoAttack(u)
+        if u.state ~= "die" and can_attack and order_allows and u.cast_state == nil and (u.atk_speed or 0) > 0 then
             -- 冷却递减（CD 锚定出手节拍，每 tick 该减就减，避免高攻速丢拍）
             if u.atk_cd > 0 then
                 u.atk_cd = u.atk_cd - Attack_State.tick_interval

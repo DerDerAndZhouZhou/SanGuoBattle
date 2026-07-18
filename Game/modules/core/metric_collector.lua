@@ -146,9 +146,10 @@ end
 function Metric_OnBattleSettle(is_victory)
     local sig = Metric_ComputeDeckSig()
     Metric_OnRunStart(sig)                       -- runs+1（用最终 deck 签名分桶）
-    if is_victory then Metric_OnRunVictory(sig) end
+    if is_victory == true then Metric_OnRunVictory(sig) end
+    local label = is_victory == true and "WIN" or (is_victory == "draw" and "DRAW" or "LOSE")
     print(string.format("[metric] settle %s deck=%s winrate=%.2f",
-        (is_victory and "WIN" or "LOSE"), sig, Metric_GetWinRate(sig)))
+        label, sig, Metric_GetWinRate(sig)))
 end
 
 -- ============ v2 批2 新增 5 metric ============

@@ -248,6 +248,23 @@ function Economy_OnBattleVictory()
     return final_gold
 end
 
+-- 平局结算：以胜利金币口径乘 GameConfig 半奖励比例，不推进关卡。
+function Economy_OnBattleDraw()
+    local ratio = 0
+    if CS ~= nil and CS.HeroDefense ~= nil and CS.HeroDefense.Config ~= nil then
+        local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("GameConfig", "key", "core_draw_reward_ratio")
+        if row ~= nil and Row_GetFloat ~= nil then ratio = Row_GetFloat(row, "value", 0) end
+    end
+    ratio = math.max(0, math.min(1, ratio or 0))
+    local final_gold = math.floor((Economy_State.gold or 0) * Economy_State.victory_extra_ratio * ratio)
+    Economy_State.gold = 0
+    Economy_State.exp = 0
+    Economy_State.level = 1
+    print(string.format("[economy] battle draw: final_gold=%d (ratio=%.2f)", final_gold, ratio))
+    Event_Emit("BattleDrawGoldEarned", final_gold)
+    return final_gold
+end
+
 -- ============ 暴击查询（attack_logic.lua 用）============
 
 function Economy_GetCritDefault()

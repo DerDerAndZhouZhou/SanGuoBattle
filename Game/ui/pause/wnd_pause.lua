@@ -26,11 +26,6 @@ function WndPause_OnResume(sender)
     if Battle_OnPauseClicked ~= nil then Battle_OnPauseClicked() end
 end
 
--- 「返回主菜单」→ 卸载对局回主菜单（Battle_ReturnToMenu 恢复 timeScale + 切 MainScene）
-function WndPause_OnReturnMenu(sender)
-    if Battle_ReturnToMenu ~= nil then Battle_ReturnToMenu() end
-end
-
 -- 注册暂停事件监听（幂等·热重载安全：先 Off 再 On，避免重复执行 .lua 叠加监听）
 Event_Off("BattlePaused", WndPause_OnPausedChanged)
 Event_On("BattlePaused", WndPause_OnPausedChanged)

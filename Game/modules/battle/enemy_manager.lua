@@ -759,6 +759,14 @@ function Enemy_ReleaseCells(handle)
 end
 
 function Enemy_MoveGoal(e)
+    if BattleV2_IsCoreMode ~= nil and BattleV2_IsCoreMode() then
+        local core_target = Enemy_FindBestUnitTarget(e, math.huge, false)
+        if core_target ~= nil then
+            local ur, uc = Enemy_UnitCurrentCell(core_target)
+            return ur, uc, "unit"
+        end
+        return e.row or 1, e.col or 1, "unit"
+    end
     if e ~= nil and e.atk_target ~= "atNoAttack" then
         local chase = Enemy_FindBestUnitTarget(e, Enemy_AggroRange(), true)
         if chase == nil and e.atk_target == "atNearest" then
@@ -888,6 +896,9 @@ function Enemy_OnStepDone(handle)
         e.row = e._step_r
         e.col = e._step_c
         e._step_r, e._step_c = nil, nil
+        if e.state ~= "die" and (e.hp or 0) > 0 and Occupy_OnEnemyUnitStep ~= nil then
+            Occupy_OnEnemyUnitStep(handle, e.row, e.col)
+        end
     end
 end
 
@@ -991,7 +1002,8 @@ function Enemy_PickTarget(e)
     local best_u = Enemy_FindBestUnitTarget(e, reach, false)
     if best_u ~= nil then return { kind = "unit", unit = best_u } end
 
-    local camp_alive = (Camp_IsAlive == nil) or Camp_IsAlive()
+    local core_mode = BattleV2_IsCoreMode ~= nil and BattleV2_IsCoreMode()
+    local camp_alive = not core_mode and ((Camp_IsAlive == nil) or Camp_IsAlive())
     local er, ec = Enemy_CurrentCell(e)
     local camp_in_range = camp_alive and (Enemy_DistToCamp(er, ec) <= reach)
     if camp_in_range then return { kind = "camp" } end
@@ -1033,6 +1045,10 @@ function Enemy_DoAttack(e, target)
     if target.kind == "camp" then
         if Camp_TakeDamage ~= nil then Camp_TakeDamage(dmg) end
     elseif target.kind == "unit" and target.unit ~= nil then
+        if Attack_GetTroopCounterMul ~= nil then
+            local troop_mul = Attack_GetTroopCounterMul(e.troop_type or 0, target.unit.troop_type or 0)
+            dmg = math.max(1, math.floor(dmg * troop_mul + (troop_mul > 1 and 0.0001 or 0)))
+        end
         if Unit_TakeDamage ~= nil then
             Unit_TakeDamage(target.unit.handle, dmg, false, e.handle)
         end
@@ -1399,12 +1415,16 @@ function Enemy_SpawnFromNpc(npc_id, lv, row, col, difficulty)
     -- 近战卡（amMelee=0）映射 enemy 语义 atk_range=0（≤0 = 近战相邻）；远程沿用 npc 射程
     local atk_mode = (Row_GetInt and Row_GetInt(npc, "atk_mode", 0)) or 0
     local atk_range = (atk_mode == 0) and 0 or ((Row_GetInt and Row_GetInt(npc, "atk_range", 4)) or 4)
+    local unit_type = (Row_GetInt and Row_GetInt(npc, "type", -1)) or -1
+    local hero_type = (_G.UNIT_TYPE and _G.UNIT_TYPE.utHero) or 1
 
     local enemy = {
         handle       = handle,
         monster_id   = "bot_" .. tostring(npc_id),
         npc_id       = npc_id,
         is_bot       = true,
+        is_hero      = unit_type == hero_type,
+        troop_type   = (Row_GetInt and Row_GetInt(npc, "troop_type", 0)) or 0,
         move_kind    = "grid",       -- P2a：bot 单位走 grid 网格步进(占格不可叠)
         lv           = lv,
         row          = row,

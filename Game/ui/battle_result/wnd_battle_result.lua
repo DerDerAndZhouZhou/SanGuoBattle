@@ -1,6 +1,6 @@
 -- 对局结算弹窗逻辑（热更 UI · 迁移自 C# BattleResultController）。布局 ui/battle_result/wnd_battle_result.xml。
 -- 设计：Timer_Every(0.3) 轮询 Battle_State.result_payload（Lua table，直读无需跨 xLua，复刻原 C# 0.3s poll）。
---   revive_available→复活页；kind=victory/failed→结算页；nil→全隐。视图签名(revive:kind/result:kind)变化才重渲。
+--   revive_available→复活页；kind=victory/failed/draw→结算页；nil→全隐。视图签名(revive:kind/result:kind)变化才重渲。
 --   按钮→Result_OnClick*；task 奖励行按行 task_id（task_map 以按钮 GameObject 为键，onClick sender 反查）。
 WndResult_State = WndResult_State or { panel = nil, refs = nil, timer = nil, shown_sig = "", task_map = {} }
 
@@ -83,9 +83,10 @@ local function show_result(payload)
     if r == nil then return end
     if r.revive ~= nil then UI_SetActive(r.revive, false) end
     local is_victory = (payload.kind == "victory")
+    local is_draw = (payload.kind == "draw")
     if r.title ~= nil then
-        UI_SetText(r.title, payload.title or (is_victory and "凯旋！" or "营帐失守"))
-        UI_SetColor(r.title, is_victory and "#FFD94CFF" or "#E66666FF")   -- 复刻 C#：胜利金/失败红
+        UI_SetText(r.title, payload.title or (is_victory and "凯旋！" or (is_draw and "战成平局" or "营帐失守")))
+        UI_SetColor(r.title, is_victory and "#FFD94CFF" or (is_draw and "#D9D9D9FF" or "#E66666FF"))
     end
     if r.chapter ~= nil then
         local ct = payload.chapter_finish_text or ""

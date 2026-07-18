@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 镶嵌兵书：九册目录常驻两排，行囊单局可手动补入两册。 -->
+<Image name="wnd_skill_socket" anchor="stretch" margin="0,0,0,0" color="mask">
+  <Image name="paper_panel" anchor="center" pos="0,0" size="700,1180" sprite="ui/guofeng/paper_bg" imageType="tiled" color="#FFFFFFFF">
+    <Image name="panel_frame" anchor="stretch" margin="0,0,0,0" sprite="ui/guofeng/frame_ink" imageType="sliced" border="140,140,140,140" color="#FFFFFFFF" mousePassthrough="true" />
+    <Text name="title" anchor="top" pos="0,-18" size="640,48" text="镶嵌兵书" fontSize="30" color="ink" align="center" />
+    <Text name="interaction_copy" anchor="top" pos="0,-62" size="360,30" text="点书 → 点位镶入" fontSize="17" color="seal" align="center" />
+    <Text name="timer_label" anchor="top" pos="-34,-96" size="100,30" text="香 尽" fontSize="17" color="seal" align="right" />
+    <Text name="timer_text" anchor="top" pos="52,-96" size="64,30" text="20" fontSize="22" color="seal" align="left" />
+    <Image name="timer_bg" anchor="top" pos="0,-132" size="540,16" color="#D2C29EFF">
+      <Image name="timer_fill" anchor="stretch" margin="0,0,0,0" color="gold" fill="1" fillMethod="horizontal" fillOrigin="0" />
+    </Image>
+
+    <Image name="hero_1" anchor="top" pos="-224,-166" size="210,390" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFFF">
+      <Image name="portrait" anchor="top" pos="0,-8" size="180,126" preserveAspect="true" />
+      <Text name="hero_name" anchor="top" pos="0,-142" size="190,28" text="武 将 一" fontSize="19" color="ink" align="center" />
+      <Image name="innate" anchor="top" pos="0,-176" size="184,52" color="gold">
+        <Text name="lock_label" anchor="top" pos="0,-2" size="172,20" text="锁 · 自带" fontSize="12" color="ink" align="center" />
+        <Text name="skill_name" anchor="bottom" pos="0,3" size="172,25" text="" fontSize="14" color="ink" align="center" wrap="true" />
+      </Image>
+      <Button name="slot_1" anchor="top" pos="0,-238" size="184,58" color="paper" onClick="WndSocket_OnSlotClick">
+        <Text name="slot_empty" anchor="stretch" margin="5,3,5,3" text="可 镶 一" fontSize="15" color="seal" align="center" />
+        <Text name="slot_name" anchor="stretch" margin="5,3,5,3" text="" fontSize="15" color="ink" align="center" wrap="true" visible="false" />
+      </Button>
+      <Button name="slot_2" anchor="top" pos="0,-304" size="184,58" color="paper" onClick="WndSocket_OnSlotClick">
+        <Text name="slot_empty" anchor="stretch" margin="5,3,5,3" text="可 镶 二" fontSize="15" color="seal" align="center" />
+        <Text name="slot_name" anchor="stretch" margin="5,3,5,3" text="" fontSize="15" color="ink" align="center" wrap="true" visible="false" />
+      </Button>
+    </Image>
+
+    <Image name="hero_2" anchor="top" pos="0,-166" size="210,390" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFFF">
+      <Image name="portrait" anchor="top" pos="0,-8" size="180,126" preserveAspect="true" />
+      <Text name="hero_name" anchor="top" pos="0,-142" size="190,28" text="武 将 二" fontSize="19" color="ink" align="center" />
+      <Image name="innate" anchor="top" pos="0,-176" size="184,52" color="gold">
+        <Text name="lock_label" anchor="top" pos="0,-2" size="172,20" text="锁 · 自带" fontSize="12" color="ink" align="center" />
+        <Text name="skill_name" anchor="bottom" pos="0,3" size="172,25" text="" fontSize="14" color="ink" align="center" wrap="true" />
+      </Image>
+      <Button name="slot_1" anchor="top" pos="0,-238" size="184,58" color="paper" onClick="WndSocket_OnSlotClick">
+        <Text name="slot_empty" anchor="stretch" margin="5,3,5,3" text="可 镶 一" fontSize="15" color="seal" align="center" />
+        <Text name="slot_name" anchor="stretch" margin="5,3,5,3" text="" fontSize="15" color="ink" align="center" wrap="true" visible="false" />
+      </Button>
+      <Button name="slot_2" anchor="top" pos="0,-304" size="184,58" color="paper" onClick="WndSocket_OnSlotClick">
+        <Text name="slot_empty" anchor="stretch" margin="5,3,5,3" text="可 镶 二" fontSize="15" color="seal" align="center" />
+        <Text name="slot_name" anchor="stretch" margin="5,3,5,3" text="" fontSize="15" color="ink" align="center" wrap="true" visible="false" />
+      </Button>
+    </Image>
+
+    <Image name="hero_3" anchor="top" pos="224,-166" size="210,390" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFFF">
+      <Image name="portrait" anchor="top" pos="0,-8" size="180,126" preserveAspect="true" />
+      <Text name="hero_name" anchor="top" pos="0,-142" size="190,28" text="武 将 三" fontSize="19" color="ink" align="center" />
+      <Image name="innate" anchor="top" pos="0,-176" size="184,52" color="gold">
+        <Text name="lock_label" anchor="top" pos="0,-2" size="172,20" text="锁 · 自带" fontSize="12" color="ink" align="center" />
+        <Text name="skill_name" anchor="bottom" pos="0,3" size="172,25" text="" fontSize="14" color="ink" align="center" wrap="true" />
+      </Image>
+      <Button name="slot_1" anchor="top" pos="0,-238" size="184,58" color="paper" onClick="WndSocket_OnSlotClick">
+        <Text name="slot_empty" anchor="stretch" margin="5,3,5,3" text="可 镶 一" fontSize="15" color="seal" align="center" />
+        <Text name="slot_name" anchor="stretch" margin="5,3,5,3" text="" fontSize="15" color="ink" align="center" wrap="true" visible="false" />
+      </Button>
+      <Button name="slot_2" anchor="top" pos="0,-304" size="184,58" color="paper" onClick="WndSocket_OnSlotClick">
+        <Text name="slot_empty" anchor="stretch" margin="5,3,5,3" text="可 镶 二" fontSize="15" color="seal" align="center" />
+        <Text name="slot_name" anchor="stretch" margin="5,3,5,3" text="" fontSize="15" color="ink" align="center" wrap="true" visible="false" />
+      </Button>
+    </Image>
+
+    <Text name="weekly_title" anchor="top" pos="0,-568" size="640,34" text="本 周 兵 书 · 开 卷 即 得 九 册" fontSize="19" color="ink" align="center" />
+    <!-- 动态卡接收自身点击；点两排空白处时由父 Button 完成卸回手牌。 -->
+    <Button name="hand_return_area" anchor="top" pos="0,-608" size="650,250" color="paper" onClick="WndSocket_OnReturnToHand">
+      <List name="catalog_row_1" anchor="top" pos="0,-4" size="630,114" direction="horizontal" spacing="6" padding="0,0,0,0" color="#00000000" />
+      <List name="catalog_row_2" anchor="top" pos="0,-126" size="630,114" direction="horizontal" spacing="6" padding="0,0,0,0" color="#00000000" />
+    </Button>
+
+    <Text name="hint_default" anchor="top" pos="0,-872" size="620,36" text="点书 → 点位镶入" fontSize="16" color="ink" align="center" />
+    <Text name="hint_hand" anchor="top" pos="0,-872" size="620,36" text="兵书已选 · 请点空位镶入" fontSize="16" color="seal" align="center" visible="false" />
+    <Text name="hint_slot" anchor="top" pos="0,-872" size="620,44" text="槽位已选 · 点另一位交换，或点兵书区空白卸回" fontSize="15" color="seal" align="center" visible="false" />
+
+    <Button name="btn_finish" anchor="bottom" pos="0,74" size="300,64" sprite="ui/guofeng/btn_seal" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="WndSocket_OnFinish">
+      <Text name="label" anchor="stretch" text="&lt;b&gt;镶 毕 进 军&lt;/b&gt;" fontSize="23" color="paper" align="center" />
+    </Button>
+    <Text name="timeout_hint" anchor="bottom" pos="0,26" size="620,28" text="香尽未镶之位 → 随机填充兜底" fontSize="15" color="ink" align="center" />
+  </Image>
+
+  <Image name="bag_overlay" anchor="stretch" margin="0,0,0,0" color="#00000000" visible="false">
+    <Button name="bag_mask" anchor="stretch" margin="0,0,0,0" color="mask" onClick="WndSocket_OnBagClose" />
+    <Image name="bag_panel" anchor="center" pos="0,0" size="590,650" sprite="ui/guofeng/paper_bg" imageType="tiled" color="#FFFFFFFF">
+      <Image name="bag_frame" anchor="stretch" margin="0,0,0,0" sprite="ui/guofeng/frame_ink" imageType="sliced" border="140,140,140,140" color="#FFFFFFFF" mousePassthrough="true" />
+      <Text name="bag_title" anchor="top" pos="0,-28" size="520,46" text="行 囊 · 补 书" fontSize="27" color="ink" align="center" />
+      <Text name="bag_hint" anchor="top" pos="0,-82" size="520,32" text="点选未用兵书入手 · 单局最多补二册" fontSize="16" color="seal" align="center" />
+      <List name="bag_list" anchor="top" pos="0,-132" size="500,220" direction="horizontal" spacing="20" padding="60,18,60,18" color="#F7EFD9FF" />
+      <Text name="bag_empty" anchor="center" pos="0,-10" size="500,42" text="行囊暂无可补兵书" fontSize="18" color="seal" align="center" visible="false" />
+      <Text name="bag_close_hint" anchor="bottom" pos="0,28" size="500,30" text="点浮层外收起 · 香尽倒计时仍继续" fontSize="14" color="ink" align="center" />
+    </Image>
+  </Image>
+
+  <Scripts>
+    <Script event="OnLoad" fn="WndSocket_OnLoad" />
+  </Scripts>
+</Image>

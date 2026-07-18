@@ -1,10 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 极简对局 HUD：当前战斗 UI 全部移除，仅保留返回按钮。 -->
+<!-- 核心对局 HUD：比分、倒计时、30 秒后快速结算与 GM；退出入口仅在结算页。 -->
 <Panel name="wnd_battle_hud" anchor="stretch" margin="0,0,0,0">
 
-  <Button name="btn_return" anchor="top-left" pos="10,-10" size="72,44" color="#00000099" onClick="Battle_ReturnToMenu">
-    <Text name="lbl" anchor="stretch" text="返回" fontSize="20" color="#FFFFFFFF" align="center" />
+  <Image name="hero_cards_panel" anchor="top-left" pos="10,-64" size="174,220" sprite="ui/guofeng/paper_bg" imageType="tiled" color="#FFFFFFE6" visible="false">
+    <Text name="hero_cards_title" anchor="top" pos="0,-4" size="162,24" text="己方武将 · 点选预设" fontSize="14" color="ink" align="center" />
+    <Image name="hero_card_slots" anchor="stretch" margin="7,32,7,8" color="#00000000">
+      <Button name="hero_card_1" anchor="top" pos="0,0" size="160,56" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6" onClick="BattleHud_OnHeroCard">
+        <Text name="lbl" anchor="stretch" margin="5,3,5,3" text="武将位 1" fontSize="13" color="ink" align="center" wrap="true" />
+      </Button>
+      <Button name="hero_card_2" anchor="top" pos="0,-60" size="160,56" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6" onClick="BattleHud_OnHeroCard">
+        <Text name="lbl" anchor="stretch" margin="5,3,5,3" text="武将位 2" fontSize="13" color="ink" align="center" wrap="true" />
+      </Button>
+      <Button name="hero_card_3" anchor="top" pos="0,-120" size="160,56" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6" onClick="BattleHud_OnHeroCard">
+        <Text name="lbl" anchor="stretch" margin="5,3,5,3" text="武将位 3" fontSize="13" color="ink" align="center" wrap="true" />
+      </Button>
+    </Image>
+  </Image>
+
+  <!-- 敌方将牌只读镜像：沿用现有 enemy_hero_handles，不增加交互。 -->
+  <Image name="enemy_cards_panel" anchor="top-right" pos="-10,-118" size="174,220" sprite="ui/guofeng/paper_bg" imageType="tiled" color="#FFFFFFE6" mousePassthrough="true" visible="false">
+    <Text name="enemy_cards_title" anchor="top" pos="0,-4" size="162,24" text="敌方武将 · 军令" fontSize="14" color="ink" align="center" />
+    <Image name="enemy_card_slots" anchor="stretch" margin="7,32,7,8" color="#00000000" mousePassthrough="true">
+      <Image name="enemy_card_1" anchor="top" pos="0,0" size="160,56" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6" mousePassthrough="true">
+        <Text name="lbl" anchor="stretch" margin="5,3,5,3" text="敌将位 1" fontSize="13" color="ink" align="center" wrap="true" />
+      </Image>
+      <Image name="enemy_card_2" anchor="top" pos="0,-60" size="160,56" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6" mousePassthrough="true">
+        <Text name="lbl" anchor="stretch" margin="5,3,5,3" text="敌将位 2" fontSize="13" color="ink" align="center" wrap="true" />
+      </Image>
+      <Image name="enemy_card_3" anchor="top" pos="0,-120" size="160,56" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6" mousePassthrough="true">
+        <Text name="lbl" anchor="stretch" margin="5,3,5,3" text="敌将位 3" fontSize="13" color="ink" align="center" wrap="true" />
+      </Image>
+    </Image>
+  </Image>
+
+  <Image name="order_panel" anchor="top-left" pos="194,-64" size="246,292" sprite="ui/guofeng/paper_bg" imageType="tiled" color="#FFFFFFE6" visible="false">
+    <Image name="order_frame" anchor="stretch" margin="0,0,0,0" sprite="ui/guofeng/frame_ink" imageType="sliced" border="140,140,140,140" color="#FFFFFFE6" mousePassthrough="true" />
+    <Text name="order_title" anchor="top-left" pos="10,-8" size="190,28" text="武将 · 预设行为" fontSize="17" color="ink" align="left" />
+    <Button name="btn_order_close" anchor="top-right" pos="-8,-7" size="34,30" color="seal" onClick="BattleHud_OnOrderClose">
+      <Text name="lbl" anchor="stretch" text="×" fontSize="20" color="paper" align="center" />
+    </Button>
+    <Text name="stance_title" anchor="top-left" pos="10,-44" size="70,24" text="自身预设" fontSize="14" color="ink" align="left" />
+    <Button name="btn_stance_attack" anchor="top-left" pos="82,-40" size="68,34" color="seal" onClick="BattleHud_OnStanceAttack">
+      <Text name="lbl" anchor="stretch" text="攻击" fontSize="15" color="paper" align="center" />
+    </Button>
+    <Button name="btn_stance_defend" anchor="top-left" pos="158,-40" size="68,34" color="paper" onClick="BattleHud_OnStanceDefend">
+      <Text name="lbl" anchor="stretch" text="防守" fontSize="15" color="ink" align="center" />
+    </Button>
+    <Text name="follow_title" anchor="top-left" pos="10,-86" size="210,24" text="跟随目标（目标亡回自身预设）" fontSize="13" color="ink" align="left" />
+    <Button name="btn_follow_none" anchor="top" pos="0,-112" size="220,34" color="paper" onClick="BattleHud_OnFollowNone">
+      <Text name="lbl" anchor="stretch" text="不跟随" fontSize="14" color="ink" align="center" />
+    </Button>
+    <Button name="btn_follow_1" anchor="top" pos="0,-150" size="220,34" color="paper" onClick="BattleHud_OnFollow1">
+      <Text name="lbl" anchor="stretch" text="跟随 武将1" fontSize="14" color="ink" align="center" />
+    </Button>
+    <Button name="btn_follow_2" anchor="top" pos="0,-188" size="220,34" color="paper" onClick="BattleHud_OnFollow2">
+      <Text name="lbl" anchor="stretch" text="跟随 武将2" fontSize="14" color="ink" align="center" />
+    </Button>
+    <Button name="btn_follow_3" anchor="top" pos="0,-226" size="220,34" color="paper" onClick="BattleHud_OnFollow3">
+      <Text name="lbl" anchor="stretch" text="跟随 武将3" fontSize="14" color="ink" align="center" />
+    </Button>
+    <Text name="order_hint" anchor="bottom" pos="0,5" size="224,24" text="不跟随 · 队伍 0" fontSize="13" color="seal" align="center" />
+  </Image>
+
+  <Image name="status_panel" anchor="top" pos="0,-10" size="250,82" color="#00000000">
+    <Image name="timer_chip" anchor="top" pos="0,0" size="230,38" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6">
+      <Text name="battle_timer" anchor="stretch" margin="5,0,5,0" text="01:30" fontSize="23" color="ink" align="center" />
+    </Image>
+    <Image name="score_chip" anchor="bottom" pos="0,0" size="230,38" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6">
+      <Text name="occupy_score" anchor="stretch" margin="5,0,5,0" text="占格  25 : 25" fontSize="20" color="ink" align="center" />
+    </Image>
+  </Image>
+
+  <Button name="btn_gm" anchor="top-right" pos="-10,-10" size="58,44" sprite="ui/guofeng/btn_jade" imageType="sliced" border="60,60,60,60" color="#FFFFFFCC" onClick="BattleHud_OnGM">
+    <Text name="lbl" anchor="stretch" text="GM" fontSize="19" color="paper" align="center" />
   </Button>
+
+  <Button name="btn_fast_forward" anchor="top-right" pos="-10,-64" size="126,44" sprite="ui/guofeng/btn_seal" imageType="sliced" border="60,60,60,60" color="#FFFFFF66" onClick="BattleHud_OnFastForward">
+    <Text name="fast_label" anchor="stretch" text="快速结算" fontSize="18" color="paper" align="center" />
+  </Button>
+
+  <Button name="btn_early_start" anchor="top-right" pos="-10,-64" size="126,44" sprite="ui/guofeng/btn_seal" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="BattleHud_OnEarlyStart" visible="false">
+    <Text name="lbl" anchor="stretch" text="提前开战" fontSize="17" color="paper" align="center" />
+  </Button>
+
+  <Image name="prep_controls" anchor="bottom" pos="0,18" size="290,62" sprite="ui/guofeng/paper_bg" imageType="tiled" color="#FFFFFFE6" visible="false">
+    <Image name="prep_frame" anchor="stretch" margin="0,0,0,0" sprite="ui/guofeng/frame_ink" imageType="sliced" border="140,140,140,140" color="#FFFFFFE6" mousePassthrough="true" />
+    <Button name="btn_recommend" anchor="left" pos="10,0" size="126,44" sprite="ui/guofeng/btn_jade" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="BattleHud_OnRecommend">
+      <Text name="lbl" anchor="stretch" text="一键布阵" fontSize="17" color="paper" align="center" />
+    </Button>
+    <Button name="btn_core_shop" anchor="right" pos="-10,0" size="126,44" sprite="ui/guofeng/btn_jade" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="BattleHud_OnShop">
+      <Text name="lbl" anchor="stretch" text="兵种商店" fontSize="17" color="paper" align="center" />
+    </Button>
+  </Image>
+
+  <Text name="order_toast" anchor="top" pos="0,-96" size="420,34" text="" fontSize="17" color="seal" align="center" visible="false" />
+
+  <Image name="player_card_tray" anchor="bottom-right" pos="-10,12" size="220,150" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6">
+    <Text name="title" anchor="stretch-top" pos="0,-6" size="0,30" text="玩家技能卡" fontSize="18" color="ink" align="center" />
+    <Text name="player_cards" anchor="stretch" margin="10,38,10,8" text="—" fontSize="16" color="ink" align="top-left" wrap="true" />
+  </Image>
 
   <Scripts>
     <Script event="OnLoad" fn="BattleHud_OnLoad" />

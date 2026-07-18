@@ -540,6 +540,7 @@ end
 -- 行走中 / 死亡窗口 / 背包满 → 拒绝。收回保留当前血量（Stash_AddCard hp 参数，
 -- 2026-05-22 卡片血量持久化语义——重新上场不回血，堵"收回奶血"漏洞）。
 function Unit_RecallToStash(handle)
+    if Order_IsInteractionLocked ~= nil and Order_IsInteractionLocked() then return false end
     local u = Unit_State.unit_by_handle[handle]
     if u == nil then return false end
     -- 2026-06-14 用户：移动中也能双击回背包 → 先停下当前行走,再回收(不再拒绝)
@@ -769,6 +770,9 @@ function Unit_OnWalkStep(handle, r, c)
     local u = Unit_State.unit_by_handle[handle]
     if u == nil then return end
     u.cur_row, u.cur_col = r, c
+    if u.state ~= "die" and (u.hp or 0) > 0 and Occupy_OnOwnUnitStep ~= nil then
+        Occupy_OnOwnUnitStep(handle, r, c)
+    end
     if Drag_State ~= nil and Drag_State.source ~= nil
         and Drag_State.source.from_handle == handle and Drag_RefreshMovePath ~= nil then
         Drag_RefreshMovePath()

@@ -101,6 +101,7 @@ end
 -- R1e (2026-06-10)：基地血量已迁到 grid_state 己方基地目标格（单一真相源 Base_State.left）。
 -- 本函数保留为受伤反馈门面（怪 reach 末点 / 近战 仍调它），实际扣血+失败分流路由到 GridState_DamageBase('own')。
 function Camp_TakeDamage(dmg)
+    if BattleV2_IsCoreMode ~= nil and BattleV2_IsCoreMode() then return end
     dmg = math.floor(dmg or 0)
     if dmg <= 0 then return end
     if GridState_IsBaseAlive ~= nil and not GridState_IsBaseAlive("own") then return end

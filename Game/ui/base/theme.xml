@@ -10,4 +10,8 @@
   <Color name="mask"     value="#00000099"/>  <!-- 遮罩 -->
   <Color name="text"     value="#FFFFFFFF"/>  <!-- 正文白 -->
   <Color name="text_dim" value="#FFFFFF99"/>  <!-- 次要文字 -->
+  <Color name="paper"    value="#EFE4C8FF"/>  <!-- 国风米纸 -->
+  <Color name="ink"      value="#4A3828FF"/>  <!-- 国风墨褐 -->
+  <Color name="seal"     value="#A83226FF"/>  <!-- 国风朱砂 -->
+  <Color name="gold"     value="#B08A3EFF"/>  <!-- 国风鎏金 -->
 </Theme>

@@ -159,9 +159,11 @@ function Battle_OnSceneReady(level_id)
     Event_Emit(Events.LEVEL_STARTED, Battle_State.level_id)
     Event_Emit("BattleStateChanged", "Idle")
 
-    -- 启动：挑战模式（gameplay_mode time_ranking=true）= 计分计时对局，不走波次清怪胜负（P2c）；
-    --   否则通关塔防波次。挑战模式直接进 WaveActive（攻击/AI/bot tick 已起），玩家随时部署。
-    if Challenge_IsMode ~= nil and Challenge_IsMode() then
+    -- 启动：MVP0 演武模式由 BattleV2 接管；挑战模式走计分计时；其余走塔防波次。
+    if BattleV2_IsMode ~= nil and BattleV2_IsMode() then
+        if BattleV2_Start ~= nil then BattleV2_Start() end
+        print("[battle] v2 mode → BattleV2 接管")
+    elseif Challenge_IsMode ~= nil and Challenge_IsMode() then
         Battle_State.phase = "WaveActive"
         Event_Emit("BattleStateChanged", "WaveActive")
         if Challenge_Start ~= nil then Challenge_Start() end
@@ -355,7 +357,7 @@ function Battle_AdvanceLevelProgress()
     return is_first_clear, next_id
 end
 
--- ============ 失败 / 胜利 ============
+-- ============ 失败 / 胜利 / 平局 ============
 
 -- camp.hp == 0 / 主动 GG 时调（核心循环 P0-3：先判复活，未用过 → 弹复活面板）
 function Battle_OnFailed(reason)
@@ -371,6 +373,13 @@ function Battle_OnFailed(reason)
 
     Battle_State.phase = "Result"
 
+    -- MVP0 v2 没有波次复活语义；失败直接进入现有最终结算，不影响旧模式分支。
+    if BattleV2_IsMode ~= nil and BattleV2_IsMode() then
+        print("[battle] v2 failed -> direct final result")
+        Battle_FinalizeFail(reason)
+        return
+    end
+
     -- 复活分叉：首次失败且未用过复活 → 出复活面板（暂停），不立即进失败结算
     if not Battle_State.revive_used then
         if Battle_SetTimeScale ~= nil then Battle_SetTimeScale(0) end
@@ -383,6 +392,7 @@ function Battle_OnFailed(reason)
         Battle_State.last_result_kind = "failed"
         Battle_State.last_result_reason = tostring(reason or "unknown")
         Event_Emit("BattleStateChanged", "Result")
+        Result_PublishPayload()
         print("[battle] failed → 复活面板（1 局 1 次机会）")
         return
     end
@@ -408,6 +418,7 @@ function Battle_FinalizeFail(reason)
     Result_BuildFailPayload(keep_gold)
     Event_Emit(Events.LEVEL_FAILED, Battle_State.level_id, reason or "unknown", keep_gold)
     Event_Emit("BattleStateChanged", "Result")
+    Result_PublishPayload()
 end
 
 -- 所有波次结束 / 主动通关时调
@@ -436,6 +447,30 @@ function Battle_OnVictory()
     Result_BuildVictoryPayload(final_gold)
     Event_Emit(Events.LEVEL_COMPLETED, Battle_State.level_id, final_gold)
     Event_Emit("BattleStateChanged", "Result")
+    Result_PublishPayload()
+end
+
+function Battle_OnDraw(reason)
+    if Battle_State.phase == "Result" then return end
+    Battle_State.phase = "Result"
+    print("[battle] battle DRAW reason=" .. tostring(reason or "?"))
+    if Battle_SetTimeScale ~= nil then Battle_SetTimeScale(0) end
+    if Wave_ResetAll ~= nil then Wave_ResetAll() end
+    if Attack_StopTick ~= nil then Attack_StopTick() end
+    if Enemy_StopAITick ~= nil then Enemy_StopAITick() end
+    if Challenge_Stop ~= nil then Challenge_Stop() end
+    local final_gold = 0
+    if Economy_OnBattleDraw ~= nil then final_gold = Economy_OnBattleDraw() end
+    Battle_State.last_result_kind = "draw"
+    Battle_State.last_result_gold = final_gold
+    Battle_State.last_result_reason = tostring(reason or "draw")
+    Battle_State.last_is_first_clear = false
+    Battle_State.last_next_level_id = 0
+    if Metric_OnBattleSettle ~= nil then Metric_OnBattleSettle("draw") end
+    Result_BuildDrawPayload(final_gold)
+    Event_Emit("BattleDraw", Battle_State.level_id, final_gold)
+    Event_Emit("BattleStateChanged", "Result")
+    Result_PublishPayload()
 end
 
 -- ============ 奖励 JSON 解析（first_clear_reward_json / replay_reward_json）============
@@ -457,6 +492,21 @@ end
 -- result_payload 拍平规则（技术方案 R4/R5）：
 --   第一层只放标量字段 + 1 个行数组 rewards；行内字段也全是标量。
 --   C# BattleResultController 直接逐字段 / 逐行 poll，不读深层嵌套。
+
+-- 发布完整结算整包。旧 C# BattleResultController 用 unscaledDeltaTime 轮询；
+-- 热更 UI 迁成 Timer_Every 后会随 Battle_SetTimeScale(0) 冻结，因此 payload
+-- 就绪时必须同步触发一次 poll，不能只依赖 0.3s 周期轮询。
+function Result_PublishPayload()
+    local payload = Battle_State and Battle_State.result_payload or nil
+    if payload == nil then return false end
+    payload.ready = true
+    if WndResult_Poll ~= nil then
+        WndResult_Poll()
+        return true
+    end
+    print("[result] payload ready but WndResult_Poll unavailable")
+    return false
+end
 
 -- 胜利结算页
 function Result_BuildVictoryPayload(final_gold)
@@ -542,6 +592,16 @@ function Result_AppendTaskRows(rewards)
 end
 
 -- 失败结算页
+local function Result_GetFailTitle()
+    local fallback = Battle_GetConfigText("result_title_fail", "")
+    if BattleV2_IsCoreMode == nil or not BattleV2_IsCoreMode() then return fallback end
+    local reason = tostring(Battle_State.last_result_reason or "")
+    local eliminated = reason == "v2_core_own_eliminated"
+        or reason == "v2_core_simultaneous_elimination"
+    local key = eliminated and "result_title_fail_core_eliminated" or "result_title_fail_core_judged"
+    return Battle_GetConfigText(key, fallback)
+end
+
 function Result_BuildFailPayload(keep_gold)
     local rewards = {}
     rewards[#rewards + 1] = { label = "保留金币", amount = keep_gold or 0, kind = "gold" }
@@ -551,7 +611,7 @@ function Result_BuildFailPayload(keep_gold)
 
     Battle_State.result_payload = {
         kind = "failed",
-        title = Battle_GetConfigText("result_title_fail", "营帐失守"),
+        title = Result_GetFailTitle(),
         chapter_finish_text = "",
         rewards = rewards,
         next_level_id = 0,
@@ -561,6 +621,25 @@ function Result_BuildFailPayload(keep_gold)
         extra_gold = 0, extra_exp = 0, extra_diamond = 0, extra_card_id = "",
     }
     print(string.format("[result] fail payload built: keep_gold=%d", keep_gold or 0))
+end
+
+function Result_BuildDrawPayload(final_gold)
+    local rewards = {
+        { label = "平局奖励", amount = final_gold or 0, kind = "gold" },
+    }
+    Result_AppendTaskRows(rewards)
+    Battle_State.result_payload = {
+        kind = "draw",
+        title = Battle_GetConfigText("result_title_draw", "战成平局"),
+        chapter_finish_text = "",
+        rewards = rewards,
+        next_level_id = 0,
+        can_retry = true,
+        revive_available = false,
+        base_gold = final_gold or 0,
+        extra_gold = 0, extra_exp = 0, extra_diamond = 0, extra_card_id = "",
+    }
+    print(string.format("[result] draw payload built: reward_gold=%d", final_gold or 0))
 end
 
 -- 奖励入库（幂等：一局只发一次；gold_mult 只翻金币，钻石不翻防变现失衡）
@@ -604,6 +683,8 @@ local function Battle_RunExitCleanup(reason)
     Battle_State.last_is_first_clear = false
     Battle_State.last_next_level_id = 0
     Battle_State.failed_wave_idx = 0
+    -- MVP1 防御清理：未匹配/未消费的局前包不得污染返回菜单后的 GM、重试或调试直进。
+    if PreMatch_State ~= nil then PreMatch_State.pending = nil end
 
     if Event_Emit ~= nil then Event_Emit("BattlePaused", false) end
     if Wave_ResetAll ~= nil then Wave_ResetAll() end
@@ -611,6 +692,7 @@ local function Battle_RunExitCleanup(reason)
     if Skill_StopRuntime ~= nil then Skill_StopRuntime() end
     if Enemy_ResetAll ~= nil then Enemy_ResetAll() end
     if Unit_ResetAll ~= nil then Unit_ResetAll() end
+    if BattleV2_Reset ~= nil then BattleV2_Reset() end
     if Challenge_Reset ~= nil then Challenge_Reset() end
     if Drag_ResetAll ~= nil then Drag_ResetAll() end
 

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 局前流程动态卡模板。模板根必须有固定 size，供横向 List 正确布局。 -->
+<Templates>
+  <Image name="prematch_hero_card" size="132,176" color="#2A3142F2">
+    <Image name="portrait" anchor="stretch" margin="6,6,6,46" preserveAspect="true" />
+    <Text name="card_name" anchor="stretch-bottom" pos="0,20" size="0,24" text="武将" fontSize="16" color="#FFFFFFFF" align="center" />
+    <Text name="card_badge" anchor="stretch-bottom" pos="0,2" size="0,18" text="" fontSize="13" color="#FFE08AFF" align="center" />
+  </Image>
+
+  <Button name="prematch_swap_hero_card" size="132,176" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFFF" onClick="WndSwap_OnOwnedHero">
+    <Image name="portrait" anchor="stretch" margin="6,6,6,46" preserveAspect="true" />
+    <Text name="card_name" anchor="stretch-bottom" pos="0,20" size="0,24" text="武 将" fontSize="16" color="ink" align="center" />
+    <Text name="card_badge" anchor="stretch-bottom" pos="0,2" size="0,18" text="点 选" fontSize="13" color="seal" align="center" />
+  </Button>
+
+  <Button name="prematch_skill_card" size="100,114" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFFF" onClick="WndSocket_OnHandClick">
+    <Text name="skill_name" anchor="stretch" margin="5,6,5,34" text="兵书" fontSize="15" color="ink" align="center" wrap="true" />
+    <Text name="skill_badge" anchor="stretch-bottom" pos="0,14" size="0,18" text="" fontSize="12" color="seal" align="center" />
+    <Text name="skill_id" anchor="stretch-bottom" pos="0,1" size="0,14" text="" fontSize="10" color="ink" align="center" />
+    <Text name="equipped_badge" anchor="top-right" pos="-2,-2" size="48,22" text="已 镶" fontSize="12" color="seal" align="center" visible="false" />
+  </Button>
+
+  <Button name="prematch_bag_plus_card" size="100,114" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFFF" onClick="WndSocket_OnBagOpen">
+    <Text name="plus" anchor="center" pos="0,14" size="84,52" text="＋" fontSize="34" color="seal" align="center" />
+    <Text name="bag_label" anchor="bottom" pos="0,25" size="84,22" text="行 囊" fontSize="14" color="seal" align="center" />
+    <Text name="bag_count" anchor="bottom" pos="0,5" size="84,20" text="0/2" fontSize="13" color="ink" align="center" />
+  </Button>
+
+  <Button name="prematch_bag_skill_card" size="180,180" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFFF" onClick="WndSocket_OnBagSkillClick">
+    <Text name="skill_name" anchor="stretch" margin="10,12,10,58" text="兵书" fontSize="20" color="ink" align="center" wrap="true" />
+    <Text name="skill_badge" anchor="stretch-bottom" pos="0,34" size="0,22" text="" fontSize="14" color="seal" align="center" />
+    <Text name="skill_id" anchor="stretch-bottom" pos="0,14" size="0,18" text="" fontSize="11" color="ink" align="center" />
+    <Text name="available_badge" anchor="bottom" pos="0,-2" size="120,24" text="点 选 入 手" fontSize="13" color="seal" align="center" />
+    <Text name="used_badge" anchor="bottom" pos="0,-2" size="120,24" text="已 入 手" fontSize="13" color="gold" align="center" visible="false" />
+  </Button>
+</Templates>

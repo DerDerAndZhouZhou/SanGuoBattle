@@ -1,0 +1,9 @@
+<Config>
+    <!-- 局前流程：通用倒计时 → 抽将 → 镶卡 → 流程编排。 -->
+    <GameClient>
+        <Script File="modules/prematch/countdown.lua"/>
+        <Script File="modules/prematch/draft_manager.lua"/>
+        <Script File="modules/prematch/socket_manager.lua"/>
+        <Script File="modules/prematch/prematch_flow.lua"/>
+    </GameClient>
+</Config>

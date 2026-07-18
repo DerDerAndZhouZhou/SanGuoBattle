@@ -1,0 +1,17 @@
+{
+  "name": "herodefense-frame-tuner",
+  "version": "1.1.0",
+  "description": "Local frame animation editor for HeroDefense anim JSON v1.",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node tools/animation_tuner/server.js",
+    "check": "node --check tools/animation_tuner/model.js && node --check tools/animation_tuner/server.js && node --check tools/animation_tuner/public/app.js && node --check tools/self_test.js",
+    "test": "node tools/self_test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
+

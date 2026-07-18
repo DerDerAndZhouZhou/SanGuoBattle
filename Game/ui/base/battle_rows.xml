@@ -56,6 +56,15 @@
     </Image>
   </Button>
 
+  <!-- 核心对局备战兵营 SKU：与普通商店同交互契约，仅替换为国风绢本卡。 -->
+  <Button name="core_shop_card" size="150,200" sprite="ui/guofeng/card_silk" imageType="sliced" border="90,90,90,90" color="#FFFFFFE6" onClick="Shop_OnCardClick">
+    <Image name="pic" anchor="stretch" margin="8,26,8,34" preserveAspect="true" />
+    <Text name="sname" anchor="stretch-top" pos="0,2" size="0,22" text="" fontSize="15" color="ink" align="center" />
+    <Image name="buybg" anchor="stretch-bottom" pos="0,4" size="0,26" color="seal">
+      <Text name="buytxt" anchor="stretch" text="" fontSize="15" color="paper" align="center" />
+    </Image>
+  </Button>
+
   <!-- GM 选择卡：尺寸与 shop_card 一致，但点击回调走 GM。 -->
   <Button name="gm_card" size="150,200" color="#2E241CBF" onClick="GM_OnCardClick">
     <Image name="pic" anchor="stretch" margin="6,24,6,30" preserveAspect="true" />

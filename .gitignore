@@ -2,6 +2,10 @@
 # （HeroDefenseEngine = 另一独立库；游戏正式包不入库、直接上平台；
 #   Docs/Tools/.claude/CLAUDE.md/findings/progress/task_plan 等开发件不入库）
 /*
+!/Tools/
+/Tools/*
+!/Tools/frame-tuner/
+!/Tools/frame-tuner/**
 !/.gitignore
 !/Game
 !/Build

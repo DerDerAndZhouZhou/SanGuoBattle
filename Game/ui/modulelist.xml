@@ -3,6 +3,9 @@
          注：main.lua 由 C# 直接 include（入口），不在此列；ui/base 仅模板/主题 xml（HDUIXmlHost 扫），无 .lua 不在此列。
          注释某行即不加载该面板（选择性裁剪）。2026-06-17 五层重组 v3。 -->
     <Module Name="ui/main_menu"/>
+    <Module Name="ui/draft_hero"/>
+    <Module Name="ui/swap_hero"/>
+    <Module Name="ui/skill_socket"/>
     <Module Name="ui/battle_hud"/>
     <Module Name="ui/inventory"/>
     <Module Name="ui/gm_tools"/>

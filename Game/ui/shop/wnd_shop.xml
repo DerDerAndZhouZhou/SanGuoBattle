@@ -16,6 +16,15 @@
     <Text name="toast" anchor="bottom" pos="0,5" size="420,24" text="" fontSize="18" color="#FF8C73FF" align="center" visible="false" />
   </Image>
 
+  <Image name="core_shop_band" anchor="bottom-right" pos="-10,170" size="210,520" sprite="ui/guofeng/paper_bg" imageType="tiled" color="#FFFFFFE6" visible="false">
+    <Image name="core_shop_frame" anchor="stretch" margin="0,0,0,0" sprite="ui/guofeng/frame_ink" imageType="sliced" border="140,140,140,140" color="#FFFFFFE6" mousePassthrough="true" />
+    <Text name="core_title" anchor="top-left" pos="10,-8" size="74,28" text="兵种商店" fontSize="17" color="ink" align="left" />
+    <Text name="core_gold" anchor="top-right" pos="-8,-8" size="112,28" text="基金: 1000" fontSize="16" color="gold" align="right" />
+    <Text name="core_pending" anchor="top" pos="0,-38" size="192,42" text="点/拖兵种，再点武将" fontSize="14" color="ink" align="center" wrap="true" />
+    <List name="core_shop_list" anchor="stretch" margin="26,84,26,34" direction="vertical" spacing="10" padding="0,0,0,0" color="#00000000" />
+    <Text name="core_toast" anchor="bottom" pos="0,5" size="198,26" text="" fontSize="14" color="seal" align="center" visible="false" />
+  </Image>
+
   <Scripts>
     <Script event="OnLoad" fn="Shop_OnLoad" />
   </Scripts>
