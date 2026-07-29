@@ -1,18 +1,25 @@
-# HeroDefense 库只跟踪 Game / Build / ArtResource / uieditor，其余全忽略。
-# （HeroDefenseEngine = 另一独立库；游戏正式包不入库、直接上平台；
-#   Docs/Tools/.claude/CLAUDE.md/findings/progress/task_plan 等开发件不入库）
 /*
-!/Tools/
-/Tools/*
-!/Tools/frame-tuner/
-!/Tools/frame-tuner/**
 !/.gitignore
+!/.gitattributes
 !/Game
 !/Build
 !/ArtResource
+!/ArtTool
 !/uieditor
 
-# AI 生成与参考临时资源，保留本地，不上传 Product 仓。
-# 正式入包素材需整理后复制到 Game/resources/... 再提交。
+/Tools/
 /ArtResource/generated/
 /ArtResource/references/
+/ArtResource/Raw_Sheet/
+/ArtResource/staging/
+/ArtResource/_archive/
+/ArtResource/**/*.mp4
+/ArtResource/**/*.mov
+/ArtResource/**/*.webm
+/ArtResource/**/*.gif
+/ArtTool/**/node_modules/
+/ArtTool/**/build/
+/ArtTool/**/dist/
+/ArtTool/**/__pycache__/
+/ArtTool/**/*.pyc
+/ArtTool/**/.recovery/

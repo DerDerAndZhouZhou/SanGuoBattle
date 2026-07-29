@@ -1,0 +1,33 @@
+{
+  "name": "herodefense-frame-tuner",
+  "version": "2.0.0",
+  "description": "HeroDefense desktop frame animation authoring tool.",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/check-source.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:worker": "python -m unittest discover -s worker/tests -p test_*.py",
+    "test:e2e": "node tests/e2e/desktop.e2e.js",
+    "build:worker": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-worker.ps1",
+    "build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-portable.ps1",
+    "verify:portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-portable.ps1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.0.4",
+    "electron": "43.2.0",
+    "playwright-core": "1.62.0"
+  }
+}

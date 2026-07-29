@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+  >
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frame Tuner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-project">
+      <strong>Frame Tuner</strong>
+      <span id="project-name">未保存动画</span>
+    </div>
+    <div class="message-stack" aria-live="polite">
+      <span id="status-message"></span>
+      <span id="error-message" role="alert"></span>
+    </div>
+    <div id="header-job-progress" class="header-job-progress" aria-live="polite" hidden>
+      <span id="header-job-label" class="header-job-label"></span>
+      <span id="header-job-detail" class="header-job-detail"></span>
+      <progress id="header-job-bar" max="100" value="0"></progress>
+      <span id="header-job-percent">0%</span>
+      <button id="header-cancel-job" type="button" disabled hidden>取消</button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <aside id="import-sidebar" aria-label="导入与素材">
+      <h2>导入</h2>
+      <section id="job-progress" class="job-progress" aria-live="polite" hidden>
+        <div id="job-progress-label"></div>
+        <progress id="job-progress-bar" max="100" value="0"></progress>
+        <span id="job-progress-percent">0%</span>
+        <div id="job-progress-detail"></div>
+        <button id="cancel-job" type="button" disabled>取消当前任务</button>
+      </section>
+
+      <div id="import-accordion" class="import-accordion">
+        <section class="import-card" data-import-card="sheet">
+          <button id="import-toggle-sheet" class="import-card-toggle" type="button"
+            aria-expanded="false" aria-controls="import-panel-sheet">
+            <span class="import-card-arrow" aria-hidden="true">▸</span>
+            <span>单图导入</span>
+            <small>状态 / 切分</small>
+          </button>
+          <div id="import-panel-sheet" class="import-card-panel" hidden>
+            <div class="import-card-result" data-import-result="sheet"
+              aria-live="polite" hidden></div>
+            <div class="import-card-form" data-import-form="sheet">
+              <label>状态<input id="sheet-state" value="attack" pattern="[A-Za-z0-9_]+"></label>
+              <label>素材类型<select id="sheet-kind">
+                <option value="body">本体</option>
+                <option value="effect">特效</option>
+              </select></label>
+              <div class="import-field-pair">
+                <label>横向切分<input id="sheet-cols" type="number" min="1" max="64" value="1"></label>
+                <label>纵向切分<input id="sheet-rows" type="number" min="1" max="8" value="1"></label>
+              </div>
+              <label>帧数<input id="sheet-count" type="number" min="1" max="64" value="1"></label>
+              <button id="import-sheet" class="import-primary-action" type="button">
+                选择图片并导入
+              </button>
+            </div>
+            <div data-import-job-slot="sheet"></div>
+          </div>
+        </section>
+
+        <section class="import-card" data-import-card="hero">
+          <button id="import-toggle-hero" class="import-card-toggle" type="button"
+            aria-expanded="false" aria-controls="import-panel-hero">
+            <span class="import-card-arrow" aria-hidden="true">▸</span>
+            <span>一键导入整角色</span>
+            <small>Raw Sheet</small>
+          </button>
+          <div id="import-panel-hero" class="import-card-panel" hidden>
+            <div class="import-card-result" data-import-result="hero"
+              aria-live="polite" hidden></div>
+            <div class="import-card-form" data-import-form="hero">
+              <p class="import-help">
+                按角色名读取 ArtResource/Raw_Sheet/&lt;角色&gt;/，创建新的角色动画工程。
+              </p>
+              <label>角色<span class="hero-source-row">
+                <select id="hero-name" aria-label="角色"></select>
+                <button id="refresh-heroes" type="button" disabled>刷新</button>
+              </span></label>
+              <button id="import-hero" class="import-primary-action" type="button" disabled>
+                开始导入整角色
+              </button>
+            </div>
+            <div data-import-job-slot="hero"></div>
+          </div>
+        </section>
+
+        <section class="import-card" data-import-card="video">
+          <button id="import-toggle-video" class="import-card-toggle" type="button"
+            aria-expanded="false" aria-controls="import-panel-video">
+            <span class="import-card-arrow" aria-hidden="true">▸</span>
+            <span>视频导入</span>
+            <small>状态 / 采样</small>
+          </button>
+          <div id="import-panel-video" class="import-card-panel" hidden>
+            <div class="import-card-result" data-import-result="video"
+              aria-live="polite" hidden></div>
+            <div class="import-card-form" data-import-form="video">
+              <label>状态<input id="video-state" value="attack" pattern="[A-Za-z0-9_]+"></label>
+              <label>素材类型<select id="video-kind">
+                <option value="body">本体</option>
+                <option value="effect">特效</option>
+              </select></label>
+              <label>采样方式<select id="video-sampling">
+                <option value="fps">按 FPS</option>
+                <option value="step">按步长</option>
+              </select></label>
+              <label data-video-field="fps">视频 FPS
+                <input id="video-fps" type="number" min="0.001" max="240"
+                  step="0.001" value="12">
+              </label>
+              <label data-video-field="step" hidden>视频步长
+                <input id="video-step" type="number" min="1" value="1">
+              </label>
+              <button id="import-video" class="import-primary-action" type="button">
+                选择视频并导入
+              </button>
+            </div>
+            <div data-import-job-slot="video"></div>
+          </div>
+        </section>
+
+        <section class="import-card" data-import-card="open">
+          <button id="import-toggle-open" class="import-card-toggle" type="button"
+            aria-expanded="false" aria-controls="import-panel-open">
+            <span class="import-card-arrow" aria-hidden="true">▸</span>
+            <span>打开动画包</span>
+            <small>编辑包</small>
+          </button>
+          <div id="import-panel-open" class="import-card-panel" hidden>
+            <div class="import-card-result" data-import-result="open"
+              aria-live="polite" hidden></div>
+            <div class="import-card-form" data-import-form="open">
+              <p class="import-help">
+                只打开可继续编辑的 .hdanimproj 编辑包，游戏运行包不能打开编辑。
+              </p>
+              <button id="open-project" class="import-primary-action" type="button">
+                选择动画包
+              </button>
+            </div>
+            <div data-import-job-slot="open"></div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <section class="workbench">
+      <section id="preview-panel" aria-label="动画预览">
+        <div class="section-heading">
+          <h2>动画预览</h2>
+          <button id="play-toggle" type="button">播放</button>
+        </div>
+        <div class="preview-stage">
+          <canvas id="preview-canvas" width="64" height="64"></canvas>
+        </div>
+      </section>
+
+      <section id="animation-frames-panel" aria-label="动画帧">
+        <div class="section-heading timeline-heading">
+          <h2 id="timeline-title">动画帧</h2>
+          <label>状态
+            <select id="state-select"></select>
+          </label>
+          <label><input id="state-loop" type="checkbox"> 循环</label>
+          <label><input id="state-hide-hp" type="checkbox"> 隐藏血条</label>
+        </div>
+
+        <div id="toolbar">
+          <label>帧时长
+            <input id="frame-duration" type="number" min="0.001" max="60" step="0.001" value="0.0625">
+          </label>
+          <button id="duration-selected" type="button">应用到选中</button>
+          <button id="duration-all" type="button">应用到全部</button>
+          <button id="add-effect-row" type="button">添加特效行</button>
+          <button id="save-animation" type="button">保存动画</button>
+          <button id="export-vfx" type="button">导出特效包</button>
+          <button id="export-animation" type="button">导出动画包</button>
+        </div>
+
+        <div class="timeline-controls">
+          <button id="fit-timeline" type="button">适应窗口</button>
+          <label>时间轴缩放
+            <input id="pixels-per-second" type="range" min="40" max="1600" step="10" value="400">
+          </label>
+          <output id="pixels-per-second-value">400 px/s</output>
+          <label>独立特效层级
+            <select id="vfx-overlay-order">
+              <option value="above">人物上方</option>
+              <option value="below">人物下方</option>
+            </select>
+          </label>
+          <button id="add-body-assets" type="button">加入选中本体素材</button>
+          <button id="duplicate-columns" type="button">复制选中</button>
+          <button id="delete-selections" type="button">删除选中</button>
+        </div>
+
+        <div id="timeline-root"></div>
+        <details id="advanced-actions">
+          <summary>高级操作</summary>
+          <p>“烘焙为帧”会生成新的派生状态，不覆盖原素材或改变行输出方式。</p>
+          <button id="flatten-frames" type="button">烘焙为帧</button>
+        </details>
+      </section>
+
+      <section id="source-library-panel" aria-label="素材库">
+        <div class="section-heading">
+          <h2>素材库</h2>
+          <span id="asset-count">0 项素材</span>
+        </div>
+        <div id="asset-library"></div>
+      </section>
+    </section>
+
+    <aside id="properties-panel" aria-label="调整选中帧属性"></aside>
+  </main>
+
+  <script src="../shared/constants.js"></script>
+  <script src="../shared/project-model.js"></script>
+  <script src="../shared/timeline-model.js"></script>
+  <script src="project-commands.js"></script>
+  <script src="editor-store.js"></script>
+  <script src="job-view.js"></script>
+  <script src="import-view.js"></script>
+  <script src="properties-view.js"></script>
+  <script src="timeline-view.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+"use strict";
+
+module.exports = Object.freeze({
+  bootstrap: "app:bootstrap",
+  chooseProductRoot: "app:choose-product-root",
+  chooseSheet: "dialog:choose-sheet",
+  chooseVideo: "dialog:choose-video",
+  openProject: "project:open",
+  saveProject: "project:save",
+  saveProjectAs: "project:save-as",
+  replaceProject: "project:replace",
+  readAsset: "project:read-asset",
+  setDirty: "project:set-dirty",
+  writeRecovery: "project:write-recovery",
+  discardRecovery: "project:discard-recovery",
+  importSheet: "import:sheet",
+  listHeroes: "import:list-heroes",
+  importHero: "import:hero",
+  importVideo: "import:video",
+  resizeFrames: "edit:resize-frames",
+  flattenFrames: "edit:flatten-frames",
+  exportMain: "export:main",
+  exportVfx: "export:vfx",
+  getJob: "job:get",
+  jobCancel: "job:cancel",
+  jobProgress: "job:progress",
+  requestClose: "app:request-close",
+});
