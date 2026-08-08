@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Battlefield3D name="battlefield" designWidth="720" designHeight="1280" rows="14" cols="5" projection="flat" cameraSize="6.0">
+  <TileGrid shape="rect" originX="-2.7" originY="5.5705" cellW="1.35" cellH="0.857" rowStepY="0.857" staggerRows="false" staggerX="0" rowDepth="10" defaultMaterial="neutral" defaultZone="public">
+    <Band rowFrom="1" rowTo="4" zone="enemy" material="enemy" />
+    <Band rowFrom="5" rowTo="10" zone="public" material="neutral" />
+    <Band rowFrom="11" rowTo="14" zone="own" material="own" />
+  </TileGrid>
+  <Materials>
+    <Material id="neutral" top="#FFFFFF08" side="#00000000" edge="#D8C8A84C" />
+    <Material id="enemy" top="#A832261A" side="#00000000" edge="#B86B6266" />
+    <Material id="own" top="#4F76581A" side="#00000000" edge="#79A37F66" />
+  </Materials>
+  <Grid rows="14" cols="5" />
+  <Props>
+    <Prop name="battlefield_terrain" asset="scene/battlefield_terrain" x="0" y="0" z="0.5" width="6.75" height="12" sortingLayer="Background" sortingOrder="-500" />
+  </Props>
+</Battlefield3D>

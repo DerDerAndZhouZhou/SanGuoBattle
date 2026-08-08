@@ -1,5 +1,0 @@
-<Config>
-    <GameClient>
-        <Script File="ui/draft_hero/wnd_draft_hero.lua"/>
-    </GameClient>
-</Config>

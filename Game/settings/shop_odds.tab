@@ -1,4 +1,0 @@
-shop_level	w_rare	w_epic	w_legend	lv2_prob
-int	int	int	int	int
-0	0	0	0	0
-商店等级	蓝(rRare)权重	紫(rEpic)权重	橙(rLegend)权重	2级卡(合成过一次)概率百分比;0=只出1级卡;永不出3级

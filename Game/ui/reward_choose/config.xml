@@ -1,6 +1,0 @@
-<Config>
-    <!-- 奖励选择面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
-    <GameClient>
-        <Script File="ui/reward_choose/wnd_reward_choose.lua"/>
-    </GameClient>
-</Config>

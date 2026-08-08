@@ -1,0 +1,5 @@
+<Config>
+    <GameClient>
+        <Script File="ui/match_setup/wnd_match_setup.lua"/>
+    </GameClient>
+</Config>

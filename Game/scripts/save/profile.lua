@@ -1,18 +1,12 @@
--- ============================================================
--- profile.lua — 存盘对象（五层重组 v3 阶段 B·2026-06-18）
--- ≈BHQSL `module:RegisterSavedData`：单机本地玩家档。各模块注册"持久块"，
--- Profile 负责 版本迁移 + 序列化 + 落 Save_* KV（后端 SaveManager·可换 本地/抖音云/自建服务器·见 ISaveBackend）。
---
--- 用法（模块加载时注册 → 运行时读写 → 存盘点保存）：
---   Profile_RegisterSaved("shop", { version=1, default=function() return {refresh_count=0} end,
---                                    migrate=function(old, oldVer) return old end })
---   local d = Profile_Get("shop")        -- 取活表（首取惰性加载+迁移；之后直接返回）
---   d.refresh_count = d.refresh_count + 1 -- 直接改活表
---   Profile_Save()                        -- 存盘点（局结算/暂停/退出）→ 全部已加载块落盘
---   -- 模块可 Event_On("ON_PROFILE_SAVE", fn) 在保存前把运行时状态刷进自己的块；ON_PROFILE_LOAD 同理
---
--- 全局函数风格（无 local M）；状态走幂等 table（CLAUDE.md §6）。无 json 依赖，自带 Lua 字面量序列化。
--- ============================================================
+-- 单机玩家档持久块注册、迁移、序列化和 Save_* 桥接。
+-- 模块注册示例：
+--   Profile_RegisterSaved("match_player", {
+--       version = 1,
+--       default = function() return { match_sequence = 0 } end,
+--       migrate = function(old) return old end,
+--   })
+--   local data = Profile_Get("match_player")
+--   Profile_SaveKey("match_player")
 
 Profile_State = Profile_State or {
     registry = {},   -- key -> { version, default(fn), migrate(fn) }
@@ -20,7 +14,7 @@ Profile_State = Profile_State or {
     loaded   = {},   -- key -> true（已从盘加载过，避免重复读）
 }
 
-local SAVE_PREFIX = "profile."   -- Save_ KV key 前缀（与现有扁平 KV 隔离，不撞 level_cleared_ids 等）
+local SAVE_PREFIX = "profile."
 
 -- ---------- 序列化：Lua 表 ⇄ 字面量字符串（无 json 依赖）----------
 local function ser(v, out)

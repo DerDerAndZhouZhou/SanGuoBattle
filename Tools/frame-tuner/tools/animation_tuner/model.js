@@ -10,6 +10,7 @@
       "attack_up", "attack_down", "die", "cast",
     ]),
     defaultDur: 0.0625,
+    stateDurations: Object.freeze({}),
     loopRules: Object.freeze({ exact: Object.freeze(["idle"]), prefix: Object.freeze(["walk"]) }),
   });
   var uidCounter = 0;
@@ -34,9 +35,17 @@
       : Array.from(FALLBACK_CONFIG.stateWords);
     var defaultDur = Number(source.defaultDur);
     var rules = isObject(source.loopRules) ? source.loopRules : FALLBACK_CONFIG.loopRules;
+    var stateDurations = {};
+    if (isObject(source.stateDurations)) {
+      Object.keys(source.stateDurations).forEach(function (state) {
+        var total = Number(source.stateDurations[state]);
+        if (isSafeState(state) && Number.isFinite(total) && total > 0) stateDurations[state] = total;
+      });
+    }
     return {
       stateWords: Array.from(new Set(stateWords.length ? stateWords : FALLBACK_CONFIG.stateWords)),
       defaultDur: Number.isFinite(defaultDur) && defaultDur > 0 ? defaultDur : FALLBACK_CONFIG.defaultDur,
+      stateDurations: stateDurations,
       loopRules: {
         exact: Array.isArray(rules.exact) ? rules.exact.filter(function (value) {
           return typeof value === "string";
@@ -176,10 +185,16 @@
     var catalog = catalogFromGroup(group);
     var states = {};
     Object.keys(catalog).sort().forEach(function (state) {
+      var sources = catalog[state];
+      // Per-state total from config.stateDurations (user-tunable), else the flat defaultDur.
+      var total = cfg.stateDurations[state];
+      var perFrame = (Number.isFinite(total) && total > 0 && sources.length > 0)
+        ? total / sources.length
+        : cfg.defaultDur;
       states[state] = {
         loop: defaultLoopForState(state, cfg),
-        frames: catalog[state].map(function (source) {
-          return { img: source.img, dur: cfg.defaultDur };
+        frames: sources.map(function (source) {
+          return { img: source.img, dur: perFrame };
         }),
         events: [],
       };

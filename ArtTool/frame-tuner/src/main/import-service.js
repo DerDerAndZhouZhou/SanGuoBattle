@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const ProjectModel = require("../shared/project-model");
 
 const IMPORT_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const DEFAULT_TRANSACTION_TTL_MS = 5 * 60 * 1000;
@@ -133,6 +134,8 @@ class ImportService {
       sourceAssets: this.session.assets,
       sourceProjectId: this.session.document.project_id,
       targetBaseKey,
+      targetCanvas: null,
+      stateCanvasExt: null,
       expiresAt: Number.POSITIVE_INFINITY,
       assetPatch: null,
       assets: null,
@@ -141,7 +144,13 @@ class ImportService {
     return reservation;
   }
 
-  async populateHeroReservation(reservation, root, {kind, state, states = []}) {
+  async populateHeroReservation(reservation, root, {
+    kind,
+    state,
+    states = [],
+    targetCanvas = null,
+    stateCanvasExt = null,
+  }) {
     if (!reservation
         || this.pendingHeroImports.get(reservation.importToken) !== reservation
         || reservation.status !== "staging") {
@@ -195,7 +204,15 @@ class ImportService {
     reservation.expiresAt = Date.now() + this.transactionTtlMs;
     reservation.assetPatch = structuredClone(assetPatch);
     reservation.assets = assets;
-    return {items, assetPatch, importToken: reservation.importToken};
+    reservation.targetCanvas = targetCanvas === null ? null : structuredClone(targetCanvas);
+    reservation.stateCanvasExt = stateCanvasExt === null ? null : structuredClone(stateCanvasExt);
+    return {
+      items,
+      assetPatch,
+      importToken: reservation.importToken,
+      ...(targetCanvas === null ? {} : {canvas: structuredClone(targetCanvas)}),
+      ...(stateCanvasExt === null ? {} : {stateCanvasExt: structuredClone(stateCanvasExt)}),
+    };
   }
 
   async commitStagedHeroImport(importToken, document, replaceOperation) {
@@ -214,6 +231,7 @@ class ImportService {
         throw new Error("replacement project does not match the staged hero");
       }
       assertExactAssetClosure(document.assets, transaction.assetPatch);
+      assertHeroCanvasClosure(document, transaction.targetCanvas, transaction.stateCanvasExt);
       const assets = cloneStagedAssets(transaction.assets);
       transaction.status = "committing";
       const assertSourceCurrent = () => this.assertHeroImportIdentity(transaction);
@@ -282,10 +300,17 @@ class ImportService {
         ? result.result.results.map((item) => item && item.state).filter(Boolean)
         : [];
       if (reservation) {
+        const canvasContract = readHeroCanvasContract(result.result);
         return await this.populateHeroReservation(
           reservation,
           staging,
-          {kind, state, states: resultStates},
+          {
+            kind,
+            state,
+            states: resultStates,
+            targetCanvas: canvasContract.canvas,
+            stateCanvasExt: canvasContract.stateCanvasExt,
+          },
         );
       }
       return await this.registerNormalizedFrames(staging, {
@@ -307,6 +332,57 @@ class ImportService {
       }
     }
   }
+}
+
+function readHeroCanvasContract(result) {
+  if (!result || !Array.isArray(result.canvas) || result.canvas.length !== 2
+      || result.canvas.some((axis) => !Number.isInteger(axis) || axis < 1 || axis > 2048)
+      || !Array.isArray(result.results) || result.results.length < 1) {
+    throw new Error("hero import canvas contract is invalid");
+  }
+  const stateCanvasExt = {};
+  for (const item of result.results) {
+    if (!item || typeof item.state !== "string" || !/^[A-Za-z0-9_]+$/.test(item.state)
+        || Object.hasOwn(stateCanvasExt, item.state)
+        || !Array.isArray(item.ext) || item.ext.length !== 3
+        || item.ext.some((amount) => !Number.isInteger(amount) || amount < 0)) {
+      throw new Error("hero import state canvas contract is invalid");
+    }
+    try {
+      ProjectModel.physicalCanvas(result.canvas, item.ext);
+    } catch (_error) {
+      throw new Error("hero import state canvas contract is invalid");
+    }
+    stateCanvasExt[item.state] = item.ext.slice();
+  }
+  return {canvas: result.canvas.slice(), stateCanvasExt};
+}
+
+function assertHeroCanvasClosure(document, targetCanvas, stateCanvasExt) {
+  if (targetCanvas === null && stateCanvasExt === null) return;
+  if (!Array.isArray(targetCanvas) || !sameArray(document.canvas, targetCanvas)) {
+    throw new Error("replacement project canvas differs from the staged import");
+  }
+  if (!stateCanvasExt || typeof stateCanvasExt !== "object" || Array.isArray(stateCanvasExt)) {
+    throw new Error("replacement state canvas closure is invalid");
+  }
+  const expectedStates = Object.keys(stateCanvasExt).sort();
+  const actualStates = Object.keys(document.states).sort();
+  if (!sameArray(actualStates, expectedStates)) {
+    throw new Error("replacement state canvas closure must exactly match the staged import");
+  }
+  for (const stateName of expectedStates) {
+    const state = document.states[stateName];
+    if (!state || !sameArray(state.canvas_ext, stateCanvasExt[stateName])) {
+      throw new Error(`replacement canvas extension differs for ${stateName}`);
+    }
+  }
+}
+
+function sameArray(left, right) {
+  return Array.isArray(left) && Array.isArray(right)
+    && left.length === right.length
+    && left.every((value, index) => value === right[index]);
 }
 
 function validateStagedImportOptions({kind, state, targetBaseKey}) {

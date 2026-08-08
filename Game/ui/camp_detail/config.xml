@@ -1,6 +1,0 @@
-<Config>
-    <!-- 营帐详情面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
-    <GameClient>
-        <Script File="ui/camp_detail/wnd_camp_detail.lua"/>
-    </GameClient>
-</Config>

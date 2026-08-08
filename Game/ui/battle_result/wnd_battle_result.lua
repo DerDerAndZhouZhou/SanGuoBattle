@@ -1,176 +1,348 @@
--- 对局结算弹窗逻辑（热更 UI · 迁移自 C# BattleResultController）。布局 ui/battle_result/wnd_battle_result.xml。
--- 设计：Timer_Every(0.3) 轮询 Battle_State.result_payload（Lua table，直读无需跨 xLua，复刻原 C# 0.3s poll）。
---   revive_available→复活页；kind=victory/failed/draw→结算页；nil→全隐。视图签名(revive:kind/result:kind)变化才重渲。
---   按钮→Result_OnClick*；task 奖励行按行 task_id（task_map 以按钮 GameObject 为键，onClick sender 反查）。
-WndResult_State = WndResult_State or { panel = nil, refs = nil, timer = nil, shown_sig = "", task_map = {} }
+BattleResult_State = BattleResult_State or {
+    panel = nil,
+    refs = nil,
+    result = nil,
+    events = {},
+    snapshot = nil,
+}
 
--- OnLoad：缓存子控件引用 + 初始隐藏两子面板
-function WndResult_OnLoad(panel)
-    WndResult_State.panel = panel
-    local r = {}
-    r.result    = UI_Find(panel, "result_panel")
-    r.revive    = UI_Find(panel, "revive_panel")
-    r.title     = UI_Find(panel, "title")
-    r.chapter   = UI_Find(panel, "chapter")
-    r.rewardlist= UI_Find(panel, "rewardlist")
-    r.btn_next  = UI_Find(panel, "btn_next")
-    r.btn_retry = UI_Find(panel, "btn_retry")
-    r.btn_double= UI_Find(panel, "btn_doublead")
-    r.btn_back  = UI_Find(panel, "btn_back")
-    r.rtitle    = UI_Find(panel, "rtitle")
-    r.rdesc     = UI_Find(panel, "rdesc")
-    WndResult_State.refs = r
-    if r.result ~= nil then UI_SetActive(r.result, false) end
-    if r.revive ~= nil then UI_SetActive(r.revive, false) end
+local BATTLE_RESULT_REASON = {
+    camp_destroyed = "主营摧毁",
+    all_heroes_dead = "六将全亡",
+    mutual_hero_elimination = "双方武将全亡",
+    mutual_camp_destruction = "双方主营同时摧毁",
+    siege_trade = "攻营同归",
+    round_limit = "第五回合战损裁定",
+    global_timeout = "全局时限裁定",
+}
+
+local function battle_result_find(parent, name)
+    return parent ~= nil
+        and UI_Find(parent, name)
+        or nil
 end
 
-local function ensure_panel()
-    if WndResult_State.panel == nil then
-        WndResult_State.panel = UI_LoadPanel("ui/battle_result/wnd_battle_result.xml")
+local function battle_result_scale(snapshot)
+    return snapshot
+        and snapshot.presentation
+        and snapshot.presentation.rules
+        and snapshot.presentation.rules
+            .fixed_point_scale
+        or 100
+end
+
+local function battle_result_value(
+        snapshot, value_fp)
+    return math.max(
+        0,
+        math.floor(
+            (value_fp or 0)
+                / battle_result_scale(snapshot)
+                + 0.5))
+end
+
+local function battle_result_camp(side)
+    local ordered = side
+        and side.fortifications
+        and side.fortifications.ordered
+        or {}
+    for index = 1, #ordered do
+        if ordered[index].kind == "camp" then
+            return ordered[index]
+        end
     end
-    return WndResult_State.panel
+    return nil
 end
 
-local function hide_all()
-    local r = WndResult_State.refs
-    if r == nil then return end
-    if r.result ~= nil then UI_SetActive(r.result, false) end
-    if r.revive ~= nil then UI_SetActive(r.revive, false) end
-end
-
--- 奖励行（normal=文本; task=文本+领取/翻倍按钮）
-local function render_rewards(payload)
-    local r = WndResult_State.refs
-    if r == nil or r.rewardlist == nil then return end
-    UI_DestroyChildren(r.rewardlist)
-    WndResult_State.task_map = {}
-    local rewards = payload.rewards
-    if rewards == nil then return end
-    for i = 1, #rewards do
-        local row = rewards[i]
-        if row ~= nil then
-            local entry = UI_CreateFromTemplate(r.rewardlist, "reward_row", "rw_" .. i)
-            if entry ~= nil then
-                local lbl   = UI_Find(entry, "rlabel")
-                local claim = UI_Find(entry, "btn_claim")
-                local dbl   = UI_Find(entry, "btn_double")
-                if row.kind == "task" then
-                    local progress = row.progress or 0
-                    local target   = row.target or 0
-                    local suffix   = row.claimed and "（已领）" or (row.done and "（可领）" or "")
-                    if lbl ~= nil then UI_SetText(lbl, (row.label or "任务") .. "  " .. tostring(progress) .. "/" .. tostring(target) .. suffix) end
-                    local can_claim = (row.done == true) and (row.claimed ~= true)
-                    local meta = { task_id = row.task_id or "", claim = claim, double = dbl, label = lbl }
-                    if claim ~= nil then UI_SetActive(claim, can_claim); WndResult_State.task_map[claim] = meta end
-                    if dbl ~= nil then UI_SetActive(dbl, can_claim and (row.ad_double == true)); WndResult_State.task_map[dbl] = meta end
-                else
-                    local amount = row.amount or 0
-                    local line
-                    if amount > 0 then line = (row.label or "") .. "  +" .. tostring(amount)
-                    elseif row.card_id ~= nil and row.card_id ~= "" then line = (row.label or "") .. "  " .. tostring(row.card_id)
-                    else line = row.label or "" end
-                    if lbl ~= nil then UI_SetText(lbl, line) end
-                    if claim ~= nil then UI_SetActive(claim, false) end
-                    if dbl ~= nil then UI_SetActive(dbl, false) end
-                end
+local function battle_result_loss_detail(
+        snapshot, side)
+    local camp = battle_result_camp(side)
+    local camp_loss =
+        battle_result_value(
+            snapshot,
+            camp
+                and (camp.max_hp_fp
+                    - camp.hp_fp)
+                or 0)
+    local hero_loss_fp = 0
+    local dead = 0
+    for index = 1, #(side.heroes or {}) do
+        local hero = side.heroes[index]
+        hero_loss_fp = hero_loss_fp
+            + hero.max_hp_fp - hero.hp_fp
+        if not hero.alive then
+            dead = dead + 1
+        end
+    end
+    local building_loss_fp = 0
+    local buildings_destroyed = 0
+    local ordered = side.fortifications
+        and side.fortifications.ordered
+        or {}
+    for index = 1, #ordered do
+        local building = ordered[index]
+        if building.kind ~= "camp" then
+            building_loss_fp =
+                building_loss_fp
+                + building.max_hp_fp
+                - building.hp_fp
+            if building.hp_fp <= 0 then
+                buildings_destroyed =
+                    buildings_destroyed + 1
             end
         end
     end
+    return "主营损失 "
+        .. tostring(camp_loss)
+        .. "\n武将生命损失 "
+        .. tostring(
+            battle_result_value(
+                snapshot,
+                hero_loss_fp))
+        .. "（阵亡 " .. tostring(dead)
+        .. "）\n永久士兵战损 "
+        .. tostring(
+            side.permanent_troop_loss
+                or 0)
+        .. "\n建筑耐久损失 "
+        .. tostring(
+            battle_result_value(
+                snapshot,
+                building_loss_fp))
+        .. "（摧毁 "
+        .. tostring(buildings_destroyed)
+        .. "）"
 end
 
-local function show_result(payload)
-    local r = WndResult_State.refs
-    if r == nil then return end
-    if r.revive ~= nil then UI_SetActive(r.revive, false) end
-    local is_victory = (payload.kind == "victory")
-    local is_draw = (payload.kind == "draw")
-    if r.title ~= nil then
-        UI_SetText(r.title, payload.title or (is_victory and "凯旋！" or (is_draw and "战成平局" or "营帐失守")))
-        UI_SetColor(r.title, is_victory and "#FFD94CFF" or (is_draw and "#D9D9D9FF" or "#E66666FF"))
+local function battle_result_score(
+        result, side_id)
+    local score = result
+        and result.details
+        and result.details.scores
+        and result.details.scores[side_id]
+        and result.details.scores[
+            side_id].total_fp
+        or 0
+    return math.floor(score / 100 + 0.5)
+end
+
+local function battle_result_event_text(event)
+    local side = event.side == "own"
+        and "我方"
+        or event.side == "enemy"
+            and "敌方" or ""
+    local payload = event.payload or {}
+    if event.kind == "round_resolved" then
+        return "R" .. tostring(event.round)
+            .. " 裁定："
+            .. (payload.winner == "own"
+                and "我方"
+                or payload.winner == "enemy"
+                    and "敌方" or "平局")
+            .. "（"
+            .. tostring(payload.reason or "")
+            .. "）"
     end
-    if r.chapter ~= nil then
-        local ct = payload.chapter_finish_text or ""
-        UI_SetText(r.chapter, ct)
-        UI_SetActive(r.chapter, ct ~= "")
+    if event.kind == "retreat.applied" then
+        return "R" .. tostring(event.round)
+            .. " " .. side
+            .. "撤兵，永久战损 "
+            .. tostring(payload.total_loss or 0)
     end
-    render_rewards(payload)
-    if r.btn_next ~= nil then UI_SetActive(r.btn_next, (payload.next_level_id or 0) > 0) end
-    if r.btn_retry ~= nil then UI_SetActive(r.btn_retry, payload.can_retry == true) end
-    if r.btn_double ~= nil then UI_SetActive(r.btn_double, true) end
-    if r.btn_back ~= nil then UI_SetActive(r.btn_back, true) end
-    if r.result ~= nil then UI_SetActive(r.result, true) end
-    if UI_BringToFront ~= nil and WndResult_State.panel ~= nil then UI_BringToFront(WndResult_State.panel) end
-end
-
-local function show_revive(payload)
-    local r = WndResult_State.refs
-    if r == nil then return end
-    if r.result ~= nil then UI_SetActive(r.result, false) end
-    if r.rtitle ~= nil then UI_SetText(r.rtitle, payload.revive_title or "营地危急！") end
-    if r.rdesc ~= nil then UI_SetText(r.rdesc, payload.revive_desc or "看广告召唤援军") end
-    if r.revive ~= nil then UI_SetActive(r.revive, true) end
-    if UI_BringToFront ~= nil and WndResult_State.panel ~= nil then UI_BringToFront(WndResult_State.panel) end
-end
-
--- 轮询（全局，便于测试直接调）
-function WndResult_Poll()
-    if BattleUI_ShouldSuppressBattlePanels ~= nil and BattleUI_ShouldSuppressBattlePanels() then
-        if WndResult_State.panel ~= nil then hide_all(); UI_SetActive(WndResult_State.panel, false) end
-        WndResult_State.shown_sig = ""
-        return
+    if event.kind == "siege.beat" then
+        return "R" .. tostring(event.round)
+            .. " " .. side
+            .. "完成第 "
+            .. tostring(event.slot)
+            .. " 拍攻营"
     end
-    local payload = Battle_State and Battle_State.result_payload or nil
-    if payload == nil then
-        if WndResult_State.panel ~= nil then hide_all() end
-        WndResult_State.shown_sig = ""
-        return
+    if event.kind == "animation"
+            and payload.source
+                == "hero_death" then
+        return "R" .. tostring(event.round)
+            .. " " .. side
+            .. "槽 " .. tostring(event.slot)
+            .. " 武将阵亡"
     end
-    if ensure_panel() == nil then return end
-    local revive = (payload.revive_available == true)
-    local sig = (revive and "revive:" or "result:") .. tostring(payload.kind or "")
-    if sig == WndResult_State.shown_sig then return end
-    WndResult_State.shown_sig = sig
-    if revive then show_revive(payload) else show_result(payload) end
+    if event.kind == "match_end"
+            or event.kind
+                == "match_global_timeout" then
+        return "终局："
+            .. tostring(payload.reason or "")
+    end
+    return nil
 end
 
--- ===== 按钮 → Lua 全局（复刻原 C# 接线）=====
-function WndResult_OnNext(sender)   if Result_OnClickNext ~= nil then Result_OnClickNext() end end
-function WndResult_OnRetry(sender)  if Result_OnClickRetry ~= nil then Result_OnClickRetry() end end
-function WndResult_OnDouble(sender) if Result_OnClickDoubleReward ~= nil then Result_OnClickDoubleReward() end end
-function WndResult_OnBack(sender)
-    if Result_OnClickClaimAndExit ~= nil then Result_OnClickClaimAndExit() end
-    if Battle_ReturnToMenu ~= nil then Battle_ReturnToMenu() end   -- 复刻 C# UnloadGameScene（切回 MainScene）
-end
-function WndResult_OnRevive(sender) if Result_OnClickReviveAd ~= nil then Result_OnClickReviveAd() end end
-function WndResult_OnGiveUp(sender) if Result_OnClickGiveUp ~= nil then Result_OnClickGiveUp() end end
-
--- task 行领取/翻倍：按 sender(按钮 GO) 反查 task_id + 本地即时刷新（sig 不变 poll 不重渲）
-local function task_local_refresh(meta)
-    if meta.claim ~= nil then UI_SetActive(meta.claim, false) end
-    if meta.double ~= nil then UI_SetActive(meta.double, false) end
-    if meta.label ~= nil then
-        local cur = UI_GetText(meta.label)
-        if string.find(cur, "（已领）", 1, true) == nil then
-            cur = string.gsub(cur, "（可领）", "")
-            UI_SetText(meta.label, cur .. "（已领）")
+local function battle_result_key_events(events)
+    local key_events = {}
+    for index = 1, #(events or {}) do
+        local text =
+            battle_result_event_text(
+                events[index])
+        if text ~= nil then
+            key_events[#key_events + 1] =
+                text
         end
     end
+    local result = {}
+    local first = math.max(
+        1, #key_events - 7)
+    for index = first, #key_events do
+        result[#result + 1] =
+            key_events[index]
+    end
+    return result
 end
 
-function WndResult_OnTaskClaim(sender)
-    local meta = WndResult_State.task_map[sender]
-    if meta == nil then return end
-    if Task_ClaimReward ~= nil then Task_ClaimReward(meta.task_id) end
-    task_local_refresh(meta)
+function BattleResult_OnLoad(panel)
+    BattleResult_State.panel = panel
+    local own =
+        battle_result_find(
+            panel, "own_summary")
+    local enemy =
+        battle_result_find(
+            panel, "enemy_summary")
+    BattleResult_State.refs = {
+        result_title =
+            battle_result_find(
+                panel, "result_title"),
+        result_reason =
+            battle_result_find(
+                panel, "result_reason"),
+        round_time =
+            battle_result_find(
+                panel, "round_time"),
+        own_score =
+            battle_result_find(
+                own, "score"),
+        own_detail =
+            battle_result_find(
+                own, "detail"),
+        enemy_score =
+            battle_result_find(
+                enemy, "score"),
+        enemy_detail =
+            battle_result_find(
+                enemy, "detail"),
+        key_event_list =
+            battle_result_find(
+                panel, "key_event_list"),
+    }
+    UI_SetActive(panel, false)
 end
 
-function WndResult_OnTaskDouble(sender)
-    local meta = WndResult_State.task_map[sender]
-    if meta == nil then return end
-    if Task_ClaimDouble ~= nil then Task_ClaimDouble(meta.task_id) end
-    task_local_refresh(meta)
+local function battle_result_ensure()
+    if BattleResult_State.panel == nil then
+        BattleResult_State.panel =
+            UI_LoadPanel(
+                "ui/battle_result/wnd_battle_result.xml")
+    end
+    return BattleResult_State.panel
 end
 
--- 注册轮询（幂等·热重载安全）
-if WndResult_State.timer ~= nil then Timer_Cancel(WndResult_State.timer) end
-WndResult_State.timer = Timer_Every(0.3, WndResult_Poll)
+function BattleResult_OpenMatch(
+        result, events, final_snapshot)
+    if type(result) ~= "table"
+            or type(final_snapshot)
+                ~= "table" then
+        return false
+    end
+    local panel = battle_result_ensure()
+    if panel == nil then
+        return false
+    end
+    BattleResult_State.result = result
+    BattleResult_State.events =
+        type(events) == "table"
+            and events or {}
+    BattleResult_State.snapshot =
+        final_snapshot
+    local refs = BattleResult_State.refs
+    local title = result.winner == "own"
+        and "胜"
+        or result.winner == "enemy"
+            and "负" or "平"
+    UI_SetText(refs.result_title, title)
+    UI_SetText(
+        refs.result_reason,
+        "终局原因："
+            .. (BATTLE_RESULT_REASON[
+                result.reason]
+                or tostring(
+                    result.reason or "未知")))
+    UI_SetText(
+        refs.round_time,
+        "历经 "
+            .. tostring(
+                result.round_index or 0)
+            .. " 回合　总时长 "
+            .. string.format(
+                "%.1f 秒",
+                (result.global_elapsed_ms
+                    or 0) / 1000))
+    UI_SetText(
+        refs.own_score,
+        "战损分 "
+            .. tostring(
+                battle_result_score(
+                    result, "own")))
+    UI_SetText(
+        refs.enemy_score,
+        "战损分 "
+            .. tostring(
+                battle_result_score(
+                    result, "enemy")))
+    UI_SetText(
+        refs.own_detail,
+        battle_result_loss_detail(
+            final_snapshot,
+            final_snapshot.sides.own))
+    UI_SetText(
+        refs.enemy_detail,
+        battle_result_loss_detail(
+            final_snapshot,
+            final_snapshot.sides.enemy))
+    UI_DestroyChildren(refs.key_event_list)
+    local key_events =
+        battle_result_key_events(
+            BattleResult_State.events)
+    if #key_events == 0 then
+        key_events[1] =
+            "本局没有可展示的关键事件。"
+    end
+    for index = 1, #key_events do
+        local row = UI_CreateFromTemplate(
+            refs.key_event_list,
+            "match_result_event_row",
+            "result_event_"
+                .. tostring(index))
+        UI_SetText(
+            battle_result_find(
+                row, "event_text"),
+            key_events[index])
+    end
+    if BattleHud_Close ~= nil then
+        BattleHud_Close()
+    end
+    UI_SetActive(panel, true)
+    if UI_BringToFront ~= nil then
+        UI_BringToFront(panel)
+    end
+    return true
+end
+
+function BattleResult_Close()
+    if BattleResult_State.panel ~= nil then
+        UI_SetActive(
+            BattleResult_State.panel,
+            false)
+    end
+end
+
+function BattleResult_OnBack()
+    if MatchFlow_ReturnToMenu ~= nil then
+        MatchFlow_ReturnToMenu()
+    end
+end
+
+print("[battle_result] final Match result panel loaded")

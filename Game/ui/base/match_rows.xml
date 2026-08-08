@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Templates>
+  <Image name="match_roster_slot" size="136,106" color="#F7EFD9EE">
+    <Button name="portrait_button" anchor="top-left" pos="4,-4" size="40,48" color="#D8C8A8FF" onClick="BattleHud_OnRosterPortrait">
+      <Image name="portrait" anchor="stretch" margin="2,2,2,2" color="#C7B995FF" preserveAspect="true" />
+      <Text name="plus" anchor="stretch" text="＋" fontSize="32" color="ink" align="center" />
+    </Button>
+    <Text name="hero_name" anchor="top-left" pos="48,-3" size="84,18" text="空位" fontSize="12" color="ink" align="left" />
+    <Text name="troop_name" anchor="top-left" pos="48,-21" size="84,16" text="" fontSize="9" color="jade" align="left" />
+    <Text name="passive_name" anchor="top-left" pos="48,-37" size="84,14" text="" fontSize="8" color="ink" align="left" />
+    <Text name="status_icons" anchor="top-right" pos="-4,-37" size="84,14" text="" fontSize="8" color="gold" align="right" />
+    <Image name="composite_bar" anchor="top-left" pos="4,-56" size="128,14" color="#201D18CC">
+      <Image name="hero_fill" anchor="top-left" pos="1,-1" size="126,5" color="#B5423CFF" fill="1" fillMethod="horizontal" fillOrigin="0" />
+      <Image name="troop_fill" anchor="bottom-left" pos="1,1" size="126,5" color="#4F7658FF" fill="1" fillMethod="horizontal" fillOrigin="0" />
+    </Image>
+    <Text name="hero_value" anchor="top-left" pos="4,-72" size="64,16" text="武将 0/0" fontSize="8" color="#B5423CFF" align="left" />
+    <Text name="troop_value" anchor="top-right" pos="-4,-72" size="64,16" text="兵力 0/0" fontSize="8" color="#4F7658FF" align="right" />
+    <Button name="replace_button" anchor="bottom-center" pos="0,2" size="52,18" color="#8A392FFF" onClick="BattleHud_OnReplace">
+      <Text name="label" anchor="stretch" text="替换" fontSize="10" color="paper" align="center" />
+    </Button>
+    <Image name="state_cover" anchor="stretch" margin="0,0,0,0" color="#261E1AA6" visible="false">
+      <Text name="state_text" anchor="stretch" text="阵容隐藏" fontSize="15" color="paper" align="center" wrap="true" />
+    </Image>
+  </Image>
+
+  <Image name="match_refill_row" size="400,62" color="#E9DFC9F2">
+    <Text name="hero_troop" anchor="left" pos="10,0" size="124,44" text="武将 / 兵种" fontSize="14" color="ink" align="left" wrap="true" />
+    <Text name="troop_count" anchor="left" pos="142,0" size="72,32" text="0/100" fontSize="14" color="jade" align="center" />
+    <Button name="minus_button" anchor="left" pos="220,0" size="50,42" color="#706554FF" onClick="BattleHud_OnRefillMinus">
+      <Text name="label" anchor="stretch" text="－" fontSize="22" color="paper" align="center" />
+    </Button>
+    <Button name="plus_button" anchor="left" pos="276,0" size="50,42" color="#4F7658FF" onClick="BattleHud_OnRefillPlus">
+      <Text name="label" anchor="stretch" text="＋" fontSize="22" color="paper" align="center" />
+    </Button>
+    <Button name="max_button" anchor="right" pos="-8,0" size="58,42" color="#8A392FFF" onClick="BattleHud_OnRefillMax">
+      <Text name="label" anchor="stretch" text="满" fontSize="16" color="paper" align="center" />
+    </Button>
+  </Image>
+
+  <Image name="match_hero_bag_row" size="400,132" color="#F2E6CCF2">
+    <Button name="detail_button" anchor="stretch" margin="0,0,92,0" color="#00000000" onClick="BattleHud_OnBagHeroDetail">
+      <Image name="portrait" anchor="left" pos="7,0" size="58,104" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-left" pos="72,-7" size="210,24" text="" fontSize="17" color="ink" align="left" />
+      <Text name="hero_meta" anchor="top-left" pos="72,-34" size="210,38" text="" fontSize="12" color="jade" align="top-left" wrap="true" />
+      <Text name="hero_skills" anchor="top-left" pos="72,-74" size="210,46" text="" fontSize="11" color="ink" align="top-left" wrap="true" />
+    </Button>
+    <Text name="hero_state" anchor="top-right" pos="-8,-8" size="82,24" text="" fontSize="11" color="seal" align="right" />
+    <Button name="action_button" anchor="bottom-right" pos="-8,8" size="76,42" color="seal" onClick="BattleHud_OnBagHeroAction">
+      <Text name="label" anchor="stretch" text="上阵" fontSize="15" color="paper" align="center" />
+    </Button>
+  </Image>
+
+  <Button name="match_formation_card" size="400,112" color="#F2E6CCF2" onClick="BattleHud_OnFormationCard">
+    <Text name="formation_grid" anchor="left" pos="10,0" size="104,92" text="● · ●&#10;· ● ·" fontSize="22" color="jade" align="center" />
+    <Text name="formation_name" anchor="top-left" pos="124,-10" size="150,26" text="阵型" fontSize="18" color="ink" align="left" />
+    <Text name="formation_hint" anchor="top-left" pos="124,-42" size="258,58" text="" fontSize="12" color="ink" align="top-left" wrap="true" />
+    <Text name="recommend_badge" anchor="top-right" pos="-8,-8" size="96,24" text="" fontSize="11" color="seal" align="right" />
+  </Button>
+
+  <Image name="match_report_row" size="400,52" color="#E9DFC9E8">
+    <Text name="time_text" anchor="left" pos="8,0" size="72,38" text="R1 00:00" fontSize="11" color="seal" align="left" />
+    <Text name="event_text" anchor="stretch" margin="84,4,8,4" text="" fontSize="11" color="ink" align="left" wrap="true" />
+  </Image>
+
+  <Image name="match_result_event_row" size="600,48" color="#E9DFC9E8">
+    <Text name="event_text" anchor="stretch" margin="10,4,10,4" text="" fontSize="12" color="ink" align="left" wrap="true" />
+  </Image>
+</Templates>

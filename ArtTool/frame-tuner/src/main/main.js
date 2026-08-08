@@ -31,6 +31,26 @@ function parseSmokeTestPath(argv = []) {
   return path.resolve(value);
 }
 
+function parseSmokeProductRoot(argv = []) {
+  if (!Array.isArray(argv)) throw new TypeError("argv must be an array");
+  const indexes = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    if (argv[index] === "--smoke-product-root") indexes.push(index);
+  }
+  if (indexes.length === 0) return null;
+  if (indexes.length !== 1) {
+    throw new Error("--smoke-product-root may only be supplied once");
+  }
+  if (!argv.includes("--smoke-test")) {
+    throw new Error("--smoke-product-root requires --smoke-test");
+  }
+  const value = argv[indexes[0] + 1];
+  if (typeof value !== "string" || value.length === 0 || !path.isAbsolute(value)) {
+    throw new Error("--smoke-product-root requires an absolute Product path");
+  }
+  return path.resolve(value);
+}
+
 function workerLocatorExecPath(appImpl, executablePath = process.execPath) {
   if (!appImpl || appImpl.isPackaged !== true) return executablePath;
   return path.join(path.dirname(executablePath), "worker", "__worker_locator__");
@@ -60,8 +80,17 @@ function assertWorkerPing(response) {
   return true;
 }
 
-async function resolveSmokeProductRoot(appImpl, executablePath = process.execPath) {
-  const {searchUp} = require("./product-locator");
+async function resolveSmokeProductRoot(
+  appImpl,
+  executablePath = process.execPath,
+  explicitProductRoot = null,
+) {
+  const {resolveProductRoot, searchUp} = require("./product-locator");
+  if (explicitProductRoot !== null) {
+    const resolved = await resolveProductRoot(explicitProductRoot);
+    if (resolved) return resolved.productRoot;
+    throw new Error("portable smoke Product root is invalid");
+  }
   for (const start of [executablePath, appImpl.getAppPath()]) {
     const productRoot = await searchUp(start);
     if (productRoot) return productRoot;
@@ -279,6 +308,7 @@ async function runRendererSmoke({
     });
 
     win = secureWindow(new BrowserWindowImpl(browserWindowOptions({show: false})));
+    win.webContents.setBackgroundThrottling(false);
     await win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
     await waitForSmokeCondition(
       async () => rendererValue(
@@ -449,9 +479,247 @@ async function runRendererSmoke({
     if (calls.save !== 1 || pendingSave) {
       throw new Error("portable renderer save did not settle exactly once");
     }
+
+    const playbackOk = await rendererValue(win, `(async () => {
+      const clone = (value) => JSON.parse(JSON.stringify(value));
+      const transform = {
+        x: 0,
+        y: 0,
+        scale_x: 1,
+        scale_y: 1,
+        opacity: 1,
+      };
+      const project = {
+        format: "HeroDefenseAnimationProject",
+        project_version: 2,
+        project_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        base_key: "hero/cao_cao",
+        canvas: [32, 32],
+        assets: {
+          "asset-body-a": {
+            entry: "assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png",
+            sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            width: 32,
+            height: 32,
+            kind: "body",
+            source_state: "attack",
+            source_index: 0,
+          },
+          "asset-body-b": {
+            entry: "assets/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png",
+            sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            width: 32,
+            height: 32,
+            kind: "body",
+            source_state: "attack",
+            source_index: 1,
+          },
+        },
+        states: {
+          attack: {
+            loop: true,
+            hide_hp: false,
+            canvas_ext: [0, 0, 0],
+            vfx_overlay_order: "above",
+            columns: [
+              {
+                id: "column-a",
+                asset_id: "asset-body-a",
+                duration: 0.1,
+                transform,
+              },
+              {
+                id: "column-b",
+                asset_id: "asset-body-b",
+                duration: 0.1,
+                transform,
+              },
+            ],
+            events: [],
+            effect_rows: [],
+          },
+        },
+      };
+      const makePreview = (color) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 32;
+        canvas.height = 32;
+        const context = canvas.getContext("2d");
+        context.fillStyle = color;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/png");
+      };
+      const previews = {
+        "asset-body-a": makePreview("#ff0000"),
+        "asset-body-b": makePreview("#00ff00"),
+      };
+      globalThis.portableFrameHarness = {
+        dirtyCalls: 0,
+        accepted: clone(project),
+      };
+      const api = {
+        bootstrap: async () => ({
+          productConfigured: true,
+          recovery: {found: false},
+          document: clone(project),
+        }),
+        readAsset: async (assetId) => ({
+          assetId,
+          width: 32,
+          height: 32,
+          preview: previews[assetId] || "",
+        }),
+        setDirty: async (candidate) => {
+          globalThis.portableFrameHarness.dirtyCalls += 1;
+          globalThis.portableFrameHarness.accepted = clone(candidate);
+          return {document: clone(candidate)};
+        },
+        saveProject: async () => ({canceled: true}),
+        openProject: async () => ({canceled: true}),
+        exportMain: async () => ({}),
+        exportVfx: async () => ({}),
+        flattenFrames: async () => ({items: [], assetPatch: {}}),
+        onProgress: () => () => {},
+      };
+      if (globalThis.FrameTunerApp.instance()) globalThis.FrameTunerApp.destroy();
+      await globalThis.FrameTunerApp.start({api});
+
+      const canvas = document.querySelector("#preview-canvas");
+      const visible = await new Promise((resolve) => {
+        const deadline = performance.now() + 3000;
+        const inspect = () => {
+          const pixel = canvas.getContext("2d").getImageData(16, 16, 1, 1).data;
+          if (pixel[3] > 0) {
+            resolve(true);
+            return;
+          }
+          if (performance.now() >= deadline) {
+            resolve(false);
+            return;
+          }
+          requestAnimationFrame(inspect);
+        };
+        requestAnimationFrame(inspect);
+      });
+      if (!visible) return false;
+
+      document.querySelector("#play-toggle").click();
+      const samples = await new Promise((resolve) => {
+        const values = [];
+        const capture = () => {
+          values.push([
+            ...canvas.getContext("2d").getImageData(16, 16, 1, 1).data,
+          ]);
+          if (values.length >= 36) {
+            resolve(values);
+            return;
+          }
+          requestAnimationFrame(capture);
+        };
+        requestAnimationFrame(capture);
+      });
+      document.querySelector("#play-toggle").click();
+      return samples.every((sample) => sample[3] > 0)
+        && samples.some((sample) => sample[0] > sample[1])
+        && samples.some((sample) => sample[1] > sample[0]);
+    })()`);
+    if (!playbackOk) {
+      throw new Error("portable renderer playback did not display both visible body frames");
+    }
+
+    const frameClickOk = await rendererValue(win, `(async () => {
+      document.querySelector("#play-toggle").click();
+      document.querySelector(
+        '[data-row="body"] [data-column-id="column-b"]'
+      ).click();
+      const deadline = performance.now() + 3000;
+      while (performance.now() < deadline) {
+        const canvas = document.querySelector("#preview-canvas");
+        const pixel = canvas.getContext("2d").getImageData(16, 16, 1, 1).data;
+        if (pixel[1] > pixel[0] && pixel[3] > 0) break;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      const canvas = document.querySelector("#preview-canvas");
+      const pixel = canvas.getContext("2d").getImageData(16, 16, 1, 1).data;
+      const selected = globalThis.FrameTunerApp.getSnapshot().selection;
+      const playhead = Number.parseFloat(
+        document.querySelector(".playhead").style.getPropertyValue("--playhead-x")
+      );
+      const pixelsPerSecond = Number(document.querySelector("#pixels-per-second").value);
+      return document.querySelector("#play-toggle").textContent === "播放"
+        && selected.length === 1
+        && selected[0].kind === "body"
+        && selected[0].columnId === "column-b"
+        && pixel[1] > pixel[0]
+        && pixel[3] > 0
+        && playhead === pixelsPerSecond * 0.1;
+    })()`);
+    if (!frameClickOk) {
+      throw new Error("portable renderer frame click did not focus the selected frame");
+    }
+
+    const dragGeometry = await rendererValue(win, `(() => {
+      document.querySelector(
+        '[data-row="body"] [data-column-id="column-a"]'
+      ).click();
+      const canvas = document.querySelector("#preview-canvas");
+      const bounds = canvas.getBoundingClientRect();
+      return {
+        centerX: bounds.left + bounds.width / 2,
+        centerY: bounds.top + bounds.height / 2,
+        clientWidth: canvas.clientWidth,
+        clientHeight: canvas.clientHeight,
+      };
+    })()`);
+    const startX = Math.round(dragGeometry.centerX);
+    const startY = Math.round(dragGeometry.centerY);
+    const endX = Math.round(startX + dragGeometry.clientWidth * 2 / 32);
+    const endY = Math.round(startY - dragGeometry.clientHeight * 3 / 32);
+    win.webContents.sendInputEvent({type: "mouseMove", x: startX, y: startY});
+    win.webContents.sendInputEvent({
+      type: "mouseDown",
+      x: startX,
+      y: startY,
+      button: "left",
+      clickCount: 1,
+    });
+    win.webContents.sendInputEvent({type: "mouseMove", x: endX, y: endY});
+    win.webContents.sendInputEvent({
+      type: "mouseUp",
+      x: endX,
+      y: endY,
+      button: "left",
+      clickCount: 1,
+    });
+    await waitForSmokeCondition(
+      async () => rendererValue(
+        win,
+        `globalThis.portableFrameHarness.dirtyCalls === 1`,
+      ),
+      "frame drag commit",
+    );
+    const frameDragOk = await rendererValue(win, `(() => {
+      const snapshot = globalThis.FrameTunerApp.getSnapshot();
+      const columns = snapshot.document.states.attack.columns;
+      return globalThis.portableFrameHarness.dirtyCalls === 1
+        && columns[0].transform.x === 2
+        && columns[0].transform.y === 3
+        && columns[1].transform.x === 0
+        && columns[1].transform.y === 0
+        && document.querySelector("#prop-x").value === "2"
+        && document.querySelector("#prop-y").value === "3"
+        && document.querySelector("#preview-offset").hidden;
+    })()`);
+    if (!frameDragOk) {
+      throw new Error("portable renderer frame drag did not commit one integer offset");
+    }
+
     return {
       renderer_import_clicks: true,
       renderer_cancel: true,
+      renderer_playback: true,
+      renderer_frame_click: true,
+      renderer_frame_drag: true,
     };
   } finally {
     try {
@@ -492,9 +760,10 @@ async function withWindowlessAppAlive(appImpl, operation) {
 async function runPortableSmoke(resultPath, {
   appImpl = app,
   executablePath = process.execPath,
+  productRoot = null,
 } = {}) {
   await appImpl.whenReady();
-  await resolveSmokeProductRoot(appImpl, executablePath);
+  await resolveSmokeProductRoot(appImpl, executablePath, productRoot);
   const workerClient = createWorkerClient({appImpl, executablePath});
   let roundTripOk;
   try {
@@ -512,16 +781,132 @@ async function runPortableSmoke(resultPath, {
       project_roundtrip: roundTripOk,
       renderer_import_clicks: renderer.renderer_import_clicks,
       renderer_cancel: renderer.renderer_cancel,
+      renderer_playback: renderer.renderer_playback,
+      renderer_frame_click: renderer.renderer_frame_click,
+      renderer_frame_drag: renderer.renderer_frame_drag,
     };
     await writeSmokeResult(resultPath, payload);
     return payload;
   });
 }
 
-function createWindow({BrowserWindowImpl = BrowserWindow} = {}) {
-  const win = secureWindow(new BrowserWindowImpl(browserWindowOptions()));
-  win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
-  return win;
+async function waitForRendererReady(win, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!win || win.isDestroyed()) {
+      throw new Error("Frame Tuner window was destroyed during startup");
+    }
+    const ready = await win.webContents.executeJavaScript(
+      `Boolean(
+        document.readyState === "complete"
+        && document.querySelector(".app-shell")
+        && globalThis.FrameTunerApp
+        && globalThis.FrameTunerApp.instance()
+      )`,
+      true,
+    ).catch(() => false);
+    if (ready) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("Frame Tuner renderer timed out during startup");
+}
+
+function installWindowFailureHandlers(win, onFatal) {
+  const contents = win.webContents;
+  let rejectStartup;
+  let startupFinished = false;
+  let fatalReported = false;
+  const startupFailure = new Promise((_resolve, reject) => {
+    rejectStartup = reject;
+  });
+  const report = (error) => {
+    const failure = error instanceof Error ? error : new Error(String(error));
+    if (!startupFinished) {
+      if (rejectStartup) {
+        const reject = rejectStartup;
+        rejectStartup = null;
+        reject(failure);
+      }
+      return;
+    }
+    if (fatalReported) return;
+    fatalReported = true;
+    onFatal(failure);
+  };
+  const onDidFailLoad = (
+    _event,
+    errorCode,
+    errorDescription,
+    validatedUrl,
+    isMainFrame,
+  ) => {
+    if (isMainFrame === false) return;
+    report(new Error(
+      `Frame Tuner page failed to load (${errorCode}): ${errorDescription}; ${validatedUrl}`,
+    ));
+  };
+  const onRenderProcessGone = (_event, details = {}) => {
+    report(new Error(
+      `Frame Tuner renderer exited: ${details.reason || "unknown"}`
+      + ` (exit ${details.exitCode ?? "unknown"})`,
+    ));
+  };
+  const onPreloadError = (_event, preloadPath, error) => {
+    report(new Error(
+      `Frame Tuner preload failed (${preloadPath}): ${error && error.message || error}`,
+    ));
+  };
+  const onUnresponsive = () => {
+    report(new Error("Frame Tuner renderer became unresponsive"));
+  };
+
+  contents.on("did-fail-load", onDidFailLoad);
+  contents.on("render-process-gone", onRenderProcessGone);
+  contents.on("preload-error", onPreloadError);
+  win.on("unresponsive", onUnresponsive);
+
+  const dispose = () => {
+    if (!contents.isDestroyed()) {
+      contents.removeListener("did-fail-load", onDidFailLoad);
+      contents.removeListener("render-process-gone", onRenderProcessGone);
+      contents.removeListener("preload-error", onPreloadError);
+    }
+    if (!win.isDestroyed()) {
+      win.removeListener("unresponsive", onUnresponsive);
+    }
+  };
+  return {
+    startupFailure,
+    markReady() {
+      startupFinished = true;
+      rejectStartup = null;
+    },
+    dispose,
+  };
+}
+
+async function createWindow({
+  BrowserWindowImpl = BrowserWindow,
+  onFatal = () => {},
+} = {}) {
+  const win = secureWindow(new BrowserWindowImpl(browserWindowOptions({show: false})));
+  const failures = installWindowFailureHandlers(win, onFatal);
+  try {
+    await Promise.race([
+      (async () => {
+        await win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
+        await waitForRendererReady(win);
+      })(),
+      failures.startupFailure,
+    ]);
+    failures.markReady();
+    win.show();
+    return win;
+  } catch (error) {
+    failures.dispose();
+    if (!win.isDestroyed()) win.destroy();
+    throw error;
+  }
 }
 
 function lockDownSession(targetSession) {
@@ -575,7 +960,15 @@ async function startApp() {
     workerClient,
   });
   registerIpcHandlers(ipcMain, services);
-  win = createWindow();
+  let fatalWindowError = false;
+  win = await createWindow({
+    onFatal: (error) => {
+      if (fatalWindowError) return;
+      fatalWindowError = true;
+      dialog.showErrorBox("Frame Tuner", String(error && error.message || error));
+      app.quit();
+    },
+  });
   const recoveryTimer = setInterval(() => {
     if (!projectSession.dirty || !projectSession.document) return;
     services.invoke(CHANNELS.writeRecovery, [projectSession.document]).catch(() => {});
@@ -599,7 +992,8 @@ async function startApp() {
 async function runEntrypoint(argv = process.argv) {
   const smokeResultPath = parseSmokeTestPath(argv);
   if (smokeResultPath) {
-    await runPortableSmoke(smokeResultPath);
+    const smokeProductRoot = parseSmokeProductRoot(argv);
+    await runPortableSmoke(smokeResultPath, {productRoot: smokeProductRoot});
     app.exit(0);
     return null;
   }
@@ -638,7 +1032,9 @@ module.exports = {
   assertWorkerPing,
   createWindow,
   createWorkerClient,
+  installWindowFailureHandlers,
   lockDownSession,
+  parseSmokeProductRoot,
   parseSmokeTestPath,
   projectRoundTrip,
   removeEmptyWorkerTempRoot,
@@ -649,6 +1045,7 @@ module.exports = {
   shouldRunEntrypoint,
   startApp,
   withWindowlessAppAlive,
+  waitForRendererReady,
   workerLocatorExecPath,
   writeSmokeResult,
 };

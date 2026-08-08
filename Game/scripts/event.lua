@@ -69,6 +69,8 @@ function Event_FireCSEvent(eventName, ...)
     Event_Emit(eventName, ...)
 end
 
+-- 动画帧事件仅分发表现通知。权威伤害、投射物到达和兵力变化均由 Match 固定步长结算，
+-- 此入口不得直接调用任何 Match API，也不能反向改变战斗状态。
 function Anim_OnFrameEvent(handle, state, name)
     Event_Emit("anim_frame_event", handle, state, name)
 end

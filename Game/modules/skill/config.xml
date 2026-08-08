@@ -1,9 +1,0 @@
-<Config>
-    <!-- 技能模块脚本（显式定序·无文件夹扫描兜底）。Script File = Game 根相对路径。作用域段：GameClient(当前唯一)。 -->
-    <GameClient>
-        <Script File="modules/skill/buff_runtime.lua"/>
-        <Script File="modules/skill/skill_active_scheduler.lua"/>
-        <Script File="modules/skill/skill_card_manager.lua"/>
-        <Script File="modules/skill/skill_runtime.lua"/>
-    </GameClient>
-</Config>

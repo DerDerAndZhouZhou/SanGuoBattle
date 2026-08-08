@@ -1,4 +1,0 @@
-bond_id	name	require_npc_ids	effect_type	effect_value	scope	description
-int	string	int[]	Enum_BOND_EFFECT	float	Enum_BOND_SCOPE	string
-0			eAtkPct	0	eInBattle	
-羁绊ID	羁绊名	所需武将ID	效果类型	效果数值	作用范围	说明

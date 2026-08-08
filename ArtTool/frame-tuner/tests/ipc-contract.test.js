@@ -90,7 +90,11 @@ test("entrypoint policy and windowless smoke hold preserve exact launch ownershi
   };
   sandbox.require.main = {};
   vm.runInNewContext(source, sandbox, {filename: "main.js"});
-  const {shouldRunEntrypoint, withWindowlessAppAlive} = moduleValue.exports;
+  const {
+    parseSmokeProductRoot,
+    shouldRunEntrypoint,
+    withWindowlessAppAlive,
+  } = moduleValue.exports;
   assert.equal(typeof shouldRunEntrypoint, "function");
   const directModule = {};
   assert.equal(shouldRunEntrypoint({
@@ -98,6 +102,34 @@ test("entrypoint policy and windowless smoke hold preserve exact launch ownershi
     currentModule: directModule,
     appImpl: {isPackaged: false},
   }), true);
+  assert.equal(
+    parseSmokeProductRoot([
+      "FrameTuner.exe",
+      "--smoke-test",
+      "C:\\temp\\result.json",
+      "--smoke-product-root",
+      "H:\\HeroDefense\\Product",
+    ]),
+    path.resolve("H:\\HeroDefense\\Product"),
+  );
+  assert.throws(
+    () => parseSmokeProductRoot([
+      "FrameTuner.exe",
+      "--smoke-product-root",
+      "H:\\HeroDefense\\Product",
+    ]),
+    /requires --smoke-test/,
+  );
+  assert.throws(
+    () => parseSmokeProductRoot([
+      "FrameTuner.exe",
+      "--smoke-test",
+      "C:\\temp\\result.json",
+      "--smoke-product-root",
+      ".\\Product",
+    ]),
+    /absolute Product path/,
+  );
   assert.equal(shouldRunEntrypoint({
     requireMain: {},
     currentModule: {},
@@ -147,7 +179,7 @@ test("entrypoint policy and windowless smoke hold preserve exact launch ownershi
   assert.match(source, /withWindowlessAppAlive\(appImpl,\s*async \(\) =>/);
 });
 
-test("portable smoke exports a real renderer click check without weakening security", () => {
+test("portable smoke exports real renderer interaction and playback checks without weakening security", () => {
   const source = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
   const verifier = fs.readFileSync(path.join(root, "scripts/verify-portable.ps1"), "utf8");
   const startAppSource = source.slice(
@@ -170,18 +202,33 @@ test("portable smoke exports a real renderer click check without weakening secur
   assert.match(source, /querySelector\("#cancel-job"\)/);
   assert.match(source, /querySelector\("#save-animation"\)/);
   assert.match(source, /querySelector\("#header-job-progress"\)/);
+  assert.match(source, /querySelector\("#preview-canvas"\)/);
+  assert.match(source, /querySelector\("#play-toggle"\)/);
+  assert.match(source, /getImageData\(16, 16, 1, 1\)/);
+  assert.match(source, /portable renderer playback did not display both visible body frames/);
+  assert.match(source, /portable renderer frame click did not focus the selected frame/);
+  assert.match(source, /portable renderer frame drag did not commit one integer offset/);
+  assert.match(source, /renderer_frame_click:\s*true/);
+  assert.match(source, /renderer_frame_drag:\s*true/);
+  assert.match(source, /sendInputEvent\(\{type:\s*"mouseMove"/);
   assert.match(source, /\.click\(\)/);
   assert.doesNotMatch(
     source,
     /remote-debugging-port|openDevTools|nodeIntegration\s*:\s*true|contextIsolation\s*:\s*false/,
   );
-  assert.doesNotMatch(startAppSource, /runRendererSmoke|renderer_import_clicks|renderer_cancel/);
+  assert.doesNotMatch(
+    startAppSource,
+    /runRendererSmoke|renderer_import_clicks|renderer_cancel|renderer_playback/,
+  );
   assert.match(
     verifier,
-    /\$expectedResult = '\{"ok":true,"worker":true,"project_roundtrip":true,"renderer_import_clicks":true,"renderer_cancel":true\}'/,
+    /\$expectedResult = '\{"ok":true,"worker":true,"project_roundtrip":true,"renderer_import_clicks":true,"renderer_cancel":true,"renderer_playback":true,"renderer_frame_click":true,"renderer_frame_drag":true\}'/,
   );
   assert.match(verifier, /\$payload\.renderer_import_clicks -ne \$true/);
   assert.match(verifier, /\$payload\.renderer_cancel -ne \$true/);
+  assert.match(verifier, /\$payload\.renderer_playback -ne \$true/);
+  assert.match(verifier, /\$payload\.renderer_frame_click -ne \$true/);
+  assert.match(verifier, /\$payload\.renderer_frame_drag -ne \$true/);
   assert.match(verifier, /function Get-FrameTunerTempArtifactPaths/);
   assert.match(
     verifier,
@@ -197,6 +244,168 @@ test("portable smoke exports a real renderer click check without weakening secur
     /\$newTempArtifacts = @\([\s\S]*-not \$baselineTempArtifactSet\.Contains\(\$_\)/,
   );
   assert.doesNotMatch(verifier, /\$tempArtifacts\.Count -ne 0/);
+});
+
+test("normal startup is fail-closed and portable publishing is staged and rollback-safe", () => {
+  const source = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
+  const layout = fs.readFileSync(
+    path.join(root, "scripts/release-layout.ps1"),
+    "utf8",
+  );
+  const buildWorker = fs.readFileSync(
+    path.join(root, "scripts/build-worker.ps1"),
+    "utf8",
+  );
+  const build = fs.readFileSync(path.join(root, "scripts/build-portable.ps1"), "utf8");
+  const verifier = fs.readFileSync(path.join(root, "scripts/verify-portable.ps1"), "utf8");
+  const probe = fs.readFileSync(path.join(root, "scripts/verify-normal-start.mjs"), "utf8");
+  const publisher = fs.readFileSync(path.join(root, "scripts/publish-portable.ps1"), "utf8");
+  const startAppSource = source.slice(
+    source.indexOf("async function startApp()"),
+    source.indexOf("async function runEntrypoint("),
+  );
+
+  assert.match(source, /async function createWindow\(/);
+  assert.match(source, /browserWindowOptions\(\{show:\s*false\}\)/);
+  assert.match(source, /await win\.loadFile\(/);
+  assert.match(source, /await waitForRendererReady\(/);
+  assert.match(source, /win\.show\(\)/);
+  for (const eventName of [
+    "did-fail-load",
+    "render-process-gone",
+    "preload-error",
+    "unresponsive",
+  ]) {
+    assert.match(source, new RegExp(`"${eventName}"`));
+  }
+  assert.match(source, /const contents = win\.webContents/);
+  assert.match(source, /if \(!contents\.isDestroyed\(\)\)/);
+  assert.doesNotMatch(source, /win\.once\("closed", failures\.dispose\)/);
+  assert.match(startAppSource, /win = await createWindow\(/);
+
+  assert.match(layout, /HeroDefense-FrameTuner/);
+  assert.match(layout, /Join-Path \$script:FrameTunerArtToolRoot 'FrameTuner'/);
+  assert.match(layout, /Remove-FrameTunerOwnedTempRoot/);
+  assert.match(layout, /Assert-FrameTunerSwapPath/);
+
+  assert.doesNotMatch(build, /Remove-ExactOutputDirectory\s+'dist'/);
+  assert.match(build, /release-layout\.ps1/);
+  assert.match(build, /New-FrameTunerTempRoot -Purpose 'stage'/);
+  assert.match(build, /--out=\$stageRoot/);
+  assert.match(build, /-BuildRoot/);
+  assert.match(build, /\$workerBuildRoot/);
+  assert.match(build, /\$buildSucceeded = \$true/);
+  assert.match(build, /Remove-FrameTunerOwnedTempRoot/);
+  assert.match(buildWorker, /\[string\]\$BuildRoot/);
+  assert.match(buildWorker, /Assert-FrameTunerPathWithin/);
+  assert.doesNotMatch(build, /Resolve-ExactOutputPath/);
+  assert.doesNotMatch(build, /dist-staged-/);
+  assert.match(build, /--ignore=\^\/dist\[\^\/\]\*\(\$\|\/\)/);
+  assert.match(build, /verify-portable\.ps1/);
+  assert.match(build, /-PackageRoot/);
+  assert.match(build, /-StagedCandidate/);
+  assert.match(build, /Get-FileHash/);
+
+  assert.match(verifier, /verify-normal-start\.mjs/);
+  assert.match(verifier, /normal-start\.png/);
+  assert.match(verifier, /--remote-debugging-port=/);
+  assert.match(verifier, /--user-data-dir=/);
+  assert.match(verifier, /\^\(worker\|build\|dist\[\^\/\]\*\|\\\.git\)\(\/\|\$\)/);
+  assert.match(verifier, /Get-FrameTunerReleaseLayout/);
+  assert.match(verifier, /\$layout\.CanonicalRoot/);
+  assert.match(verifier, /New-FrameTunerTempRoot -Purpose 'verify'/);
+  assert.match(verifier, /Remove-FrameTunerOwnedTempRoot/);
+  assert.match(verifier, /RedirectStandardOutput \$smokeStdout/);
+  assert.match(verifier, /RedirectStandardError \$smokeStderr/);
+  assert.match(verifier, /\[void\]\$smokeProcess\.Handle/);
+  assert.match(verifier, /<no smoke output>/);
+  assert.match(verifier, /--smoke-product-root/);
+  assert.match(verifier, /\$probeExitCode = \$LASTEXITCODE/);
+  assert.match(verifier, /\[switch\]\$StagedCandidate/);
+  assert.match(verifier, /FRAME_TUNER_TEST_MODE/);
+  assert.match(verifier, /staged candidate package leaf is invalid/);
+  assert.match(source, /resolveProductRoot\(explicitProductRoot\)/);
+  assert.match(source, /portable smoke Product root is invalid/);
+
+  assert.match(probe, /Frame Tuner —/);
+  assert.match(probe, /\.app-shell/);
+  assert.match(probe, /FrameTunerApp/);
+  assert.match(probe, /document\.title\.startsWith\("Frame Tuner —"/);
+  assert.match(probe, /page\.screenshot/);
+
+  assert.match(publisher, /Assert-DirectoryUnlocked/);
+  assert.match(publisher, /incoming/);
+  assert.match(publisher, /backup/);
+  assert.match(publisher, /rollback/i);
+  assert.match(
+    publisher,
+    /if \(\$destinationMoved\)[\s\S]*\$recoveryProven = \$true[\s\S]*if \(-not \$incomingMoved/,
+  );
+  assert.match(publisher, /verify-portable\.ps1/);
+  assert.match(publisher, /\$layout\.CanonicalRoot/);
+  assert.match(publisher, /Assert-FrameTunerSwapPath/);
+  assert.match(publisher, /candidate manifest/i);
+  assert.match(publisher, /existing canonical package/i);
+  assert.match(publisher, /Remove-FrameTunerOwnedTempRoot/);
+  assert.match(
+    publisher,
+    /-RootPath \$packageRoot `\s*-EvidencePath[\s\S]*-StagedCandidate/,
+  );
+  assert.match(publisher, /Remove-Item[\s\S]*\$backupRoot/);
+  assert.doesNotMatch(publisher, /PUBLISHED_BACKUP_ROOT=\$backupRoot/);
+  assert.doesNotMatch(publisher, /\[string\]\$DestinationRoot/);
+});
+
+test("window failure cleanup never touches destroyed Electron wrappers", () => {
+  const source = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
+  const moduleValue = {exports: {}};
+  const sandbox = {
+    URL,
+    module: moduleValue,
+    exports: moduleValue.exports,
+    __dirname: path.join(root, "src/main"),
+    process: {argv: []},
+    require: (name) => {
+      if (name === "electron") {
+        return {
+          app: {}, BrowserWindow: function BrowserWindow() {}, dialog: {}, ipcMain: {},
+          session: {defaultSession: {}},
+        };
+      }
+      if (name === "node:path") return path;
+      if (name === "../shared/channels") return expectedChannels;
+      if (name === "./project-session") return {ProjectSession: class {}};
+      if (name === "./worker-client") return {WorkerClient: class {}};
+      if (name === "./import-service") return {ImportService: class {}};
+      if (name === "./edit-service") return {EditService: class {}};
+      if (name === "./export-service") return {ExportService: class {}};
+      if (name === "./ipc-handlers") {
+        return {createApplicationServices: () => ({}), registerIpcHandlers: () => {}};
+      }
+      throw new Error(`unexpected require ${name}`);
+    },
+  };
+  sandbox.require.main = {};
+  vm.runInNewContext(source, sandbox, {filename: "main.js"});
+
+  const listeners = new Map();
+  const contents = {
+    on: (name, listener) => listeners.set(`contents:${name}`, listener),
+    isDestroyed: () => true,
+    removeListener: () => {
+      throw new Error("destroyed webContents was accessed");
+    },
+  };
+  const win = {
+    webContents: contents,
+    on: (name, listener) => listeners.set(`window:${name}`, listener),
+    isDestroyed: () => true,
+    removeListener: () => {
+      throw new Error("destroyed BrowserWindow was accessed");
+    },
+  };
+  const handlers = moduleValue.exports.installWindowFailureHandlers(win, () => {});
+  assert.doesNotThrow(() => handlers.dispose());
 });
 
 test("renderer smoke removes every installed IPC handler on a window failure", async () => {
@@ -399,6 +608,16 @@ test("IPC validation is exact on arity, fields, paths, and ranges", () => {
     scale: 1, ext: [0, 16, 32],
   };
   assert.doesNotThrow(() => validateIpcInput(expectedChannels.importSheet, [sheet]));
+  const sheet32 = {...sheet, canvas: [32, 32], ext: [8, 16, 32]};
+  assert.doesNotThrow(() => validateIpcInput(expectedChannels.importSheet, [sheet32]));
+  assert.throws(
+    () => validateIpcInput(expectedChannels.importSheet, [{...sheet, ext: [8, 0, 0]}]),
+    /ext/,
+  );
+  assert.throws(
+    () => validateIpcInput(expectedChannels.importSheet, [{...sheet32, ext: [0, 0, 128]}]),
+    /ext/,
+  );
   for (const patch of [
     {count: 65}, {cols: 65}, {rows: 9}, {split_mode: "grid"}, {mode: "effect"},
     {fixed_canvas: false}, {ext: [0, 16]}, {canvas: [128, 64]},
@@ -434,7 +653,7 @@ test("IPC validation is exact on arity, fields, paths, and ranges", () => {
   );
   const replacementDocument = {
     format: "HeroDefenseAnimationProject",
-    project_version: 1,
+    project_version: 2,
     project_id: "replacement-project",
     base_key: "hero/replacement",
     canvas: [64, 64],

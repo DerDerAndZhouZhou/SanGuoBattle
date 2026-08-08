@@ -1,210 +1,391 @@
--- 主菜单逻辑（热更 UI · 迁移自 C# MainMenuTabController + BattleTabController + MainWindowTopBar）。布局 ui/main_menu/wnd_main_menu.xml。
--- 设计：MainSceneController(MIGRATED) 进 MainScene 时抑制旧 MainWindow + 调 MainMenu_Open → 懒加载+显示+默认 Tab。
---   Tab 切换=MainMenu_ShowTab(SetActive 对应页)；战斗页从 GameConfig 构建画卷模式列表，出征始终使用当前画卷 level_id。
---   topbar/侧栏为占位（原 MainWindowTopBar 占位数据 + 侧栏未绑 onClick）。
 WndMainMenu_State = WndMainMenu_State or {
-    panel = nil, refs = nil, timer = nil, cur_tab = "",
-    mode_index = 1, modes = {}, selected_level_id = nil,
+    panel = nil,
+    refs = nil,
+    current_tab = "battle",
+    hero_grid_built = false,
+    hero_card_map = {},
+    last_error = "",
 }
-if WndMainMenu_State.mode_index == nil then WndMainMenu_State.mode_index = 1 end
-if WndMainMenu_State.modes == nil then WndMainMenu_State.modes = {} end
 
-local TAB_PANELS = { shop = "shop_tab", hero = "hero_tab", battle = "battle_tab", castle = "castle_tab", dungeon = "dungeon_tab" }
+local MAIN_MENU_HERO_COLUMNS = 3
+local MAIN_MENU_FACTION_COLORS = {
+    shu = "#A8C68FFF",
+    wei = "#A9B8CCFF",
+    wu = "#D5A39BFF",
+}
 
-function MainMenu_OnLoad(panel)
-    WndMainMenu_State.panel = panel
-    local r = { tabs = {}, tab_buttons = {}, tab_labels = {} }
-    for name, node in pairs(TAB_PANELS) do
-        r.tabs[name] = UI_Find(panel, node)
-        r.tab_buttons[name] = UI_Find(panel, "tab_" .. name)
-        if r.tab_buttons[name] ~= nil then
-            r.tab_labels[name] = UI_Find(r.tab_buttons[name], "lbl")
-        end
+local function main_menu_config_string(
+        key, default_value)
+    local bridge = CS
+        and CS.HeroDefense
+        and CS.HeroDefense.Config
+        and CS.HeroDefense.Config.ConfigBridge
+        or nil
+    if bridge == nil or Row_GetString == nil then
+        return default_value
     end
-    r.mode_ordinal = UI_Find(panel, "mode_ordinal")
-    r.mode_title = UI_Find(panel, "mode_title")
-    r.mode_subtitle = UI_Find(panel, "mode_subtitle")
-    r.mode_banner = UI_Find(panel, "mode_banner")
-    r.mode_page = UI_Find(panel, "mode_page")
-    r.mode_chips = {}
-    r.mode_chip_labels = {}
-    for index = 1, 3 do
-        r.mode_chips[index] = UI_Find(panel, "mode_chip_" .. tostring(index))
-        r.mode_chip_labels[index] = UI_Find(panel, "mode_chip_" .. tostring(index) .. "_label")
+    local row = bridge.GetTableInfo(
+        "GameConfig", "key", key)
+    if row == nil then
+        return default_value
     end
-    WndMainMenu_State.refs = r
-end
-
-local function ensure_panel()
-    if WndMainMenu_State.panel == nil then WndMainMenu_State.panel = UI_LoadPanel("ui/main_menu/wnd_main_menu.xml") end
-    return WndMainMenu_State.panel
-end
-
--- 默认 Tab（GameConfig.tab_default，默认 battle）
-local function default_tab()
-    local row = CS.HeroDefense.Config.ConfigBridge.GetTableInfo("GameConfig", "key", "tab_default")
-    if row ~= nil then local v = Row_GetString(row, "value", "battle"); if v ~= "" then return v end end
-    return "battle"
-end
-
-local function config_string(key, default_value)
-    local bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
-    if bridge == nil or Row_GetString == nil then return default_value end
-    local row = bridge.GetTableInfo("GameConfig", "key", key)
-    if row == nil then return default_value end
-    local value = Row_GetString(row, "value", default_value or "")
-    if value == nil or value == "" then return default_value end
+    local value = Row_GetString(
+        row, "value", default_value or "")
+    if value == nil or value == "" then
+        return default_value
+    end
     return value
 end
 
-local function config_int(key, default_value)
-    local value = tonumber(config_string(key, tostring(default_value or 0)))
-    return value ~= nil and math.floor(value) or (default_value or 0)
-end
-
-local function level_gameplay_mode_id(level_id)
-    local bridge = CS and CS.HeroDefense and CS.HeroDefense.Config and CS.HeroDefense.Config.ConfigBridge
-    if bridge == nil or Row_GetInt == nil then return 0 end
-    local row = bridge.GetTableInfo("level", "id", tostring(level_id))
-    return row ~= nil and Row_GetInt(row, "gameplay_mode_id", 0) or 0
-end
-
-local function banner_for_level(level_id)
-    local mode_id = level_gameplay_mode_id(level_id)
-    if mode_id == config_int("v2_gameplay_mode_id", 5) then
-        return config_string("main_menu_banner_challenge", "")
+local function main_menu_banner_key()
+    local key = main_menu_config_string(
+        "main_menu_banner_key",
+        "ui/guofeng/banner_core")
+    if Resource_Exists ~= nil
+            and not Resource_Exists(
+                "resources/art/"
+                    .. key .. ".png") then
+        return "ui/guofeng/banner_core"
     end
-    return config_string("main_menu_banner_core", "")
+    return key
 end
 
-local function parse_level_ids(raw)
-    local ids = {}
-    for token in tostring(raw or ""):gmatch("[^,%s]+") do
-        local level_id = tonumber(token)
-        if level_id ~= nil and level_id > 0 then ids[#ids + 1] = math.floor(level_id) end
-    end
-    return ids
+function MainMenu_OnLoad(panel)
+    WndMainMenu_State.panel = panel
+    WndMainMenu_State.refs = {
+        battle_tab = UI_Find(
+            panel, "battle_tab"),
+        hero_tab = UI_Find(
+            panel, "hero_tab"),
+        tab_battle = UI_Find(
+            panel, "tab_battle"),
+        tab_hero = UI_Find(
+            panel, "tab_hero"),
+        tab_battle_label = UI_Find(
+            UI_Find(panel, "tab_battle"),
+            "label"),
+        tab_hero_label = UI_Find(
+            UI_Find(panel, "tab_hero"),
+            "label"),
+        mode_banner = UI_Find(
+            panel, "mode_banner"),
+        mode_title = UI_Find(
+            panel, "mode_title"),
+        mode_subtitle = UI_Find(
+            panel, "mode_subtitle"),
+        mode_chips = UI_Find(
+            panel, "mode_chips"),
+        player_progress = UI_Find(
+            panel, "player_progress"),
+        hero_grid_list = UI_Find(
+            panel, "hero_grid_list"),
+        hero_detail_name = UI_Find(
+            panel, "hero_detail_name"),
+        hero_detail_portrait = UI_Find(
+            panel, "hero_detail_portrait"),
+        hero_detail_stats = UI_Find(
+            panel, "hero_detail_stats"),
+        error_text = UI_Find(
+            panel, "error_text"),
+    }
+    WndMainMenu_State.hero_grid_built = false
+    WndMainMenu_State.hero_card_map = {}
 end
 
-local function parse_chips(raw)
-    local chips = {}
-    for token in tostring(raw or ""):gmatch("[^,]+") do
-        local copy = token:match("^%s*(.-)%s*$")
-        if copy ~= "" then chips[#chips + 1] = copy end
+local function main_menu_ensure_panel()
+    if WndMainMenu_State.panel == nil then
+        WndMainMenu_State.panel =
+            UI_LoadPanel(
+                "ui/main_menu/wnd_main_menu.xml")
     end
-    return chips
+    return WndMainMenu_State.panel
 end
 
-local function load_modes()
-    local previous_level_id = WndMainMenu_State.selected_level_id
-    local modes = {}
-    for _, level_id in ipairs(parse_level_ids(config_string("main_menu_mode_level_ids", ""))) do
-        local prefix = "main_menu_mode_" .. tostring(level_id) .. "_"
-        modes[#modes + 1] = {
-            level_id = level_id,
-            banner = banner_for_level(level_id),
-            ordinal = config_string(prefix .. "ordinal", ""),
-            title = config_string(prefix .. "title", ""),
-            subtitle = config_string(prefix .. "subtitle", ""),
-            chips = parse_chips(config_string(prefix .. "chips", "")),
-        }
+local function main_menu_set_hero_card(
+        card, hero)
+    if card == nil then
+        return
     end
-    WndMainMenu_State.modes = modes
-    WndMainMenu_State.mode_index = 1
-    if previous_level_id ~= nil then
-        for index, mode in ipairs(modes) do
-            if mode.level_id == previous_level_id then WndMainMenu_State.mode_index = index; break end
+    UI_SetActive(card, hero ~= nil)
+    if hero == nil then
+        return
+    end
+    WndMainMenu_State.hero_card_map[
+        card] = hero
+    local portrait = UI_Find(
+        card, "portrait")
+    if portrait ~= nil then
+        if hero.sprite ~= nil
+                and hero.sprite ~= "" then
+            UI_SetImage(
+                portrait, hero.sprite)
+            UI_SetColor(
+                portrait, "#FFFFFFFF")
+        else
+            UI_SetColor(
+                portrait,
+                MAIN_MENU_FACTION_COLORS[
+                    hero.faction]
+                    or "#D8C8A8FF")
         end
     end
+    UI_SetText(
+        UI_Find(card, "hero_name"),
+        (hero.faction_name or "")
+            .. "·" .. (hero.name or ""))
+    UI_SetText(
+        UI_Find(card, "hero_info"),
+        (hero.troop_name or "")
+            .. "｜" .. (hero.role or "")
+            .. "\n生命 " .. tostring(
+                hero.max_hp or 0)
+            .. "　输出 " .. tostring(
+                hero.hero_dps or 0)
+            .. "\n自带：" .. (
+                hero.skill_name or ""))
+    UI_SetText(
+        UI_Find(card, "owned_badge"),
+        hero.owned
+            and "已解锁"
+            or "未解锁")
+    UI_SetColor(
+        card,
+        hero.owned
+            and "#F2E6CCD9"
+            or "#A6A29AE0")
 end
 
-local function current_mode()
-    return WndMainMenu_State.modes[WndMainMenu_State.mode_index]
+local function main_menu_set_detail_portrait(
+        node, hero)
+    if node == nil then
+        return
+    end
+    if hero ~= nil
+            and hero.sprite ~= nil
+            and hero.sprite ~= "" then
+        UI_SetImage(node, hero.sprite)
+        UI_SetColor(node, "#FFFFFFFF")
+    else
+        UI_SetColor(node, "#D8C8A8FF")
+    end
 end
 
-function MainMenu_ShowTab(name)
-    local r = WndMainMenu_State.refs
-    if r == nil then return end
-    if r.tabs[name] == nil then name = "battle" end
-    for tname, node in pairs(r.tabs) do
-        local selected = tname == name
-        if node ~= nil then UI_SetActive(node, selected) end
-        if r.tab_buttons[tname] ~= nil then UI_SetColor(r.tab_buttons[tname], selected and "seal" or "paper") end
-        if r.tab_labels[tname] ~= nil then UI_SetColor(r.tab_labels[tname], selected and "paper" or "ink") end
+function MainMenu_BuildHeroGrid()
+    local refs = WndMainMenu_State.refs
+    if refs == nil
+            or refs.hero_grid_list == nil
+            or HeroRoster_ListAll == nil then
+        return
     end
-    WndMainMenu_State.cur_tab = name
+    UI_DestroyChildren(
+        refs.hero_grid_list)
+    WndMainMenu_State.hero_card_map = {}
+    local heroes = HeroRoster_ListAll()
+    local row_count = math.ceil(
+        #heroes / MAIN_MENU_HERO_COLUMNS)
+    for row_index = 1, row_count do
+        local row = UI_CreateFromTemplate(
+            refs.hero_grid_list,
+            "main_hero_row",
+            "main_menu_hero_row_"
+                .. tostring(row_index))
+        if row ~= nil then
+            for column_index = 1,
+                    MAIN_MENU_HERO_COLUMNS do
+                local card = UI_Find(
+                    row,
+                    "slot_"
+                        .. tostring(
+                            column_index))
+                local item_index =
+                    (row_index - 1)
+                        * MAIN_MENU_HERO_COLUMNS
+                        + column_index
+                main_menu_set_hero_card(
+                    card,
+                    heroes[item_index])
+            end
+        end
+    end
+    WndMainMenu_State.hero_grid_built = true
+    if refs.player_progress ~= nil then
+        local owned_count = 0
+        for index = 1, #heroes do
+            if heroes[index].owned then
+                owned_count =
+                    owned_count + 1
+            end
+        end
+        UI_SetText(
+            refs.player_progress,
+            "武将图鉴 "
+                .. tostring(owned_count)
+                .. " / "
+                .. tostring(#heroes))
+    end
 end
 
-function MainMenu_OnTabShop()    MainMenu_ShowTab("shop") end
-function MainMenu_OnTabHero()    MainMenu_ShowTab("hero") end
-function MainMenu_OnTabBattle()  MainMenu_ShowTab("battle") end
-function MainMenu_OnTabCastle()  MainMenu_ShowTab("castle") end
-function MainMenu_OnTabDungeon() MainMenu_ShowTab("dungeon") end
+function MainMenu_OnHeroCard(sender)
+    local hero =
+        WndMainMenu_State.hero_card_map[
+            sender]
+    local refs = WndMainMenu_State.refs
+    if hero == nil or refs == nil then
+        return
+    end
+    UI_SetText(
+        refs.hero_detail_name,
+        (hero.faction_name or "")
+            .. "·" .. (hero.name or ""))
+    UI_SetText(
+        refs.hero_detail_stats,
+        (hero.troop_name or "")
+            .. "｜" .. (hero.role or "")
+            .. "　生命 " .. tostring(
+                hero.max_hp or 0)
+            .. "　普通输出 "
+            .. tostring(hero.hero_dps or 0)
+            .. "\n自带技能："
+            .. (hero.skill_name or "")
+            .. "　状态："
+            .. (hero.owned
+                and "已解锁"
+                or "未解锁"))
+    main_menu_set_detail_portrait(
+        refs.hero_detail_portrait,
+        hero)
+end
 
--- 画卷模式刷新：所有模式文案来自 GameConfig，Lua 只负责状态映射。
-local function refresh_mode()
-    local r = WndMainMenu_State.refs
-    if r == nil then return end
-    local mode = current_mode()
-    WndMainMenu_State.selected_level_id = mode and mode.level_id or nil
-    if r.mode_banner ~= nil and mode ~= nil and mode.banner ~= nil and mode.banner ~= "" then
-        UI_SetImage(r.mode_banner, mode.banner)
+function MainMenu_ShowTab(tab_name)
+    local refs = WndMainMenu_State.refs
+    if refs == nil then
+        return
     end
-    if r.mode_ordinal ~= nil then UI_SetText(r.mode_ordinal, mode and mode.ordinal or "") end
-    if r.mode_title ~= nil then UI_SetText(r.mode_title, mode and mode.title or "") end
-    if r.mode_subtitle ~= nil then UI_SetText(r.mode_subtitle, mode and mode.subtitle or "") end
-    if r.mode_page ~= nil then
-        UI_SetText(r.mode_page, mode and (tostring(WndMainMenu_State.mode_index) .. " / " .. tostring(#WndMainMenu_State.modes)) or "0 / 0")
+    if tab_name ~= "hero" then
+        tab_name = "battle"
     end
-    for index = 1, 3 do
-        local copy = mode and mode.chips[index] or ""
-        if r.mode_chip_labels[index] ~= nil then UI_SetText(r.mode_chip_labels[index], copy) end
-        if r.mode_chips[index] ~= nil then UI_SetActive(r.mode_chips[index], copy ~= "") end
+    local battle_selected =
+        tab_name == "battle"
+    UI_SetActive(
+        refs.battle_tab,
+        battle_selected)
+    UI_SetActive(
+        refs.hero_tab,
+        not battle_selected)
+    UI_SetColor(
+        refs.tab_battle,
+        battle_selected
+            and "seal" or "paper")
+    UI_SetColor(
+        refs.tab_hero,
+        battle_selected
+            and "paper" or "seal")
+    UI_SetColor(
+        refs.tab_battle_label,
+        battle_selected
+            and "paper" or "ink")
+    UI_SetColor(
+        refs.tab_hero_label,
+        battle_selected
+            and "ink" or "paper")
+    WndMainMenu_State.current_tab =
+        tab_name
+    if tab_name == "hero"
+            and not WndMainMenu_State
+                .hero_grid_built then
+        MainMenu_BuildHeroGrid()
+    end
+end
+
+function MainMenu_OnTabBattle()
+    MainMenu_ShowTab("battle")
+end
+
+function MainMenu_OnTabHero()
+    MainMenu_ShowTab("hero")
+end
+
+function MainMenu_ShowError(message)
+    WndMainMenu_State.last_error =
+        tostring(message or "")
+    local refs = WndMainMenu_State.refs
+    if refs ~= nil
+            and refs.error_text ~= nil then
+        UI_SetText(
+            refs.error_text,
+            WndMainMenu_State.last_error)
     end
 end
 
 function MainMenu_OnStartBattle()
-    if #WndMainMenu_State.modes == 0 then load_modes(); refresh_mode() end
-    local selected_level_id = WndMainMenu_State.selected_level_id
-    if selected_level_id == nil or selected_level_id <= 0 then return end
-    if Battle_GetLevelRow ~= nil and Battle_GetLevelRow(selected_level_id) == nil then return end
-
-    -- MVP1：仅主菜单开始按钮进入局前；GM/调试直接 Battle_LoadLevel 仍天然旁路。
-    -- mode_id 必须从本次目标 level 行读取，MainScene 阶段不依赖尚未初始化的 Mode_State。
-    if PreMatch_IsEnabled ~= nil and PreMatch_IsEnabled() then
-        if PreMatch_Begin ~= nil then PreMatch_Begin(selected_level_id) end
+    MainMenu_ShowError("")
+    if MatchSetup_Begin == nil
+            or WndMatchSetup_Open == nil then
+        MainMenu_ShowError(
+            "局前流程尚未加载")
         return
     end
-
-    if PreMatch_ClearPending ~= nil then PreMatch_ClearPending() end
-    if Battle_LoadLevel ~= nil then Battle_LoadLevel(selected_level_id) end
+    local started, snapshot_or_error =
+        MatchSetup_Begin()
+    if not started then
+        MainMenu_ShowError(
+            "无法开始对局："
+                .. tostring(
+                    snapshot_or_error))
+        return
+    end
+    MainMenu_Close()
+    WndMatchSetup_Open(
+        snapshot_or_error)
 end
 
-local function move_mode(delta)
-    local count = #WndMainMenu_State.modes
-    if count == 0 then load_modes(); count = #WndMainMenu_State.modes end
-    if count == 0 then refresh_mode(); return end
-    WndMainMenu_State.mode_index = ((WndMainMenu_State.mode_index - 1 + delta) % count) + 1
-    refresh_mode()
-end
-
-function MainMenu_OnPrevMode() move_mode(-1) end
-function MainMenu_OnNextMode() move_mode(1) end
-
--- 显示主菜单（MainSceneController MIGRATED 进 MainScene 时抑制旧 MainWindow 后调本函数）
 function MainMenu_Open()
-    local panel = ensure_panel()
-    if panel == nil then return end
+    local panel =
+        main_menu_ensure_panel()
+    if panel == nil then
+        return
+    end
     UI_SetActive(panel, true)
-    if UI_BringToFront ~= nil then UI_BringToFront(panel) end
-    MainMenu_ShowTab(default_tab())
-    if WndMainMenu_State.timer ~= nil then Timer_Cancel(WndMainMenu_State.timer); WndMainMenu_State.timer = nil end
-    load_modes()
-    refresh_mode()
+    if UI_BringToFront ~= nil then
+        UI_BringToFront(panel)
+    end
+    local refs = WndMainMenu_State.refs
+    if refs ~= nil then
+        UI_SetImage(
+            refs.mode_banner,
+            main_menu_banner_key())
+        UI_SetText(
+            refs.mode_title,
+            main_menu_config_string(
+                "main_menu_mode_title",
+                "演武对局"))
+        UI_SetText(
+            refs.mode_subtitle,
+            main_menu_config_string(
+                "main_menu_mode_subtitle",
+                "六将成军，三将轮战"))
+        local chips =
+            main_menu_config_string(
+                "main_menu_mode_chips",
+                "六将轮换,三将出战,五回合")
+        UI_SetText(
+            refs.mode_chips,
+            tostring(chips):gsub(
+                ",", "　"))
+        UI_SetText(
+            refs.error_text,
+            WndMainMenu_State.last_error)
+    end
+    MainMenu_ShowTab("battle")
+    MainMenu_BuildHeroGrid()
 end
 
--- 隐藏主菜单（进对局时调）
 function MainMenu_Close()
-    if WndMainMenu_State.panel ~= nil then UI_SetActive(WndMainMenu_State.panel, false) end
-    if WndMainMenu_State.timer ~= nil then Timer_Cancel(WndMainMenu_State.timer); WndMainMenu_State.timer = nil end
+    if WndMainMenu_State.panel ~= nil then
+        UI_SetActive(
+            WndMainMenu_State.panel,
+            false)
+    end
 end
+
+print("[main_menu] battle and 15-hero gallery loaded")

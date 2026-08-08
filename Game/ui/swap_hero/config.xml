@@ -1,5 +1,0 @@
-<Config>
-    <GameClient>
-        <Script File="ui/swap_hero/wnd_swap_hero.lua"/>
-    </GameClient>
-</Config>

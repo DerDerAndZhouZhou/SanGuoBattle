@@ -1,11 +1,9 @@
 <Modules>
-    <!-- 业务模块层（main.lua 加载·≈BHQSL modules/）。注释某行即不加载该功能（选择性裁剪/打包）。
-         各模块目录有 config.xml 则按作用域段定序，否则递归字母序扫描。2026-06-17 五层重组 v3。 -->
-    <Module Name="modules/battle"/>    <!-- 战斗：battle/wave/camp/enemy/bot/damage_stats + attack_logic -->
-    <Module Name="modules/economy"/>   <!-- 经济：economy/shop/stash/synthesis/synergy/bond + pool + merge_logic -->
-    <Module Name="modules/prematch"/>  <!-- 局前：抽将/换将/镶卡/倒计时/pending 产出 -->
-    <Module Name="modules/skill"/>     <!-- 技能：skill_card/scheduler + skill_runtime + buff_runtime -->
-    <Module Name="modules/grid"/>      <!-- 网格：grid_state/place/drag/pathfind -->
-    <Module Name="modules/unit"/>      <!-- 单位：unit_logic/unit_inspect -->
-    <Module Name="modules/core"/>      <!-- 核心：gameplay_mode/task/metric/feedback/rogue + script_formula -->
+    <!-- PVE 单一路由。 -->
+    <Module Name="modules/grid"/>
+    <Module Name="modules/match"/>
+    <Module Name="modules/match_setup"/>
+    <Module Name="modules/match_flow"/>
+    <Module Name="modules/unit"/>
+    <Module Name="modules/core"/>
 </Modules>

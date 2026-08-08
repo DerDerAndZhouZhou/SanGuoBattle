@@ -1,4 +1,0 @@
-id	name	type	rarity	effect_json	duration	stackable	description	requires_chapter
-int	string	string	Enum_RARITY	json	float	bool	string	int
-				{}				0
-BuffID	Buff名	Buff类型	稀有度	效果JSON	持续秒数	可叠加	说明	需求章节

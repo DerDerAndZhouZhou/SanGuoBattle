@@ -1,7 +1,5 @@
-﻿id	rows	cols	cell_w	cell_h	camp_rect	cell_hp	attackable	note
-int	int	int	float	float	int[]	int	bool	string
-			0.72	0.86		0	false	-
-网格ID	行数	列数	单格世界宽	单格世界高	营帐占位	单格生命值(0=不可破)	格子可被怪攻击	备注
-0	14	11	0.72	0.86	0,0,0,0	0	false	全锁基础模板(占城式竖屏蜂窝网格;14×11;棋盘左右超出相机裁切;上下红绿区域由Scene3D zone定义)
-1	14	11	0.72	0.86	0,0,0,0	0	false	关1:14×11占城式蜂窝网格;棋盘左右超出相机裁切;己方/敌方区域由Scene3D zone定义
-2	12	5	1.08	0.92	0,0,0,0	0	false	MVP0:5x12双阵营竖屏蜂窝网格
+id	rows	cols	cell_w	cell_h	note
+int	int	int	float	float	string
+			1.35	0.857	正交网格
+网格ID	行数	列数	单格世界宽	单格世界高	备注
+3	14	5	1.35	0.857	正式5×14正交PVE演武网格；区域与建筑由Match和battlefield.xml定义

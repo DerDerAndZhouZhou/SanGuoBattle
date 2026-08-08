@@ -47,6 +47,24 @@ test("hdanimproj round-trips and deduplicates content-addressed PNG assets", asy
   assert.deepEqual(names, ["project.json", fixture.document.assets["asset-a"].entry]);
 });
 
+test("open migrates a valid v1 project to v2 without rewriting its archive", async () => {
+  const fixture = createProjectFixture();
+  const legacy = structuredClone(fixture.document);
+  legacy.project_version = 1;
+  delete legacy.states.idle.canvas_ext;
+  const target = path.join(temp, "legacy-v1.hdanimproj");
+  await writeDocumentArchive(target, legacy, [{
+    name: legacy.assets["asset-a"].entry,
+    data: fixture.assets.get("asset-a").buffer,
+  }]);
+  const originalBytes = await fs.promises.readFile(target);
+
+  const opened = await Archive.openProject(target);
+  assert.equal(opened.document.project_version, 2);
+  assert.deepEqual(opened.document.states.idle.canvas_ext, [0, 0, 0]);
+  assert.deepEqual(await fs.promises.readFile(target), originalBytes);
+});
+
 test("save normalizes stale hashes and entries without mutating caller data", async () => {
   const fixture = createProjectFixture();
   fixture.document.assets["asset-a"].sha256 = "0".repeat(64);
@@ -645,6 +663,7 @@ function createProjectFixture({duplicateAsset = false} = {}) {
   document.states.idle = {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [{
       id: "column-a",

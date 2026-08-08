@@ -1,0 +1,5 @@
+<Config>
+    <GameClient>
+        <Script File="ui/battle_report/wnd_battle_report.lua"/>
+    </GameClient>
+</Config>

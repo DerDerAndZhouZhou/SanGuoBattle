@@ -1,36 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 局内 GM 工具。入口在底部背包托盘；空白遮罩或关闭按钮都关闭。 -->
-<Panel name="wnd_gm_tools" anchor="stretch" margin="0,0,0,0">
-
-  <Button name="mask" anchor="stretch" margin="0,0,0,0" color="#00000088" onClick="GM_HideAll">
-    <Text name="empty" anchor="stretch" text="" fontSize="1" color="#00000000" align="center" />
-  </Button>
-
-  <Image name="tool_panel" anchor="center" pos="0,0" size="360,350" color="#17131FEB">
-    <Text name="title" anchor="stretch-top" pos="0,-10" size="0,40" text="GM 工具" fontSize="24" color="#FFE080FF" align="center" />
-    <Button name="btn_close" anchor="top-right" pos="-10,-10" size="42,34" color="#8C4040FF" onClick="GM_HideAll">
-      <Text name="lbl" anchor="stretch" text="X" fontSize="18" color="#FFFFFFFF" align="center" />
+<Panel name="wnd_gm_tools" anchor="stretch" margin="0,0,0,0" mousePassthrough="true">
+  <Image name="gm_panel" anchor="top-center" pos="0,-110" size="520,660" color="#211B17F2">
+    <Text name="title" anchor="top-left" pos="18,-14" size="340,34" text="Match 调试" fontSize="24" color="gold" align="left" />
+    <Button name="btn_close" anchor="top-right" pos="-14,-12" size="86,40" color="#8A392FFF" onClick="GM_Hide">
+      <Text name="label" anchor="stretch" text="关闭" fontSize="15" color="paper" align="center" />
     </Button>
-    <Button name="btn_add_hero" anchor="center" pos="0,74" size="260,58" color="#4D74B8F2" onClick="GM_ShowHeroPicker">
-      <Text name="lbl" anchor="stretch" text="添加武将到背包" fontSize="22" color="#FFFFFFFF" align="center" />
+    <Text name="seed_text" anchor="top-left" pos="18,-66" size="470,28" text="固定 Seed：20260803" fontSize="15" color="paper" align="left" />
+    <Button name="btn_fixed_seed" anchor="top-left" pos="18,-106" size="226,54" color="#4F7658FF" onClick="GM_StartFixedSeed">
+      <Text name="label" anchor="stretch" text="固定 Seed 跳过局前" fontSize="16" color="paper" align="center" />
     </Button>
-    <Button name="btn_spawn_monster" anchor="center" pos="0,-6" size="260,58" color="#9B4D38F2" onClick="GM_ShowMonsterPicker">
-      <Text name="lbl" anchor="stretch" text="生成怪物" fontSize="22" color="#FFFFFFFF" align="center" />
+    <Button name="btn_ready" anchor="top-right" pos="-18,-106" size="226,54" color="seal" onClick="GM_ForceReady">
+      <Text name="label" anchor="stretch" text="强制我方准备" fontSize="16" color="paper" align="center" />
     </Button>
-    <Button name="btn_switch_mode" anchor="center" pos="0,-86" size="260,58" color="#6B539EEA" onClick="GM_SwitchBattleMode">
-      <Text name="lbl" anchor="stretch" text="切换模式" fontSize="22" color="#FFFFFFFF" align="center" />
+    <Button name="btn_tick_short" anchor="top-left" pos="18,-176" size="226,54" color="#706554FF" onClick="GM_AdvanceOneSecond">
+      <Text name="label" anchor="stretch" text="推进 1 秒" fontSize="16" color="paper" align="center" />
     </Button>
+    <Button name="btn_tick_long" anchor="top-right" pos="-18,-176" size="226,54" color="#706554FF" onClick="GM_AdvanceTenSeconds">
+      <Text name="label" anchor="stretch" text="推进 10 秒" fontSize="16" color="paper" align="center" />
+    </Button>
+    <Button name="btn_retreat" anchor="top-left" pos="18,-246" size="470,54" color="#8A392FFF" onClick="GM_RequestRetreat">
+      <Text name="label" anchor="stretch" text="请求我方撤兵" fontSize="16" color="paper" align="center" />
+    </Button>
+    <Button name="btn_snapshot" anchor="top-left" pos="18,-316" size="226,54" color="#4F7658FF" onClick="GM_ExportSnapshot">
+      <Text name="label" anchor="stretch" text="导出 Snapshot" fontSize="15" color="paper" align="center" />
+    </Button>
+    <Button name="btn_events" anchor="top-right" pos="-18,-316" size="226,54" color="#4F7658FF" onClick="GM_ExportEvents">
+      <Text name="label" anchor="stretch" text="导出 Event Trace" fontSize="15" color="paper" align="center" />
+    </Button>
+    <Image name="status_bg" anchor="stretch" margin="18,394,18,18" color="#17130FCC">
+      <Text name="status_text" anchor="stretch" margin="10,8,10,8" text="等待操作" fontSize="13" color="paper" align="top-left" wrap="true" />
+    </Image>
   </Image>
-
-  <Image name="picker_panel" anchor="center" pos="0,0" size="680,930" color="#17131FF2" visible="false">
-    <Text name="picker_title" anchor="stretch-top" pos="0,-10" size="0,42" text="GM 选择" fontSize="24" color="#FFE080FF" align="center" />
-    <Button name="picker_close" anchor="top-right" pos="-12,-10" size="54,36" color="#8C4040FF" onClick="GM_HideAll">
-      <Text name="lbl" anchor="stretch" text="关闭" fontSize="16" color="#FFFFFFFF" align="center" />
-    </Button>
-    <List name="picker_list" anchor="stretch" margin="24,60,24,42" direction="vertical" spacing="10" padding="0,0,0,0" color="#00000000" />
-    <Text name="toast" anchor="bottom" pos="0,7" size="560,28" text="" fontSize="18" color="#9CFFB5FF" align="center" visible="false" />
-  </Image>
-
   <Scripts>
     <Script event="OnLoad" fn="GM_OnLoad" />
   </Scripts>

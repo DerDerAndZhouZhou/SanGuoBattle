@@ -1,4 +1,0 @@
-id	name_cn	theme_color	unlock_condition	start_level_id	final_level_id	chapter_bgm_id	chapter_intro_text	chapter_finish_text	chapter_reward_pool_id	chapter_attribute_modifier	castle_skin	monster_hero_ratio
-int	string	string	json	int	int	int	string	string	int	json	string	float
-				{}						{}		0.1
-章节ID	章节名	主题色	解锁条件JSON	起始关卡ID	终止关卡ID	章节BGM	章节开场文案	章节结束文案	章节奖励池ID	章节属性修饰JSON	城堡皮肤	武将占比

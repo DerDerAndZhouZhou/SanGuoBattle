@@ -14,7 +14,8 @@
     "test:e2e": "node tests/e2e/desktop.e2e.js",
     "build:worker": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-worker.ps1",
     "build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-portable.ps1",
-    "verify:portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-portable.ps1"
+    "verify:portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-portable.ps1",
+    "publish:portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-portable.ps1"
   },
   "engines": {
     "node": ">=22.12.0"

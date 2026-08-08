@@ -14,4 +14,11 @@
   <Color name="ink"      value="#4A3828FF"/>  <!-- 国风墨褐 -->
   <Color name="seal"     value="#A83226FF"/>  <!-- 国风朱砂 -->
   <Color name="gold"     value="#B08A3EFF"/>  <!-- 国风鎏金 -->
+  <Color name="paper_deep" value="#D8C8A8F2"/>
+  <Color name="ink_panel" value="#211B17D9"/>
+  <Color name="shu" value="#4F7658FF"/>
+  <Color name="wei" value="#53677AFF"/>
+  <Color name="wu" value="#8A493FFF"/>
+  <Color name="hero_hp" value="#B5423CFF"/>
+  <Color name="troop_hp" value="#4F7658FF"/>
 </Theme>

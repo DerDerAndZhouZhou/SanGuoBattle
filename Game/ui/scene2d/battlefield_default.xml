@@ -1,21 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  2D 场景编辑器战场布局导出文件。
-  C# 桥接只读取布局并生成世界 CellView；玩法逻辑仍走 Lua + GridMap/BattleBridge。
-
-  centerX/centerY 为当前运行时最终沙盘中心：旧场景中心(0,-1.28) + grid_x/y_offset_cells。
-  后续编辑器可改为导出逐格 <Cell row="" col="" x="" y="" width="" height=""/>。
+  Scene3D 战场不可用时的 2D 兜底布局。
+  仅提供与正式对局一致的 14×5 逻辑网格；建筑由 MatchView 生成真实单位。
 -->
-<Battlefield2D name="battlefield_default" designWidth="1280" designHeight="720">
+<Battlefield2D name="battlefield_default" designWidth="720" designHeight="1280">
   <Grid name="battle_grid"
-        rows="8"
-        cols="10"
-        centerX="2.5575"
-        centerY="-0.60"
-        cellW="1.55"
-        cellH="0.68"
-        perspective="true"
-        topScale="0.82"
-        bottomScale="1.08"
+        rows="14"
+        cols="5"
+        centerX="0"
+        centerY="0"
+        cellW="1.35"
+        cellH="0.857"
+        perspective="false"
+        topScale="1"
+        bottomScale="1"
         z="0"/>
 </Battlefield2D>

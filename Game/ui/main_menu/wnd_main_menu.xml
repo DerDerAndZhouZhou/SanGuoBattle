@@ -1,99 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 主菜单（热更 UI · 迁移自 C# MainMenuTabController + BattleTabController + MainWindowTopBar + 场景 MainWindow）。逻辑 ui/main_menu/wnd_main_menu.lua。
-     5 Tab(shop/hero/battle/castle/dungeon)：4 空占位 + battle 有真内容（资源栏占位 + 侧栏占位 + 双图画卷模式选择器）。
-     TabBar 5 按钮(底部居中·原 RepositionTabBar 运行时位置 720×128@y950)→ MainMenu_OnTab*。布局照搬 UIWindow.scene dump(progress 续41)。
-     注：主菜单是常驻根 UI，由 MainMenuTabController.Start(MIGRATED) 抑制旧 MainWindow 后调 MainMenu_Open 显示本面板。 -->
 <Panel name="wnd_main_menu" anchor="stretch" margin="0,0,0,0">
+  <Image name="background_tint" anchor="stretch" margin="0,0,0,0" sprite="ui/guofeng/paper_bg" preserveAspect="false" color="#FFF8E8F2" />
 
-  <!-- 4 个空占位页（切到时显示空白，同原行为） -->
-  <Panel name="shop_tab" anchor="stretch" margin="0,0,0,0" visible="false" />
-  <Panel name="hero_tab" anchor="stretch" margin="0,0,0,0" visible="false" />
-  <Panel name="castle_tab" anchor="stretch" margin="0,0,0,0" visible="false" />
-  <Panel name="dungeon_tab" anchor="stretch" margin="0,0,0,0" visible="false" />
-
-  <!-- 战斗页（默认显示·唯一有内容的 Tab） -->
-  <Panel name="battle_tab" anchor="stretch" margin="0,0,0,0">
-
-    <Image name="battle_bg" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" color="paper" />
-
-    <!-- 顶部资源栏（占位·原 MainWindowTopBar）：头像+昵称(左35%) + 4 资源(右) -->
-    <Image name="topbar" point="top-center" relativePoint="top-center" widthMode="percent" width="100" heightMode="abs" height="80" color="#B08A3E33">
-      <Image name="avatar" point="middle-left" relativePoint="middle-left" widthMode="abs" width="60" heightMode="abs" height="60" offsetX="14" color="gold" />
-      <Text name="nickname" point="middle-left" relativePoint="middle-left" widthMode="abs" width="220" heightMode="abs" height="30" offsetX="84" text="玩家昵称" fontSize="18" color="ink" align="left" />
-      <Text name="res_gold" point="middle-right" relativePoint="middle-right" widthMode="abs" width="150" heightMode="abs" height="30" offsetX="-620" text="金 12345" fontSize="18" color="gold" align="left" />
-      <Text name="res_diamond" point="middle-right" relativePoint="middle-right" widthMode="abs" width="130" heightMode="abs" height="30" offsetX="-440" text="钻 999" fontSize="18" color="ink" align="left" />
-      <Text name="res_stamina" point="middle-right" relativePoint="middle-right" widthMode="abs" width="130" heightMode="abs" height="30" offsetX="-270" text="体 50/50" fontSize="18" color="ink" align="left" />
-      <Text name="res_ticket" point="middle-right" relativePoint="middle-right" widthMode="abs" width="110" heightMode="abs" height="30" offsetX="-110" text="令 2" fontSize="18" color="seal" align="left" />
+  <Image name="player_summary" anchor="top-center" pos="0,-26" size="650,78" color="#F7EFD9E8">
+    <Image name="player_avatar" anchor="left" pos="12,0" size="48,48" sprite="ui/guofeng/btn_seal" preserveAspect="true" color="#FFFFFFFF">
+      <Text name="mark" anchor="stretch" text="汉" fontSize="24" color="paper" align="center" />
     </Image>
+    <Text name="player_name" anchor="top-left" pos="72,-10" size="240,28" text="三军演武" fontSize="22" color="ink" align="left" />
+    <Text name="player_subtitle" anchor="bottom-left" pos="72,10" size="300,22" text="五回合 · 六将轮战 · PVE" fontSize="12" color="seal" align="left" />
+    <Text name="player_progress" anchor="right" pos="-16,0" size="250,30" text="武将图鉴 15 / 15" fontSize="15" color="ink" align="right" />
+  </Image>
 
-    <!-- 右侧栏旧占位：战斗页 banner 启用后隐藏，避免从画卷右侧穿层。 -->
-    <Button name="btn_gear" point="middle-right" relativePoint="middle-right" widthMode="abs" width="56" heightMode="abs" height="56" offsetX="-10" offsetY="100" color="#8C8C8CFF" visible="false">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="设" fontSize="22" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_signin" point="middle-right" relativePoint="middle-right" widthMode="abs" width="56" heightMode="abs" height="56" offsetX="-10" offsetY="36" color="#FF8C3DFF" visible="false">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="签" fontSize="22" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_trophy" point="middle-right" relativePoint="middle-right" widthMode="abs" width="56" heightMode="abs" height="56" offsetX="-10" offsetY="-28" color="#FFD700FF" visible="false">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="杯" fontSize="22" color="#FFFFFFFF" align="center" />
-    </Button>
-
-    <Text name="battle_title" point="top-center" relativePoint="top-center" widthMode="abs" width="360" heightMode="abs" height="52" offsetY="-104" text="演 武 场" fontSize="32" color="ink" align="center" />
-
-    <!-- 双图画卷 banner：模式文案与 banner 资源键均由 GameConfig 注入。 -->
-    <Image name="mode_selector" point="center" relativePoint="center" widthMode="abs" width="640" heightMode="abs" height="500" offsetY="110" color="#00000000">
-      <Image name="scroll_top" point="top-center" relativePoint="top-center" widthMode="abs" width="520" heightMode="abs" height="24" offsetY="-20" color="ink">
-        <Image name="scroll_top_inlay" point="center" relativePoint="center" widthMode="abs" width="470" heightMode="abs" height="8" color="gold" />
+  <Panel name="battle_tab" anchor="stretch" margin="0,110,0,138">
+    <Image name="mode_banner" anchor="top-center" pos="0,-12" size="640,690" sprite="ui/guofeng/banner_core" preserveAspect="false" color="#FFFFFFFF">
+      <Image name="battle_title_bg" anchor="top-center" pos="0,-24" size="500,50" color="#211B17D9">
+        <Text name="battle_title" anchor="stretch" text="演 武 沙 场" fontSize="24" color="paper" align="center" />
       </Image>
-      <Image name="mode_banner" point="center" relativePoint="center" widthMode="abs" width="500" heightMode="abs" height="350" offsetY="20" sprite="ui/guofeng/banner_core" preserveAspect="true" color="#FFFFFFFF">
-        <Text name="mode_ordinal" point="top-center" relativePoint="top-center" widthMode="abs" width="420" heightMode="abs" height="34" offsetY="-34" text="" fontSize="17" color="ink" align="center" />
-        <Text name="mode_title" point="center" relativePoint="center" widthMode="abs" width="440" heightMode="abs" height="70" offsetY="45" text="" fontSize="42" color="ink" align="center" />
-        <Text name="mode_subtitle" point="center" relativePoint="center" widthMode="abs" width="430" heightMode="abs" height="42" offsetY="-16" text="" fontSize="17" color="ink" align="center" />
-        <Image name="mode_chip_1" point="bottom-center" relativePoint="bottom-center" widthMode="abs" width="132" heightMode="abs" height="38" offsetX="-144" offsetY="30" color="ink">
-          <Text name="mode_chip_1_label" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="" fontSize="15" color="paper" align="center" />
-        </Image>
-        <Image name="mode_chip_2" point="bottom-center" relativePoint="bottom-center" widthMode="abs" width="132" heightMode="abs" height="38" offsetY="30" color="ink">
-          <Text name="mode_chip_2_label" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="" fontSize="15" color="paper" align="center" />
-        </Image>
-        <Image name="mode_chip_3" point="bottom-center" relativePoint="bottom-center" widthMode="abs" width="132" heightMode="abs" height="38" offsetX="144" offsetY="30" color="ink">
-          <Text name="mode_chip_3_label" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="" fontSize="15" color="paper" align="center" />
-        </Image>
+      <Image name="banner_copy_bg" anchor="bottom-center" pos="0,24" size="520,112" color="#211B17C8">
+        <Text name="mode_title" anchor="top-center" pos="0,-10" size="488,36" text="六将成军 · 五轮定胜" fontSize="24" color="paper" align="center" />
+        <Text name="mode_subtitle" anchor="top-center" pos="0,-50" size="488,26" text="局前 30 秒 · 单局最多 6 分钟" fontSize="14" color="#E3B36DFF" align="center" />
+        <Text name="mode_chips" anchor="bottom-center" pos="0,8" size="488,24" text="抽六替二　六将镶卡　三将出战" fontSize="12" color="paper" align="center" />
       </Image>
-      <Image name="scroll_bottom" point="bottom-center" relativePoint="bottom-center" widthMode="abs" width="520" heightMode="abs" height="24" offsetY="48" color="ink">
-        <Image name="scroll_bottom_inlay" point="center" relativePoint="center" widthMode="abs" width="470" heightMode="abs" height="8" color="gold" />
-      </Image>
-      <Button name="btn_prev_mode" point="middle-left" relativePoint="middle-left" widthMode="abs" width="58" heightMode="abs" height="84" offsetX="4" offsetY="20" sprite="ui/guofeng/btn_jade" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="MainMenu_OnPrevMode">
-        <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="&lt;" fontSize="40" color="paper" align="center" />
-      </Button>
-      <Button name="btn_next_mode" point="middle-right" relativePoint="middle-right" widthMode="abs" width="58" heightMode="abs" height="84" offsetX="-4" offsetY="20" sprite="ui/guofeng/btn_jade" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="MainMenu_OnNextMode">
-        <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="&gt;" fontSize="40" color="paper" align="center" />
-      </Button>
-      <Text name="mode_page" point="bottom-center" relativePoint="bottom-center" widthMode="abs" width="180" heightMode="abs" height="30" offsetY="8" text="0 / 0" fontSize="16" color="seal" align="center" />
     </Image>
-
-    <!-- 出征按当前画卷 level_id 进入局前流程。 -->
-    <Button name="btn_start" point="center" relativePoint="center" widthMode="abs" width="300" heightMode="abs" height="88" offsetY="-250" sprite="ui/guofeng/btn_seal" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="MainMenu_OnStartBattle">
-      <Text name="lbl" point="top-center" relativePoint="top-center" widthMode="percent" width="100" heightMode="abs" height="50" offsetY="-6" text="&lt;b&gt;出 征&lt;/b&gt;" fontSize="31" color="paper" align="center" />
-      <Text name="hint" point="bottom-center" relativePoint="bottom-center" widthMode="percent" width="100" heightMode="abs" height="28" offsetY="5" text="按当前模式开始战斗" fontSize="13" color="paper" align="center" />
+    <Button name="btn_start" anchor="bottom-center" pos="0,58" size="380,78" sprite="ui/guofeng/btn_seal" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="MainMenu_OnStartBattle">
+      <Text name="label" anchor="stretch" margin="8,0,8,0" text="开 始 战 斗" fontSize="27" color="paper" align="center" />
     </Button>
-
+    <Text name="battle_hint" anchor="bottom-center" pos="0,22" size="560,24" text="抽取六将，可用图鉴替换两名；进入战场后每回合三将出战。" fontSize="12" color="ink" align="center" />
   </Panel>
 
-  <!-- 底部 Tab 切换条（5 按钮·原 RepositionTabBar 运行时位置） -->
-  <Image name="tabbar" point="bottom-center" relativePoint="bottom-center" widthMode="abs" width="720" heightMode="abs" height="128" offsetY="80" sprite="ui/guofeng/paper_bg" imageType="tiled" color="#FFFFFFE8">
-    <Button name="tab_shop" point="middle-left" relativePoint="middle-left" widthMode="abs" width="144" heightMode="percent" height="100" offsetX="288" color="paper" onClick="MainMenu_OnTabShop">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="市集" fontSize="22" color="ink" align="center" />
+  <Panel name="hero_tab" anchor="stretch" margin="0,110,0,138" visible="false">
+    <Image name="hero_header" anchor="top-center" pos="0,-8" size="650,64" color="#F7EFD9F2">
+      <Text name="hero_title" anchor="left" pos="18,0" size="300,40" text="武 将 图 鉴" fontSize="28" color="ink" align="left" />
+      <Text name="hero_header_hint" anchor="right" pos="-18,0" size="260,30" text="点击卡片查看完整信息" fontSize="13" color="seal" align="right" />
+    </Image>
+    <Image name="hero_detail" anchor="top-center" pos="0,-84" size="630,250" color="#F7EFD9F2">
+      <Image name="hero_detail_portrait" anchor="left" pos="12,0" size="172,226" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_detail_name" anchor="top-left" pos="204,-20" size="390,34" text="选择武将查看详情" fontSize="24" color="seal" align="left" />
+      <Text name="hero_detail_stats" anchor="stretch" margin="204,64,18,18" text="开发模式已解锁全部 15 名武将" fontSize="15" color="ink" align="top-left" wrap="true" />
+    </Image>
+    <List name="hero_grid_list" anchor="stretch" margin="44,350,44,10" direction="vertical" spacing="8" padding="0,0,0,0" color="#00000000" />
+  </Panel>
+
+  <Text name="error_text" anchor="bottom-center" pos="0,138" size="640,44" text="" fontSize="15" color="seal" align="center" />
+
+  <Image name="tabbar" anchor="bottom-center" pos="0,18" size="680,76" color="#F7EFD9F2">
+    <Button name="tab_battle" anchor="left" pos="6,0" size="330,64" color="seal" onClick="MainMenu_OnTabBattle">
+      <Text name="label" anchor="stretch" text="战 斗" fontSize="23" color="paper" align="center" />
     </Button>
-    <Button name="tab_hero" point="middle-left" relativePoint="middle-left" widthMode="abs" width="144" heightMode="percent" height="100" offsetX="144" color="paper" onClick="MainMenu_OnTabHero">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="行囊" fontSize="22" color="ink" align="center" />
-    </Button>
-    <Button name="tab_battle" point="middle-left" relativePoint="middle-left" widthMode="abs" width="144" heightMode="percent" height="100" offsetX="0" color="seal" onClick="MainMenu_OnTabBattle">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="出战" fontSize="22" color="paper" align="center" />
-    </Button>
-    <Button name="tab_castle" point="middle-left" relativePoint="middle-left" widthMode="abs" width="144" heightMode="percent" height="100" offsetX="576" color="paper" onClick="MainMenu_OnTabCastle">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="营帐" fontSize="22" color="ink" align="center" />
-    </Button>
-    <Button name="tab_dungeon" point="middle-left" relativePoint="middle-left" widthMode="abs" width="144" heightMode="percent" height="100" offsetX="432" color="paper" onClick="MainMenu_OnTabDungeon">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="军务" fontSize="22" color="ink" align="center" />
+    <Button name="tab_hero" anchor="right" pos="-6,0" size="330,64" color="paper" onClick="MainMenu_OnTabHero">
+      <Text name="label" anchor="stretch" text="图 鉴" fontSize="23" color="ink" align="center" />
     </Button>
   </Image>
 

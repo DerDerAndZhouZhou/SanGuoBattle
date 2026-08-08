@@ -1,121 +1,217 @@
--- pathfind.lua — 网格寻路（R2 玩家移动切片，2026-06-11）
--- 设计：structure-redesign 块2.2 — 拖到目标格自动算路径，L 形/曼哈顿优先（例 (1,1)→(2,5)
---   走 (1,1)…(1,5)→(2,5)），自动绕过己方单位；L 形两向都堵 → BFS 最短路兜底；都不通 → nil。
--- 技术：tech-research 块2.2 — 整数 cellId（(r-1)*cols+c）+ 模块级定长数组复用，禁字符串 key
---   （每次寻路 ~80 次 string 分配的隐藏 GC）。8×10=80 格，BFS 上限极小。
--- 约定：仅 1×1 单位（块2.4-(2) 角色/器械占 1 格；建筑不可移动不走寻路）。
--- 命名：CLAUDE.md §6 — 全局 Path_*；状态用幂等 table。
-
-Path_State = Path_State or {
-    -- BFS 复用数组（按 rows*cols 容量懒扩；元素按本次寻路逐格覆盖，用 visit 代标记免清零）
-    queue   = {},   -- BFS 队列（cellId）
-    parent  = {},   -- cellId → 父 cellId（0=起点）
-    visited = {},   -- cellId → 本次寻路代号（==Path_State.stamp 才算访问过，免逐格清零）
-    stamp   = 0,
-}
-
--- blocked_fn(r, c) → true=不可通行。出界判定在内部做，blocked_fn 只管占用。
-local function _cell_free(r, c, rows, cols, blocked_fn)
-    if r < 1 or r > rows or c < 1 or c > cols then return false end
-    return not blocked_fn(r, c)
+local function path_is_integer(value)
+    return type(value) == "number" and value == math.floor(value)
 end
 
--- 尝试 L 形路径：先走 leg1 再走 leg2（不含起点格的通行检查——起点是自己）。
--- horiz_first=true: (sr,sc)→(sr,tc)→(tr,tc)；false: (sr,sc)→(tr,sc)→(tr,tc)
--- 返回 path 数组 {{r,c},...}（含起点与终点）或 nil。
-local function _try_L(sr, sc, tr, tc, rows, cols, blocked_fn, horiz_first)
-    local path = { { r = sr, c = sc } }
-    local r, c = sr, sc
-    local function step_to(dr, dc, er, ec)
-        while r ~= er or c ~= ec do
-            r = r + dr; c = c + dc
-            if not _cell_free(r, c, rows, cols, blocked_fn) then return false end
-            path[#path + 1] = { r = r, c = c }
+local function path_cell_free(
+        row, col, rows, cols, blocked_fn)
+    if row < 1 or row > rows
+            or col < 1 or col > cols then
+        return false
+    end
+    return blocked_fn == nil
+        or blocked_fn(row, col) ~= true
+end
+
+local function path_try_axis_order(
+        rows, cols, start_row, start_col,
+        target_row, target_col, blocked_fn, horizontal_first)
+    local result = {
+        { r = start_row, c = start_col },
+    }
+    local row = start_row
+    local col = start_col
+    local function step_to(
+            row_delta, col_delta, end_row, end_col)
+        while row ~= end_row or col ~= end_col do
+            row = row + row_delta
+            col = col + col_delta
+            if not path_cell_free(
+                    row, col, rows, cols, blocked_fn) then
+                return false
+            end
+            result[#result + 1] = {
+                r = row,
+                c = col,
+            }
         end
         return true
     end
-    if horiz_first then
-        if not step_to(0, (tc > sc) and 1 or -1, sr, tc) then return nil end
-        if not step_to((tr > sr) and 1 or -1, 0, tr, tc) then return nil end
+
+    local row_delta = target_row > start_row and 1 or -1
+    local col_delta = target_col > start_col and 1 or -1
+    if horizontal_first then
+        if col ~= target_col
+                and not step_to(
+                    0, col_delta, row, target_col) then
+            return nil
+        end
+        if row ~= target_row
+                and not step_to(
+                    row_delta, 0, target_row, col) then
+            return nil
+        end
     else
-        if not step_to((tr > sr) and 1 or -1, 0, tr, sc) then return nil end
-        if not step_to(0, (tc > sc) and 1 or -1, tr, tc) then return nil end
+        if row ~= target_row
+                and not step_to(
+                    row_delta, 0, target_row, col) then
+            return nil
+        end
+        if col ~= target_col
+                and not step_to(
+                    0, col_delta, row, target_col) then
+            return nil
+        end
     end
-    return path
+    return result
 end
 
--- BFS 最短路（4 邻接）。返回 path 数组或 nil。
-local function _bfs(sr, sc, tr, tc, rows, cols, blocked_fn)
-    local S = Path_State
-    S.stamp = S.stamp + 1
-    local stamp = S.stamp
-    local queue, parent, visited = S.queue, S.parent, S.visited
+local function path_cell_id(row, col, cols)
+    return (row - 1) * cols + col
+end
 
-    local function cid(r, c) return (r - 1) * cols + c end
-    local sid, tid = cid(sr, sc), cid(tr, tc)
+local function path_bfs(
+        rows, cols, start_row, start_col,
+        target_row, target_col, blocked_fn)
+    local queue = {}
+    local parent = {}
+    local visited = {}
+    local start_id = path_cell_id(
+        start_row, start_col, cols)
+    local target_id = path_cell_id(
+        target_row, target_col, cols)
+    local head = 1
+    local tail = 1
+    queue[1] = start_id
+    visited[start_id] = true
+    parent[start_id] = 0
 
-    local head, tail = 1, 1
-    queue[1] = sid
-    visited[sid] = stamp
-    parent[sid] = 0
-
-    -- 邻接偏移（行优先水平展开 → 倾向 L 形观感）
+    local offsets = {
+        { 0, 1 },
+        { 0, -1 },
+        { 1, 0 },
+        { -1, 0 },
+    }
     while head <= tail do
-        local cur = queue[head]; head = head + 1
-        if cur == tid then break end
-        local cr = math.floor((cur - 1) / cols) + 1
-        local cc = cur - (cr - 1) * cols
-        -- 右/左/下/上
-        local function try_push(nr, nc)
-            if _cell_free(nr, nc, rows, cols, blocked_fn) then
-                local nid = cid(nr, nc)
-                if visited[nid] ~= stamp then
-                    visited[nid] = stamp
-                    parent[nid] = cur
+        local cell_id = queue[head]
+        head = head + 1
+        if cell_id == target_id then
+            break
+        end
+        local row = math.floor(
+            (cell_id - 1) / cols) + 1
+        local col = cell_id - (row - 1) * cols
+        for offset_index = 1, #offsets do
+            local offset = offsets[offset_index]
+            local next_row = row + offset[1]
+            local next_col = col + offset[2]
+            if path_cell_free(
+                    next_row,
+                    next_col,
+                    rows,
+                    cols,
+                    blocked_fn) then
+                local next_id = path_cell_id(
+                    next_row, next_col, cols)
+                if not visited[next_id] then
+                    visited[next_id] = true
+                    parent[next_id] = cell_id
                     tail = tail + 1
-                    queue[tail] = nid
+                    queue[tail] = next_id
                 end
             end
         end
-        try_push(cr, cc + 1); try_push(cr, cc - 1)
-        try_push(cr + 1, cc); try_push(cr - 1, cc)
+    end
+    if not visited[target_id] then
+        return nil
     end
 
-    if visited[tid] ~= stamp then return nil end
-    -- 回溯（倒序收集再翻转）
-    local rev = {}
-    local cur = tid
-    while cur ~= 0 do
-        rev[#rev + 1] = cur
-        cur = parent[cur]
+    local reverse = {}
+    local cursor = target_id
+    while cursor ~= 0 do
+        reverse[#reverse + 1] = cursor
+        cursor = parent[cursor]
     end
-    local path = {}
-    for i = #rev, 1, -1 do
-        local id = rev[i]
-        local r = math.floor((id - 1) / cols) + 1
-        path[#path + 1] = { r = r, c = id - (r - 1) * cols }
+    local result = {}
+    for index = #reverse, 1, -1 do
+        local cell_id = reverse[index]
+        local row = math.floor(
+            (cell_id - 1) / cols) + 1
+        result[#result + 1] = {
+            r = row,
+            c = cell_id - (row - 1) * cols,
+        }
     end
-    return path
+    return result
 end
 
--- 入口：(sr,sc)→(tr,tc) 寻路。blocked_fn(r,c)→true=占用（调用方负责排除自己/目标语义）。
--- 返回 path = {{r=..,c=..}, ...}（含起终点；起终点相同时返回单元素数组）或 nil（不可达）。
-function Path_Find(sr, sc, tr, tc, blocked_fn)
-    -- GridState 未初始化时 rows/cols=0（Lua 0 truthy，`or` 兜底失效）→ 显式 <=0 兜底 8×10（审查 G）
-    local rows = (GridState_State and GridState_State.rows) or 0
-    local cols = (GridState_State and GridState_State.cols) or 0
-    if rows <= 0 then rows = 8 end
-    if cols <= 0 then cols = 10 end
-    if sr == tr and sc == tc then return { { r = sr, c = sc } } end
-    if not _cell_free(tr, tc, rows, cols, blocked_fn) then return nil end
-    -- L 形优先（块2.2 示例 = 横向优先）
-    local p = _try_L(sr, sc, tr, tc, rows, cols, blocked_fn, true)
-    if p ~= nil then return p end
-    p = _try_L(sr, sc, tr, tc, rows, cols, blocked_fn, false)
-    if p ~= nil then return p end
-    -- 兜底 BFS 最短路
-    return _bfs(sr, sc, tr, tc, rows, cols, blocked_fn)
+-- Pure board contract. The caller owns dimensions and occupancy.
+-- The returned path includes both the start and target cells.
+function Path_Find(
+        rows, cols, start_row, start_col,
+        target_row, target_col, blocked_fn)
+    if not path_is_integer(rows)
+            or not path_is_integer(cols)
+            or not path_is_integer(start_row)
+            or not path_is_integer(start_col)
+            or not path_is_integer(target_row)
+            or not path_is_integer(target_col)
+            or rows <= 0
+            or cols <= 0 then
+        return nil
+    end
+    if not path_cell_free(
+            start_row,
+            start_col,
+            rows,
+            cols,
+            function() return false end)
+            or not path_cell_free(
+                target_row,
+                target_col,
+                rows,
+                cols,
+                blocked_fn) then
+        return nil
+    end
+    if start_row == target_row
+            and start_col == target_col then
+        return {
+            { r = start_row, c = start_col },
+        }
+    end
+
+    local result = path_try_axis_order(
+        rows,
+        cols,
+        start_row,
+        start_col,
+        target_row,
+        target_col,
+        blocked_fn,
+        true)
+    if result ~= nil then
+        return result
+    end
+    result = path_try_axis_order(
+        rows,
+        cols,
+        start_row,
+        start_col,
+        target_row,
+        target_col,
+        blocked_fn,
+        false)
+    if result ~= nil then
+        return result
+    end
+    return path_bfs(
+        rows,
+        cols,
+        start_row,
+        start_col,
+        target_row,
+        target_col,
+        blocked_fn)
 end
 
-print("[pathfind] loaded")
-
+print("[pathfind] pure explicit-board pathfinding loaded")

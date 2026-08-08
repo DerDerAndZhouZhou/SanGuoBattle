@@ -1,105 +1,87 @@
 $ErrorActionPreference = 'Stop'
 
+. (Join-Path $PSScriptRoot 'release-layout.ps1')
+$layout = Get-FrameTunerReleaseLayout
+$root = $layout.ToolRoot
+$stageRoot = New-FrameTunerTempRoot -Purpose 'stage'
+$buildSucceeded = $false
+$locationPushed = $false
+
 function Invoke-Checked {
   param(
     [Parameter(Mandatory = $true)][string]$FilePath,
     [Parameter(Mandatory = $true)][string[]]$Arguments
   )
+
   & $FilePath @Arguments
   if ($LASTEXITCODE -ne 0) {
     throw "$FilePath failed with exit code $LASTEXITCODE"
   }
 }
 
-$root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$rootPrefix = $root.TrimEnd(
-  [System.IO.Path]::DirectorySeparatorChar,
-  [System.IO.Path]::AltDirectorySeparatorChar
-) + [System.IO.Path]::DirectorySeparatorChar
+function Resolve-StagePath {
+  param([Parameter(Mandatory = $true)][string]$RelativePath)
 
-function Resolve-ExactOutputPath {
-  param(
-    [Parameter(Mandatory = $true)][string]$RelativePath
+  $candidate = [System.IO.Path]::GetFullPath(
+    (Join-Path $stageRoot $RelativePath)
   )
-  $candidate = [System.IO.Path]::GetFullPath((Join-Path $root $RelativePath))
-  if (-not $candidate.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "output path escaped frame-tuner root: $RelativePath"
-  }
-  $candidate
+  Assert-FrameTunerPathWithin `
+    -RootPath $stageRoot `
+    -PathValue $candidate `
+    -Label 'stage output'
 }
 
-function Assert-NoReparsePathComponents {
+function Remove-StageDirectory {
   param(
-    [Parameter(Mandatory = $true)][string]$RootPath,
-    [Parameter(Mandatory = $true)][string]$RelativePath
+    [Parameter(Mandatory = $true)][string]$DirectoryPath,
+    [Parameter(Mandatory = $true)][string]$ExpectedLeaf
   )
 
-  $rootFull = [System.IO.Path]::GetFullPath($RootPath).TrimEnd(
-    [System.IO.Path]::DirectorySeparatorChar,
-    [System.IO.Path]::AltDirectorySeparatorChar
-  )
-  $expectedPrefix = $rootFull + [System.IO.Path]::DirectorySeparatorChar
-  $targetFull = [System.IO.Path]::GetFullPath((Join-Path $rootFull $RelativePath))
-  if (-not $targetFull.StartsWith($expectedPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "output path escaped frame-tuner root: $RelativePath"
+  $full = Assert-FrameTunerPathWithin `
+    -RootPath $stageRoot `
+    -PathValue $DirectoryPath `
+    -Label 'stage cleanup path'
+  if ((Split-Path -Leaf $full) -cne $ExpectedLeaf) {
+    throw "stage cleanup leaf is not exact: $full"
   }
-
-  $components = @($rootFull)
-  $current = $rootFull
-  foreach ($segment in ($RelativePath -split '[\\/]')) {
-    if ([string]::IsNullOrWhiteSpace($segment)) {
-      continue
-    }
-    $current = [System.IO.Path]::GetFullPath((Join-Path $current $segment))
-    $components += $current
-  }
-  if (-not $current.Equals($targetFull, [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "output component walk did not end at exact target: $RelativePath"
-  }
-
-  foreach ($component in $components) {
-    if (-not (Test-Path -LiteralPath $component)) {
-      continue
-    }
-    $item = Get-Item -LiteralPath $component -Force
-    if (-not $item.PSIsContainer) {
-      throw "output path component must be a directory: $component"
-    }
-    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-      throw "output path component must not be a reparse point: $component"
-    }
-  }
-}
-
-function Remove-ExactOutputDirectory {
-  param(
-    [Parameter(Mandatory = $true)][string]$RelativePath
-  )
-  Assert-NoReparsePathComponents -RootPath $root -RelativePath $RelativePath
-  $expected = Resolve-ExactOutputPath $RelativePath
-  if (-not (Test-Path -LiteralPath $expected)) {
+  Assert-FrameTunerNoReparseComponents `
+    -RootPath $stageRoot `
+    -PathValue $full `
+    -Label 'stage cleanup path'
+  if (-not (Test-Path -LiteralPath $full)) {
     return
   }
-  $item = Get-Item -LiteralPath $expected -Force
-  $resolved = [System.IO.Path]::GetFullPath($item.FullName)
-  if (-not $resolved.Equals($expected, [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "output path did not resolve to exact target: $RelativePath"
+  $item = Get-Item -LiteralPath $full -Force
+  if (-not $item.PSIsContainer) {
+    throw "stage cleanup target must be a directory: $full"
   }
-  if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-    throw "output target must not be a reparse point: $RelativePath"
+  $nestedReparsePoints = @(
+    Get-ChildItem -LiteralPath $full -Recurse -Force |
+      Where-Object {
+        ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0
+      }
+  )
+  if ($nestedReparsePoints.Count -ne 0) {
+    throw "stage cleanup target contains a reparse point: $(
+      $nestedReparsePoints[0].FullName
+    )"
   }
-  Remove-Item -LiteralPath $resolved -Recurse -Force
+  Remove-Item -LiteralPath $full -Recurse -Force
 }
 
-Assert-NoReparsePathComponents -RootPath $root -RelativePath 'dist'
-
+$packagerOutput = Resolve-StagePath 'FrameTuner-win32-x64'
+$portableRoot = Resolve-StagePath 'FrameTuner-win-x64'
+$verificationRoot = Resolve-StagePath 'verification'
+$manifestPath = Resolve-StagePath 'release-manifest.json'
+$workerBuildRoot = Resolve-StagePath 'worker-build'
 $savedDontWriteBytecode = [Environment]::GetEnvironmentVariable(
   'PYTHONDONTWRITEBYTECODE',
   [EnvironmentVariableTarget]::Process
 )
 
-Push-Location $root
 try {
+  Push-Location $root
+  $locationPushed = $true
   [Environment]::SetEnvironmentVariable(
     'PYTHONDONTWRITEBYTECODE',
     '1',
@@ -111,9 +93,16 @@ try {
   Invoke-Checked 'npm' @('test')
   Invoke-Checked 'npm' @('run', 'test:worker')
   Invoke-Checked 'npm' @('run', 'test:e2e')
-  Invoke-Checked 'npm' @('run', 'build:worker')
+  Invoke-Checked 'powershell' @(
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    'scripts/build-worker.ps1',
+    '-BuildRoot',
+    $workerBuildRoot
+  )
 
-  Remove-ExactOutputDirectory 'dist'
   Invoke-Checked 'npx' @(
     '--no-install',
     'electron-packager',
@@ -121,11 +110,11 @@ try {
     'FrameTuner',
     '--platform=win32',
     '--arch=x64',
-    '--out=dist',
+    "--out=$stageRoot",
     '--overwrite',
     '--prune=true',
     '--asar',
-    '--ignore=^/dist($|/)',
+    '--ignore=^/dist[^/]*($|/)',
     '--ignore=^/build($|/)',
     '--ignore=^/worker($|/)',
     '--ignore=(^|/)(test|tests|__tests__|spec|specs)($|/)',
@@ -134,28 +123,19 @@ try {
     '--ignore=^/\.git($|/)'
   )
 
-  Assert-NoReparsePathComponents `
-    -RootPath $root `
-    -RelativePath 'dist\FrameTuner-win32-x64'
-  Assert-NoReparsePathComponents `
-    -RootPath $root `
-    -RelativePath 'dist\FrameTuner-win-x64'
-
-  $packagerOutput = Resolve-ExactOutputPath 'dist\FrameTuner-win32-x64'
-  $portableRoot = Resolve-ExactOutputPath 'dist\FrameTuner-win-x64'
+  Assert-FrameTunerNoReparseComponents `
+    -RootPath $stageRoot `
+    -PathValue $packagerOutput `
+    -Label 'packager output'
   if (-not (Test-Path -LiteralPath $packagerOutput -PathType Container)) {
-    throw 'electron-packager did not produce dist/FrameTuner-win32-x64'
+    throw 'electron-packager did not produce FrameTuner-win32-x64'
   }
   if (Test-Path -LiteralPath $portableRoot) {
     throw 'portable rename target already exists'
   }
-  $packagerItem = Get-Item -LiteralPath $packagerOutput -Force
-  if (($packagerItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-    throw 'packager output must not be a reparse point'
-  }
   [System.IO.Directory]::Move($packagerOutput, $portableRoot)
 
-  $builtWorker = Resolve-ExactOutputPath 'build\worker\dist\FrameTunerWorker.exe'
+  $builtWorker = Join-Path $workerBuildRoot 'dist\FrameTunerWorker.exe'
   if (-not (Test-Path -LiteralPath $builtWorker -PathType Leaf)) {
     throw 'built worker executable is missing'
   }
@@ -163,12 +143,15 @@ try {
   if (Test-Path -LiteralPath $portableWorkerDirectory) {
     throw 'portable worker directory unexpectedly exists before copy'
   }
-  New-Item -ItemType Directory -Path $portableWorkerDirectory | Out-Null
+  [void][System.IO.Directory]::CreateDirectory($portableWorkerDirectory)
   $portableWorker = Join-Path $portableWorkerDirectory 'FrameTunerWorker.exe'
   Copy-Item -LiteralPath $builtWorker -Destination $portableWorker
   if (Test-Path -LiteralPath (Join-Path $portableRoot 'FrameTunerWorker.exe')) {
     throw 'worker executable must only exist in the portable worker directory'
   }
+  Remove-StageDirectory `
+    -DirectoryPath $workerBuildRoot `
+    -ExpectedLeaf 'worker-build'
 
   $portableExe = Join-Path $portableRoot 'FrameTuner.exe'
   if (-not (Test-Path -LiteralPath $portableExe -PathType Leaf)) {
@@ -180,13 +163,63 @@ try {
     '-ExecutionPolicy',
     'Bypass',
     '-File',
-    'scripts/verify-portable.ps1'
+    'scripts/verify-portable.ps1',
+    '-PackageRoot',
+    $portableRoot,
+    '-EvidenceRoot',
+    $verificationRoot,
+    '-StagedCandidate'
   )
+
+  $portableFiles = @(
+    Get-ChildItem -LiteralPath $portableRoot -Recurse -File -Force
+  )
+  $portableBytes = [long](
+    ($portableFiles | Measure-Object -Property Length -Sum).Sum
+  )
+  $manifest = [ordered]@{
+    format = 'HeroDefenseFrameTunerPortableRelease'
+    version = 1
+    created_at = [DateTime]::UtcNow.ToString('o')
+    package_root = $portableRoot
+    file_count = $portableFiles.Count
+    total_bytes = $portableBytes
+    exe_sha256 = (
+      Get-FileHash -LiteralPath $portableExe -Algorithm SHA256
+    ).Hash
+    asar_sha256 = (
+      Get-FileHash `
+        -LiteralPath (Join-Path $portableRoot 'resources\app.asar') `
+        -Algorithm SHA256
+    ).Hash
+    worker_sha256 = (
+      Get-FileHash -LiteralPath $portableWorker -Algorithm SHA256
+    ).Hash
+    verification = Join-Path $verificationRoot 'normal-start.json'
+  }
+  [System.IO.File]::WriteAllText(
+    $manifestPath,
+    ($manifest | ConvertTo-Json -Depth 4) + [Environment]::NewLine,
+    [System.Text.UTF8Encoding]::new($false)
+  )
+  Write-Host "STAGED_PACKAGE_ROOT=$portableRoot"
+  Write-Host "STAGED_RELEASE_MANIFEST=$manifestPath"
+  Write-Host "STAGED_FILE_COUNT=$($manifest.file_count)"
+  Write-Host "STAGED_TOTAL_BYTES=$($manifest.total_bytes)"
+  Write-Host "STAGED_EXE_SHA256=$($manifest.exe_sha256)"
+  Write-Host "STAGED_ASAR_SHA256=$($manifest.asar_sha256)"
+  Write-Host "STAGED_WORKER_SHA256=$($manifest.worker_sha256)"
+  $buildSucceeded = $true
 } finally {
   [Environment]::SetEnvironmentVariable(
     'PYTHONDONTWRITEBYTECODE',
     $savedDontWriteBytecode,
     [EnvironmentVariableTarget]::Process
   )
-  Pop-Location
+  if ($locationPushed) {
+    Pop-Location
+  }
+  if (-not $buildSucceeded -and (Test-Path -LiteralPath $stageRoot)) {
+    Remove-FrameTunerOwnedTempRoot -PathValue $stageRoot
+  }
 }

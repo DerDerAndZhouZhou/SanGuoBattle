@@ -1,4 +1,0 @@
-drop_table_id	gold_min	gold_max	gold_avg	loot_pool_json	xp_drop_min	xp_drop_max
-int	int	int	int	json	int	int
-				[]		
-掉落表ID	金币下限	金币上限	金币均值	掉落池JSON	经验下限	经验上限

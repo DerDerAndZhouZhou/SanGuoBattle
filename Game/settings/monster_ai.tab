@@ -1,4 +1,0 @@
-ai_id	name	behavior	speed_modifier	pathfinding_tag	description
-int	string	string	float	string	string
-
-AI编号	AI名	行为标识	速度修饰	寻路标签	说明

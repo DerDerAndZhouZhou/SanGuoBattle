@@ -1,21 +1,12 @@
 id	name	clip_key	volume	pitch_min	pitch_max
 string	string	string	float	float	float
-
+			1.0	1.0	1.0
 音效ID	音效名	音频资源键	音量	俯仰下限	俯仰上限
-default	default	audio/sfx/default.wav	1.0	1.0	1.0
-bgm_battle_prep	古琴备战	audio/bgm/guqin_prep_30s	0.6	1.0	1.0
-bgm_battle_combat	战鼓战斗	audio/bgm/wargun_combat_60s	0.65	1.0	1.0
-bgm_battle_boss	编钟Boss	audio/bgm/bianzhong_boss	0.7	1.0	1.0
-sfx_drag_pickup	兵器出鞘	audio/sfx/sword_unsheath	0.5	0.95	1.05
-sfx_synth_success	编钟合成	audio/sfx/bianzhong_dong	0.7	0.95	1.05
-sfx_levelup	鼓点升级	audio/sfx/drum_double	0.6	0.95	1.05
-sfx_atk_phys	刀剑挥砍	audio/sfx/blade_swing	0.55	0.92	1.08
-sfx_atk_magic	古风灵气音	audio/sfx/qigong	0.6	0.92	1.08
-sfx_enemy_die	兵器掉地	audio/sfx/weapon_drop	0.55	0.92	1.08
-sfx_camp_hit	闷鼓营地受击	audio/sfx/wood_smash	0.7	1.0	1.0
-sfx_wave_start	号角大军压境	audio/sfx/horn_battle	0.75	0.98	1.02
-sfx_victory	凯歌胜利	audio/sfx/triumph_horn	0.85	1.0	1.0
-sfx_failed	残破鼓失败	audio/sfx/broken_drum	0.8	1.0	1.0
-sfx_boss_warning	Boss 战鼓	audio/sfx/boss_drum	0.9	0.98	1.02
-bgm_battle_ch1	章1对局BGM	audio/bgm/wargun_combat_60s	0.65	1.0	1.0
-bgm_battle_boss_zhangjiao	章1张角BGM	audio/bgm/bianzhong_boss	0.7	1.0	1.0
+default	默认音效	audio/sfx/default.wav	1.0	1.0	1.0
+bgm_battle_prep	备战古琴	audio/bgm/guqin_prep_30s	0.6	1.0	1.0
+bgm_battle_combat	战斗战鼓	audio/bgm/wargun_combat_60s	0.65	1.0	1.0
+sfx_atk_phys	兵刃攻击	audio/sfx/blade_swing	0.55	0.92	1.08
+sfx_atk_magic	谋略攻击	audio/sfx/qigong	0.6	0.92	1.08
+sfx_camp_hit	建筑受击	audio/sfx/wood_smash	0.7	1.0	1.0
+sfx_victory	胜利	audio/sfx/triumph_horn	0.85	1.0	1.0
+sfx_failed	失败	audio/sfx/broken_drum	0.8	1.0	1.0

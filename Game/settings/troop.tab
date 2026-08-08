@@ -1,0 +1,8 @@
+id	npc_id	troop_type	name	full_capacity_hp	troop_dps_full	attack_interval_ms	move_speed_milli	attack_range	counters_type	counter_bonus_bp	bow_melee_output_bp
+int	int	Enum_TROOP_TYPE	string	int	int	int	int	int	Enum_TROOP_TYPE	int	int
+0	0	ttNone	-	0	0	1000	1000	1	ttNone	0	10000
+兵种ID	视图NPC引用	兵种枚举	名称	满100兵容量	满编普通DPS	攻击间隔毫秒	每秒格数千分值	攻击射程格	克制兵种	克制增幅基点	弓兵贴身输出基点
+1	910301	ttShield	盾兵	800	16	1250	1100	1	ttBow	1500	10000
+2	910303	ttSpear	枪兵	700	18	1050	1250	1	ttCavalry	1500	10000
+3	910302	ttBow	弓兵	620	20	1200	1150	2	ttSpear	1500	6500
+4	910304	ttCavalry	骑兵	680	21	950	1400	1	ttShield	1500	10000

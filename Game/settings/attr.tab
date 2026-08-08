@@ -1,4 +1,0 @@
-id	name	icon_key	value_type	default_value	cost	stack_type	description
-int	string	string	string	float	int	string	string
-
-属性ID	属性中文名	图标资源键	值类型	业务默认值	词条预算	叠加方式	说明

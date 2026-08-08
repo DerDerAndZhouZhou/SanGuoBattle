@@ -1,7 +1,0 @@
-pool_id	entry_id	generate_type	gen_id	gen_id_set	gen_rarity	gen_amount	gen_amount_min	gen_amount_max	gen_level	weight	formula_list
-int	int	Enum_GENERATE_TYPE	int	int[]	Enum_RARITY	int	int	int	int	int	json
-0	0	gtHeroById	0		rNone	0	0	0	1	0	{}
-��ID	��Ŀ���	��������	����ָ��ID	����ID��	����ϡ�ж�	�̶���ֵ��	��ֵ����	��ֵ����	�����ȼ�	Ȩ��	�ſع�ʽ�б�
-9201	1	gtHeroFromSet	0	920001,920002,920003,920004,920005,920006,920007,920008,920009,920010,920011,920012,920013,920014,920015	rNone	0	0	0	1	100	{}
-9202	1	gtSkillCard	0	922001,922002,922003,922004,922005,922006,922007,922008,922009,922010,922011,922012	rNone	0	0	0	1	100	{}
-9203	1	gtSkillCard	0	923001,923002,923003,923004	rNone	0	0	0	1	100	{}

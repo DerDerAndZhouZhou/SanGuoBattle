@@ -1,0 +1,7 @@
+id	name	own_slot1_row	own_slot1_col	own_slot2_row	own_slot2_col	own_slot3_row	own_slot3_col	enemy_slot1_row	enemy_slot1_col	enemy_slot2_row	enemy_slot2_col	enemy_slot3_row	enemy_slot3_col	assist_slot	reservation_order	ai_hint
+int	string	int	int	int	int	int	int	int	int	int	int	int	int	int	int[]	string
+0	-	0	0	0	0	0	0	0	0	0	0	0	0	0		-
+阵型ID	名称	己方槽1行	己方槽1列	己方槽2行	己方槽2列	己方槽3行	己方槽3列	敌方槽1行	敌方槽1列	敌方槽2行	敌方槽2列	敌方槽3行	敌方槽3列	协同主槽	预约优先顺序	AI提示
+1	锋矢	11	3	12	2	12	4	4	3	3	2	3	4	1	1,2,3	侧翼优先协同槽1的合法目标
+2	雁行	11	2	11	4	12	3	4	2	4	4	3	3	0	1,2,3	双前排分担，后位保持遮蔽
+3	长蛇	11	3	12	3	12	2	4	3	3	3	3	2	1	1,2,3	中列推进，槽2与槽3延迟侧移

@@ -1,4 +1,0 @@
-﻿task_id	type	condition_json	reward_json	ad_double_allow	weight	description
-string	string	json	json	bool	int	string
-		{}	{}			
-任务ID	任务类型	条件JSON	奖励JSON	允许广告翻倍	权重	说明

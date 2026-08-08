@@ -12,6 +12,7 @@
   root.FrameTunerProjectModel = api;
 }(globalThis, function createProjectModel(Constants, root) {
   const {
+    DEFAULT_PROJECT_CANVAS,
     DEFAULT_TRANSFORM,
     ORDERS,
     OUTPUTS,
@@ -20,7 +21,7 @@
   } = Constants;
   const ROOT_FIELDS = ["format", "project_version", "project_id", "base_key", "canvas", "assets", "states"];
   const ASSET_FIELDS = ["entry", "sha256", "width", "height", "kind", "source_state", "source_index"];
-  const STATE_FIELDS = ["loop", "hide_hp", "vfx_overlay_order", "columns", "events", "effect_rows"];
+  const STATE_FIELDS = ["loop", "hide_hp", "canvas_ext", "vfx_overlay_order", "columns", "events", "effect_rows"];
   const COLUMN_FIELDS = ["id", "asset_id", "duration", "transform"];
   const EVENT_FIELDS = ["id", "column_id", "name"];
   const EFFECT_ROW_FIELDS = ["id", "name", "output", "embedded_order", "vfx_id", "stamps"];
@@ -31,7 +32,7 @@
   const SHA256_PATTERN = /^[a-f0-9]{64}$/;
   const VFX_ID_PATTERN = /^(|[a-z0-9_]+)$/;
 
-  function createProject({baseKey = "hero/untitled", canvas = [64, 64], projectId} = {}) {
+  function createProject({baseKey = "hero/untitled", canvas = DEFAULT_PROJECT_CANVAS, projectId} = {}) {
     return {
       format: PROJECT_FORMAT,
       project_version: PROJECT_VERSION,
@@ -41,6 +42,40 @@
       assets: {},
       states: {},
     };
+  }
+
+  function upgradeProject(document) {
+    const upgraded = clone(document);
+    if (!isObject(upgraded) || upgraded.project_version !== 1) return upgraded;
+    upgraded.project_version = PROJECT_VERSION;
+    if (isObject(upgraded.states)) {
+      Object.values(upgraded.states).forEach((state) => {
+        if (isObject(state) && !Object.hasOwn(state, "canvas_ext")) {
+          state.canvas_ext = [0, 0, 0];
+        }
+      });
+    }
+    return upgraded;
+  }
+
+  function extensionStepsForCanvas(canvas) {
+    if (!Array.isArray(canvas) || canvas.length !== 2) return [];
+    if (canvas[0] === 32 && canvas[1] === 32) return [0, 8, 16, 32, 64];
+    if (canvas[0] === 64 && canvas[1] === 64) return [0, 16, 32, 64, 128];
+    return [0];
+  }
+
+  function physicalCanvas(canvas, canvasExt) {
+    if (!Array.isArray(canvas) || canvas.length !== 2
+        || canvas.some((axis) => !Number.isInteger(axis) || axis < 1 || axis > 2048)) {
+      throw new TypeError("canvas must contain two positive integer axes");
+    }
+    const allowed = extensionStepsForCanvas(canvas);
+    if (!Array.isArray(canvasExt) || canvasExt.length !== 3
+        || canvasExt.some((amount) => !allowed.includes(amount))) {
+      throw new RangeError(`canvasExt must contain three values from ${allowed.join(",")}`);
+    }
+    return [canvas[0] + canvasExt[0] + canvasExt[1], canvas[1] + canvasExt[2]];
   }
 
   function createProjectId() {
@@ -65,14 +100,16 @@
   function validateRoot(document, errors) {
     if (!validateObject(document, ROOT_FIELDS, "project", errors)) return;
     if (document.format !== PROJECT_FORMAT) addError(errors, "project.format must equal HeroDefenseAnimationProject");
-    if (document.project_version !== PROJECT_VERSION) addError(errors, "project.project_version must equal 1");
+    if (document.project_version !== PROJECT_VERSION) {
+      addError(errors, `project.project_version must equal ${PROJECT_VERSION}`);
+    }
     validateNonEmptyString(document.project_id, "project.project_id", errors);
     if (typeof document.base_key !== "string" || !BASE_KEY_PATTERN.test(document.base_key)) {
       addError(errors, "project.base_key must match hero/<a-z0-9_>");
     }
     validateCanvas(document.canvas, errors);
     validateAssets(document.assets, errors);
-    validateStates(document.states, errors);
+    validateStates(document.states, document.canvas, errors);
   }
 
   function validateCanvas(canvas, errors) {
@@ -106,7 +143,7 @@
     });
   }
 
-  function validateStates(states, errors) {
+  function validateStates(states, canvas, errors) {
     if (!isObject(states)) {
       addError(errors, "project.states must be an object");
       return;
@@ -117,10 +154,24 @@
       if (!validateObject(state, STATE_FIELDS, path, errors)) return;
       if (typeof state.loop !== "boolean") addError(errors, `${path}.loop must be boolean`);
       if (typeof state.hide_hp !== "boolean") addError(errors, `${path}.hide_hp must be boolean`);
+      validateCanvasExt(state.canvas_ext, canvas, `${path}.canvas_ext`, errors);
       if (!ORDERS.includes(state.vfx_overlay_order)) addError(errors, `${path}.vfx_overlay_order is invalid`);
       validateColumns(state.columns, path, errors);
       validateEvents(state.events, path, errors);
       validateEffectRows(state.effect_rows, path, errors);
+    });
+  }
+
+  function validateCanvasExt(canvasExt, canvas, path, errors) {
+    if (!Array.isArray(canvasExt) || canvasExt.length !== 3) {
+      addError(errors, `${path} must contain exactly left, right, and top extensions`);
+      return;
+    }
+    const allowed = extensionStepsForCanvas(canvas);
+    canvasExt.forEach((amount, index) => {
+      if (!Number.isInteger(amount) || !allowed.includes(amount)) {
+        addError(errors, `${path}[${index}] must be one of ${allowed.join(",")}`);
+      }
     });
   }
 
@@ -201,6 +252,7 @@
     Object.keys(document.assets).forEach((assetId) => registerId(assetId, `asset ${assetId}`, ids, errors));
     Object.entries(document.states).forEach(([stateName, state]) => {
       if (state.columns.length === 0) addError(errors, `state ${stateName} must have at least one column`);
+      const expectedCanvas = physicalCanvas(document.canvas, state.canvas_ext);
       const columnIds = new Set();
       state.columns.forEach((column) => {
         registerId(column.id, `column ${column.id}`, ids, errors);
@@ -208,6 +260,9 @@
         const asset = document.assets[column.asset_id];
         if (!asset) addError(errors, `column ${column.id} references missing asset ${column.asset_id}`);
         else if (asset.kind !== "body") addError(errors, `column ${column.id} must reference a body asset`);
+        else if (asset.width !== expectedCanvas[0] || asset.height !== expectedCanvas[1]) {
+          addError(errors, `column ${column.id} body asset must be ${expectedCanvas[0]}x${expectedCanvas[1]}`);
+        }
       });
       state.events.forEach((event) => {
         registerId(event.id, `event ${event.id}`, ids, errors);
@@ -315,6 +370,10 @@
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
 
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
   function addError(errors, message) {
     errors.push(message);
   }
@@ -324,6 +383,9 @@
     buildSelfKeys,
     collectVfxIds,
     createProject,
+    extensionStepsForCanvas,
+    physicalCanvas,
+    upgradeProject,
     validateProject,
   });
 }));

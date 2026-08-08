@@ -1,4 +1,0 @@
-level_id	hp_mul	gacha_legendary_boost	levelup_reward_boost	own_zone_cols
-int	float	int	int	int
-0	1.0	0	0	2
-等级|血量倍率|传奇加成%|升级奖励加成%|己方区列数

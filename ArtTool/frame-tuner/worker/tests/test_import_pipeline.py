@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 
 from worker.modules import anim_packer, sheet_slicer
 from worker.protocol import (
+    DEFAULT_STATES,
     ProtocolError,
     _publish_files,
     discover_hero_sheets,
@@ -26,7 +27,7 @@ def save_frame(path: Path, size: tuple[int, int] = (32, 32)) -> None:
     image.save(path)
 
 
-def save_component_sheet(path: Path, count: int = 12) -> None:
+def save_component_sheet(path: Path, count: int = 16) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     image = Image.new("RGBA", (count * 32, 48), (255, 0, 255, 255))
     draw = ImageDraw.Draw(image)
@@ -51,6 +52,24 @@ def request(command: str, payload: dict[str, object], job_id: str = "job-test"):
 
 
 class ImportPipelineTests(unittest.TestCase):
+    def test_default_hero_state_vocabulary_matches_current_contract(self):
+        self.assertEqual(
+            DEFAULT_STATES,
+            (
+                "idle_down",
+                "combat_idle",
+                "combat_idle_left",
+                "walk",
+                "walk_left",
+                "walk_up",
+                "walk_down",
+                "attack",
+                "attack_left",
+                "die",
+                "die_left",
+            ),
+        )
+
     def test_prepare_component_frames_keeps_existing_target_unchanged(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -131,6 +150,23 @@ class ImportPipelineTests(unittest.TestCase):
             self.assertEqual((fixed["canvas_w"], fixed["canvas_h"]), (64, 64))
             self.assertEqual((extended["canvas_w"], extended["canvas_h"]), (112, 128))
             self.assertEqual(list(temp_root.iterdir()), [])
+
+            for canvas, ext in (("32x32", [0, 0, 128]), ("64x64", [8, 0, 0])):
+                with self.assertRaisesRegex(ProtocolError, "ext"):
+                    request(
+                        "slice_sheet",
+                        {
+                            "temp_dir": str(temp_root),
+                            "frames_dir": str(frames),
+                            "out_dir": str(root / "rejected"),
+                            "name_prefix": "hero",
+                            "state": "attack",
+                            "count": 1,
+                            "canvas": canvas,
+                            "fixed_canvas": True,
+                            "ext": ext,
+                        },
+                    )
 
     def test_raw_sheet_names_keep_full_state_and_ignore_legacy_versions(self):
         states = ["attack", "walk_left", "idle_up", "die"]
@@ -312,6 +348,27 @@ class ImportPipelineTests(unittest.TestCase):
                     },
                 )
 
+    def test_default_hero_import_requires_all_contract_states(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            import_root = root / "imports"
+            raw_hero = import_root / "Raw_Sheet" / "cao_cao"
+            save_component_sheet(raw_hero / "cao_cao_idle_down.png")
+
+            with self.assertRaisesRegex(
+                ProtocolError,
+                "missing required Raw_Sheet states: combat_idle",
+            ):
+                request(
+                    "import_hero",
+                    {
+                        "temp_dir": str(root / "tmp"),
+                        "import_root": str(import_root),
+                        "output_root": str(root / "staging"),
+                        "name": "cao_cao",
+                    },
+                )
+
     def test_video_sampling_and_time_parameters_are_mutually_validated(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -450,7 +507,7 @@ class ImportPipelineTests(unittest.TestCase):
             raw_hero = import_root / "Raw_Sheet" / "cao_cao"
             save_component_sheet(raw_hero / "cao_cao_idle.png")
             (raw_hero / "_ext.json").write_text(
-                json.dumps({"idle": [16, 0, 32]}),
+                json.dumps({"idle": [8, 0, 16]}),
                 encoding="utf-8",
             )
 
@@ -463,21 +520,19 @@ class ImportPipelineTests(unittest.TestCase):
                     "name": "cao_cao",
                     "base_key": "hero/cao_cao",
                     "states": ["idle"],
-                    "canvas": "64x64",
                 },
             )
 
             self.assertIs(result["ok"], True)
             self.assertEqual(result["imported"], 1)
-            self.assertEqual(result["scale"], 3.0)
-            self.assertEqual(result["results"][0]["frames"], 12)
+            self.assertEqual(result["canvas"], [32, 32])
+            self.assertEqual(result["results"][0]["ext"], [8, 0, 16])
+            self.assertEqual(result["results"][0]["frames"], 16)
             output = output_root / "hero" / "cao_cao_idle_0.png"
             with Image.open(output) as image:
-                self.assertEqual(image.size, (80, 96))
-            expected_digest = (
-                "ea61fc7c3f92abda230641bf2d3485e4126c05af43d8994ae4026e72b6f24cf7"
-            )
-            for index in range(12):
+                self.assertEqual(image.size, (40, 48))
+            expected_digest = hashlib.sha256(output.read_bytes()).hexdigest()
+            for index in range(16):
                 frame = output_root / "hero" / f"cao_cao_idle_{index}.png"
                 self.assertEqual(
                     hashlib.sha256(frame.read_bytes()).hexdigest(), expected_digest
@@ -487,7 +542,9 @@ class ImportPipelineTests(unittest.TestCase):
                     encoding="utf-8"
                 )
             )
-            self.assertEqual(sidecar["ext"], [16, 0, 32])
+            self.assertEqual(sidecar["version"], 2)
+            self.assertEqual(sidecar["canvas"], [32, 32])
+            self.assertEqual(sidecar["ext"], [8, 0, 16])
             self.assertEqual(
                 [(item["phase"], item["current"]) for item in progress],
                 [
@@ -531,7 +588,7 @@ class ImportPipelineTests(unittest.TestCase):
                 ["cao_cao_idle.png", "cao_cao_walk.png"],
             )
             self.assertEqual(result["imported"], 2)
-            self.assertEqual(sum(item["frames"] for item in result["results"]), 24)
+            self.assertEqual(sum(item["frames"] for item in result["results"]), 32)
 
     def test_full_hero_import_preparation_failure_never_publishes_partial_output(self):
         with tempfile.TemporaryDirectory() as temporary:

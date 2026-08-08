@@ -1,44 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 对局结算弹窗（热更 UI · 迁移自 C# BattleResultController + 场景 ResultPanel/RevivePanel）。逻辑 lua/ui/wnd_battle_result.lua。
-     根=全屏容器，含两个互斥子面板：result_panel(胜负结算) + revive_panel(失败复活)，均自带全屏遮罩。
-     Lua 轮询 Battle_State.result_payload：revive_available→revive；kind=victory/failed→result；nil→全隐。
-     布局逐节点照搬 UIWindow.scene 原 authored 值（pos 相对屏幕中心，新坐标模型 point/relativePoint/offset）。 -->
-<Panel name="wnd_battle_result" anchor="stretch" margin="0,0,0,0">
+<Image name="wnd_battle_result" anchor="stretch" margin="0,0,0,0" sprite="ui/guofeng/paper_bg" preserveAspect="false" color="#FFF8E8F7">
+  <Image name="result_card" anchor="center" pos="0,0" size="660,1160" sprite="ui/guofeng/frame_ink" imageType="sliced" border="28,28,28,28" color="#F7EFD9FA">
+    <Text name="result_title" anchor="top-center" pos="0,-28" size="580,58" text="对局结束" fontSize="38" color="seal" align="center" />
+    <Text name="result_reason" anchor="top-center" pos="0,-92" size="580,36" text="" fontSize="18" color="ink" align="center" />
+    <Text name="round_time" anchor="top-center" pos="0,-132" size="580,30" text="" fontSize="14" color="#4F7658FF" align="center" />
 
-  <!-- ===== 结算页 ===== -->
-  <Image name="result_panel" anchor="stretch" margin="0,0,0,0" color="#000000CC">
-    <Image name="box" point="center" relativePoint="center" widthMode="abs" width="520" heightMode="abs" height="360" color="#2E2E3DFA" />
-    <Text name="title" point="center" relativePoint="center" widthMode="abs" width="500" heightMode="abs" height="80" offsetY="230" text="胜利！" fontSize="56" color="#FFD94CFF" align="center" />
-    <Text name="sub" point="center" relativePoint="center" widthMode="abs" width="450" heightMode="abs" height="60" offsetY="20" text="" fontSize="26" color="#FFFFFFFF" align="center" />
-    <Text name="chapter" point="center" relativePoint="center" widthMode="abs" width="620" heightMode="abs" height="60" offsetY="165" text="" fontSize="24" color="#D9CC99FF" align="center" />
-    <List name="rewardlist" point="center" relativePoint="center" widthMode="abs" width="560" heightMode="abs" height="240" offsetY="10" color="#00000000" spacing="4" padding="4,4,4,4" />
-    <Button name="btn_next" point="center" relativePoint="center" widthMode="abs" width="270" heightMode="abs" height="78" offsetX="-150" offsetY="-175" color="#DBA633FF" onClick="WndResult_OnNext">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="下一关" fontSize="32" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_retry" point="center" relativePoint="center" widthMode="abs" width="270" heightMode="abs" height="78" offsetX="150" offsetY="-175" color="#8C7359FF" onClick="WndResult_OnRetry">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="重试本关" fontSize="32" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_doublead" point="center" relativePoint="center" widthMode="abs" width="270" heightMode="abs" height="78" offsetX="-150" offsetY="-265" color="#D94C4CFF" onClick="WndResult_OnDouble">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="看广告翻倍" fontSize="30" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_back" point="center" relativePoint="center" widthMode="abs" width="270" heightMode="abs" height="78" offsetX="150" offsetY="-265" color="#4C80CCFF" onClick="WndResult_OnBack">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="返回主菜单" fontSize="28" color="#FFFFFFFF" align="center" />
+    <Image name="own_summary" anchor="top-left" pos="24,-188" size="298,300" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#E2ECDDF2">
+      <Text name="heading" anchor="top-center" pos="0,-10" size="270,30" text="我方战损" fontSize="21" color="#4F7658FF" align="center" />
+      <Text name="score" anchor="top-center" pos="0,-50" size="270,32" text="战损分 0" fontSize="18" color="ink" align="center" />
+      <Text name="detail" anchor="stretch" margin="16,96,16,16" text="" fontSize="14" color="ink" align="top-left" wrap="true" />
+    </Image>
+    <Image name="enemy_summary" anchor="top-right" pos="-24,-188" size="298,300" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#F0DDD9F2">
+      <Text name="heading" anchor="top-center" pos="0,-10" size="270,30" text="敌方战损" fontSize="21" color="seal" align="center" />
+      <Text name="score" anchor="top-center" pos="0,-50" size="270,32" text="战损分 0" fontSize="18" color="ink" align="center" />
+      <Text name="detail" anchor="stretch" margin="16,96,16,16" text="" fontSize="14" color="ink" align="top-left" wrap="true" />
+    </Image>
+
+    <Text name="report_heading" anchor="top-left" pos="30,-516" size="580,30" text="关键战报" fontSize="21" color="ink" align="left" />
+    <List name="key_event_list" anchor="stretch" margin="30,560,30,122" direction="vertical" spacing="6" padding="0,0,0,0" color="#00000000" />
+    <Button name="btn_back" anchor="bottom-center" pos="0,28" size="330,72" sprite="ui/guofeng/btn_seal" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="BattleResult_OnBack">
+      <Text name="label" anchor="stretch" text="返回主界面" fontSize="24" color="paper" align="center" />
     </Button>
   </Image>
-
-  <!-- ===== 失败复活页 ===== -->
-  <Image name="revive_panel" anchor="stretch" margin="0,0,0,0" color="#0D0D14D9">
-    <Text name="rtitle" point="center" relativePoint="center" widthMode="abs" width="700" heightMode="abs" height="80" offsetY="150" text="营地危急！" fontSize="48" color="#F26659FF" align="center" />
-    <Text name="rdesc" point="center" relativePoint="center" widthMode="abs" width="760" heightMode="abs" height="70" offsetY="40" text="看广告召唤援军" fontSize="28" color="#E6E6E6FF" align="center" />
-    <Button name="btn_revive" point="center" relativePoint="center" widthMode="abs" width="380" heightMode="abs" height="88" offsetY="-70" color="#D94C4CFF" onClick="WndResult_OnRevive">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="看广告复活" fontSize="34" color="#FFFFFFFF" align="center" />
-    </Button>
-    <Button name="btn_giveup" point="center" relativePoint="center" widthMode="abs" width="300" heightMode="abs" height="76" offsetY="-180" color="#737373FF" onClick="WndResult_OnGiveUp">
-      <Text name="lbl" point="center" relativePoint="center" widthMode="percent" width="100" heightMode="percent" height="100" text="放弃" fontSize="30" color="#FFFFFFFF" align="center" />
-    </Button>
-  </Image>
-
   <Scripts>
-    <Script event="OnLoad" fn="WndResult_OnLoad" />
+    <Script event="OnLoad" fn="BattleResult_OnLoad" />
   </Scripts>
-</Panel>
+</Image>

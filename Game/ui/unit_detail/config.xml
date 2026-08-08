@@ -1,6 +1,0 @@
-<Config>
-    <!-- 单位详情面板脚本（显式·无扫描兜底）。GameClient 作用域。 -->
-    <GameClient>
-        <Script File="ui/unit_detail/wnd_unit_detail.lua"/>
-    </GameClient>
-</Config>

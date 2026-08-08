@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Panel name="wnd_building_detail" anchor="stretch" margin="0,0,0,0" mousePassthrough="true">
+  <Image name="building_detail_popup" anchor="top-left" pos="144,-155" size="432,430" sprite="ui/guofeng/frame_ink" imageType="sliced" border="28,28,28,28" color="#F7EFD9FA" layoutCell="C2-C4/enemy-half">
+    <Text name="title" anchor="top-left" pos="14,-10" size="250,30" text="建筑详情" fontSize="21" color="ink" align="left" />
+    <Button name="close_button" anchor="top-right" pos="-10,-8" size="82,38" color="#706554FF" onClick="BuildingDetail_Close">
+      <Text name="label" anchor="stretch" text="关闭" fontSize="14" color="paper" align="center" />
+    </Button>
+    <Image name="building_icon" anchor="top-left" pos="18,-62" size="96,96" color="#D8C8A8FF" />
+    <Text name="building_name" anchor="top-left" pos="132,-64" size="278,30" text="" fontSize="23" color="ink" align="left" />
+    <Text name="building_health" anchor="top-left" pos="132,-103" size="278,28" text="" fontSize="16" color="#B5423CFF" align="left" />
+    <Text name="building_state" anchor="top-left" pos="132,-139" size="278,28" text="" fontSize="14" color="seal" align="left" />
+    <Image name="detail_panel" anchor="top-left" pos="16,-180" size="400,222" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF">
+      <Text name="position_text" anchor="top-left" pos="10,-10" size="376,28" text="" fontSize="14" color="ink" align="left" />
+      <Text name="priority_text" anchor="top-left" pos="10,-44" size="376,44" text="" fontSize="14" color="seal" align="top-left" wrap="true" />
+      <Text name="parameter_text" anchor="stretch" margin="10,98,10,10" text="" fontSize="13" color="ink" align="top-left" wrap="true" />
+    </Image>
+  </Image>
+  <Scripts>
+    <Script event="OnLoad" fn="BuildingDetail_OnLoad" />
+  </Scripts>
+</Panel>

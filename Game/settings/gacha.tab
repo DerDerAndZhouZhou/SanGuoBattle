@@ -1,4 +1,0 @@
-﻿pool_id	pool_name	pool_type	unlocked_after_level	cost_currency	cost_value	pity_count	pity_target	description
-string	string	string	int	string	int	int	string	string
-
-抽卡池ID	抽卡池名	池类型	解锁关卡	货币类型	花费	保底次数	保底目标	说明

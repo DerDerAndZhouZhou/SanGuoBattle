@@ -20,6 +20,7 @@ function createAttackProject() {
   project.states.attack = {
     loop: false,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [
       {
@@ -80,6 +81,43 @@ test("project keeps stable ids, mixed row routes, and optional self transforms",
   ]);
 });
 
+test("project v2 defaults to 32 and validates canvas-aware extension tiers", () => {
+  const fresh = Model.createProject({baseKey: "hero/cao_cao"});
+  assert.equal(fresh.project_version, 2);
+  assert.deepEqual(fresh.canvas, [32, 32]);
+  assert.deepEqual(Model.extensionStepsForCanvas([32, 32]), [0, 8, 16, 32, 64]);
+  assert.deepEqual(Model.extensionStepsForCanvas([64, 64]), [0, 16, 32, 64, 128]);
+  assert.deepEqual(Model.extensionStepsForCanvas([48, 48]), [0]);
+  assert.deepEqual(Model.physicalCanvas([32, 32], [8, 16, 32]), [56, 64]);
+
+  const extended = createAttackProject();
+  extended.canvas = [32, 32];
+  extended.states.attack.canvas_ext = [8, 16, 32];
+  extended.states.attack.hide_hp = true;
+  extended.assets["asset-a"].width = 56;
+  extended.assets["asset-a"].height = 64;
+  assert.equal(Model.validateProject(extended).ok, true);
+
+  extended.states.attack.canvas_ext = [8, 16, 128];
+  assert.equal(Model.validateProject(extended).ok, false);
+  extended.states.attack.canvas_ext = [8, 16, 32];
+  extended.assets["asset-a"].width = 55;
+  assert.equal(Model.validateProject(extended).ok, false);
+});
+
+test("upgradeProject migrates v1 states to zero extension without mutating input", () => {
+  const legacy = createAttackProject();
+  legacy.project_version = 1;
+  delete legacy.states.attack.canvas_ext;
+  const before = structuredClone(legacy);
+  const upgraded = Model.upgradeProject(legacy);
+
+  assert.deepEqual(legacy, before);
+  assert.equal(upgraded.project_version, 2);
+  assert.deepEqual(upgraded.states.attack.canvas_ext, [0, 0, 0]);
+  assert.equal(Model.validateProject(upgraded).ok, true);
+});
+
 test("project model rejects every required negative case", () => {
   const cases = [
     ["duplicate ids", (project) => { project.states.attack.events[0].id = "column-a"; }],
@@ -91,6 +129,10 @@ test("project model rejects every required negative case", () => {
     ["vfx row without id", (project) => { project.states.attack.effect_rows[0].vfx_id = ""; }],
     ["dangling event", (project) => { project.states.attack.events[0].column_id = "missing"; }],
     ["state without columns", (project) => { project.states.attack.columns = []; }],
+    ["32 project using legacy-only extension tier", (project) => {
+      project.canvas = [32, 32];
+      project.states.attack.canvas_ext = [0, 0, 128];
+    }],
     ["Windows absolute asset path", (project) => { project.assets["asset-a"].entry = "C:\\Product\\a.png"; }],
     ["Unix absolute asset path", (project) => { project.assets["asset-a"].entry = "/Product/a.png"; }],
     ["asset traversal path", (project) => { project.assets["asset-a"].entry = "assets/../a.png"; }],
@@ -140,7 +182,7 @@ test("model exposes a browser UMD entry without Node dependencies", () => {
   vm.runInContext(fs.readFileSync(path.join(shared, "constants.js"), "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(shared, "project-model.js"), "utf8"), context);
 
-  assert.equal(renderer.FrameTunerConstants.PROJECT_VERSION, 1);
+  assert.equal(renderer.FrameTunerConstants.PROJECT_VERSION, 2);
   assert.equal(typeof renderer.FrameTunerProjectModel.validateProject, "function");
   assert.equal(renderer.FrameTunerProjectModel.validateProject(
     renderer.FrameTunerProjectModel.createProject({

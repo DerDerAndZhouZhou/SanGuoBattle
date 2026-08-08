@@ -29,6 +29,7 @@ const {
   toPublicError,
 } = require("../src/main/ipc-handlers");
 const CHANNELS = require("../src/shared/channels");
+const ProjectModel = require("../src/shared/project-model");
 
 let temp;
 test.beforeEach(async () => {
@@ -94,7 +95,7 @@ function makeArtSwapFs(productRoot, outsideArt) {
 function blankDocument(projectId, baseKey = "hero/untitled") {
   return {
     format: "HeroDefenseAnimationProject",
-    project_version: 1,
+    project_version: 2,
     project_id: projectId,
     base_key: baseKey,
     canvas: [64, 64],
@@ -1102,7 +1103,7 @@ test("import service registers every normalized frame, deduplicates SHA, and ret
   await fs.promises.writeFile(path.join(output, "hero_idle_1.png"), png1x1());
   const session = new ProjectSession().replace({
     document: {
-      format: "HeroDefenseAnimationProject", project_version: 1, project_id: "p",
+      format: "HeroDefenseAnimationProject", project_version: 2, project_id: "p",
       base_key: "hero/hero", canvas: [64, 64], assets: {}, states: {},
     },
   });
@@ -1123,7 +1124,7 @@ test("same PNG imported effect-first and body-second keeps distinct logical asse
   await fs.promises.writeFile(path.join(output, "same_0.png"), png1x1());
   const session = new ProjectSession().replace({
     document: {
-      format: "HeroDefenseAnimationProject", project_version: 1, project_id: "p",
+      format: "HeroDefenseAnimationProject", project_version: 2, project_id: "p",
       base_key: "hero/hero", canvas: [64, 64], assets: {}, states: {},
     },
   });
@@ -1135,6 +1136,89 @@ test("same PNG imported effect-first and body-second keeps distinct logical asse
   assert.equal(
     effect.assetPatch[effect.items[0].assetId].sha256,
     body.assetPatch[body.items[0].assetId].sha256,
+  );
+});
+
+test("whole-hero staging binds logical canvas and directional extensions to replacement", async () => {
+  const source = new ProjectSession().replace({
+    document: blankDocument("canvas-contract-source", "hero/source"),
+    assets: new Map(),
+  });
+  const service = new ImportService({
+    session: source,
+    tempRoot: temp,
+    workerClient: {
+      run: async (_command, payloadFactory) => {
+        const jobRoot = path.join(temp, `canvas-contract-job-${Date.now()}-${Math.random()}`);
+        await fs.promises.mkdir(jobRoot, {recursive: true});
+        const payload = payloadFactory(jobRoot);
+        const output = path.join(payload.output_root, "hero");
+        await fs.promises.mkdir(output, {recursive: true});
+        await fs.promises.writeFile(path.join(output, "cao_cao_idle_0.png"), png1x1());
+        return {
+          result: {
+            ok: true,
+            canvas: [32, 32],
+            results: [{state: "idle", ext: [16, 16, 32], ok: true, frames: 1}],
+          },
+        };
+      },
+    },
+  });
+
+  async function stage() {
+    return service.run("import_hero", {base_key: "hero/cao_cao"}, {
+      sourcePath: {import_root: temp},
+      kind: "body",
+      state: "imported",
+    });
+  }
+
+  function candidateFor(staged, canvas = [32, 32], ext = [16, 16, 32]) {
+    const document = ProjectModel.createProject({
+      baseKey: "hero/cao_cao",
+      canvas,
+      projectId: `canvas-contract-${Math.random()}`,
+    });
+    document.assets = structuredClone(staged.assetPatch);
+    document.states.idle = {
+      loop: true,
+      hide_hp: true,
+      canvas_ext: ext,
+      vfx_overlay_order: "above",
+      columns: [{
+        id: "canvas-contract-column",
+        asset_id: staged.items[0].assetId,
+        duration: 0.1,
+        transform: {x: 0, y: 0, scale_x: 1, scale_y: 1, opacity: 1},
+      }],
+      events: [],
+      effect_rows: [],
+    };
+    assert.equal(ProjectModel.validateProject(document).ok, true);
+    return document;
+  }
+
+  const directionStage = await stage();
+  assert.deepEqual(directionStage.canvas, [32, 32]);
+  assert.deepEqual(directionStage.stateCanvasExt, {idle: [16, 16, 32]});
+  await assert.rejects(
+    () => service.commitStagedHeroImport(
+      directionStage.importToken,
+      candidateFor(directionStage, [32, 32], [32, 0, 32]),
+      () => { throw new Error("must not replace"); },
+    ),
+    /canvas extension/,
+  );
+
+  const canvasStage = await stage();
+  await assert.rejects(
+    () => service.commitStagedHeroImport(
+      canvasStage.importToken,
+      candidateFor(canvasStage, [64, 64], [0, 0, 0]),
+      () => { throw new Error("must not replace"); },
+    ),
+    /project canvas/,
   );
 });
 
@@ -1160,6 +1244,7 @@ test("hero import stages occurrence order and replaceProject swaps one complete 
   oldDocument.states.old = {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [{
       id: "old-column",
@@ -1217,6 +1302,7 @@ test("hero import stages occurrence order and replaceProject swaps one complete 
   replacement.states.idle = {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: staged.items.map((item, index) => ({
       id: `new-column-${index}`,
@@ -1661,7 +1747,13 @@ test("hero import reserves capacity before worker start under concurrent request
           png1x1(),
         );
         await workerGate;
-        return {result: {ok: true, results: [{state: "idle"}]}};
+        return {
+          result: {
+            ok: true,
+            canvas: [64, 64],
+            results: [{state: "idle", ext: [0, 0, 0]}],
+          },
+        };
       },
     },
   });
@@ -1783,6 +1875,7 @@ test("staged hero tokens are bounded and cannot cross project sessions", async (
   candidate.states.idle = {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [{
       id: "target-column",
@@ -1843,6 +1936,7 @@ test("replaceProject rechecks exact source identity after recovery preparation a
   candidate.states.idle = {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [{
       id: "commit-column",
@@ -1928,7 +2022,7 @@ test("resize and flatten dispatch the real worker from asset IDs only", async ()
   });
   const session = new ProjectSession().replace({
     document: {
-      format: "HeroDefenseAnimationProject", project_version: 1, project_id: "edit",
+      format: "HeroDefenseAnimationProject", project_version: 2, project_id: "edit",
       base_key: "hero/edit", canvas: [64, 64],
       assets: {body: metadata("body", "idle"), effect: metadata("effect", "fx")},
       states: {},
@@ -1973,10 +2067,10 @@ test("hostile VFX ids and wrong verified base_key fail closed", async () => {
   }
   const productRoot = await makeProduct();
   const document = {
-    format: "HeroDefenseAnimationProject", project_version: 1, project_id: "hostile",
+    format: "HeroDefenseAnimationProject", project_version: 2, project_id: "hostile",
     base_key: "hero/hostile", canvas: [64, 64], assets: {}, states: {
       idle: {
-        loop: true, hide_hp: false, vfx_overlay_order: "above", columns: [],
+        loop: true, hide_hp: false, canvas_ext: [0, 0, 0], vfx_overlay_order: "above", columns: [],
         events: [], effect_rows: [{
           id: "row", name: "Row", output: "vfx", embedded_order: "above",
           vfx_id: "slash", stamps: [],
@@ -2030,20 +2124,20 @@ test("VFX row selection is strict and manifest retries once without clearing dir
   const session = new ProjectSession().replace({
     dirty: true,
     document: {
-      format: "HeroDefenseAnimationProject", project_version: 1, project_id: "p",
+      format: "HeroDefenseAnimationProject", project_version: 2, project_id: "p",
       base_key: "hero/test", canvas: [64, 64], assets: {
         body: {
           entry: `assets/${bodyDigest}.png`,
           sha256: bodyDigest,
-          width: 1,
-          height: 1,
+          width: 64,
+          height: 64,
           kind: "body",
           source_state: "attack",
           source_index: 0,
         },
       }, states: {
         attack: {
-          loop: false, hide_hp: false, vfx_overlay_order: "above", columns: [{
+          loop: false, hide_hp: false, canvas_ext: [0, 0, 0], vfx_overlay_order: "above", columns: [{
             id: "column",
             asset_id: "body",
             duration: 0.1,
@@ -2059,8 +2153,8 @@ test("VFX row selection is strict and manifest retries once without clearing dir
     assets: new Map([["body", {
       entry: `assets/${bodyDigest}.png`,
       sha256: bodyDigest,
-      width: 1,
-      height: 1,
+      width: 64,
+      height: 64,
       kind: "body",
       source_state: "attack",
       source_index: 0,
@@ -2099,7 +2193,7 @@ test("desktop export uses the real JSONL worker compiler and installs verified p
   const transform = {x: 0, y: 0, scale_x: 1, scale_y: 1, opacity: 1};
   const document = {
     format: "HeroDefenseAnimationProject",
-    project_version: 1,
+    project_version: 2,
     project_id: "11111111-1111-4111-8111-111111111111",
     base_key: "hero/test",
     canvas: [64, 64],
@@ -2117,6 +2211,7 @@ test("desktop export uses the real JSONL worker compiler and installs verified p
       idle: {
         loop: true,
         hide_hp: false,
+        canvas_ext: [0, 0, 0],
         vfx_overlay_order: "above",
         columns: [{id: "column", asset_id: "body", duration: 0.1, transform}],
         events: [],
@@ -2176,7 +2271,7 @@ test("project lifecycle rejects hdanim, saves defaults, and restores recovery co
   const digest = require("node:crypto").createHash("sha256").update(buffer).digest("hex");
   const document = {
     format: "HeroDefenseAnimationProject",
-    project_version: 1,
+    project_version: 2,
     project_id: "22222222-2222-4222-8222-222222222222",
     base_key: "hero/lifecycle",
     canvas: [64, 64],
@@ -2188,7 +2283,7 @@ test("project lifecycle rejects hdanim, saves defaults, and restores recovery co
     },
     states: {
       idle: {
-        loop: true, hide_hp: false, vfx_overlay_order: "above",
+        loop: true, hide_hp: false, canvas_ext: [0, 0, 0], vfx_overlay_order: "above",
         columns: [{
           id: "column", asset_id: "body", duration: 0.1,
           transform: {x: 0, y: 0, scale_x: 1, scale_y: 1, opacity: 1},
@@ -2316,7 +2411,7 @@ test("clean and dirty exports preserve the caller's original dirty state", async
     },
     states: {
       idle: {
-        loop: true, hide_hp: false, vfx_overlay_order: "above",
+        loop: true, hide_hp: false, canvas_ext: [0, 0, 0], vfx_overlay_order: "above",
         columns: [{id: "column", asset_id: "body", duration: 0.1, transform}],
         events: [],
         effect_rows: [{
@@ -3006,7 +3101,7 @@ test("fresh session imports, syncs a timeline, round-trips save/open, then expor
     rows: 1,
     split_mode: "cells",
     mode: "standard",
-    canvas: [64, 64],
+    canvas: [32, 32],
     fixed_canvas: true,
   }]);
   const assetId = imported.items[0].assetId;
@@ -3018,6 +3113,7 @@ test("fresh session imports, syncs a timeline, round-trips save/open, then expor
   editable.states.idle = {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [{
       id: "column", asset_id: assetId, duration: 0.1,

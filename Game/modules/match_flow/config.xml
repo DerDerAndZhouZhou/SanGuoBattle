@@ -1,0 +1,7 @@
+<Config>
+    <GameClient>
+        <Script File="modules/match_flow/match_view.lua"/>
+        <Script File="modules/match_flow/match_input.lua"/>
+        <Script File="modules/match_flow/match_flow.lua"/>
+    </GameClient>
+</Config>

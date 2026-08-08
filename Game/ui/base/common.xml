@@ -13,4 +13,13 @@
     <Image name="icon" anchor="left" pos="12,0" size="40,40" color="#FFC85088"/>
     <Text name="label" anchor="stretch" margin="64,0,12,0" text="行" fontSize="22" color="#FFFFFF" align="left"/>
   </Image>
+
+  <Image name="panel_paper" size="400,300" sprite="ui/guofeng/frame_ink" imageType="sliced" border="28,28,28,28" color="#F7EFD9F2" />
+  <Image name="panel_ink" size="400,300" sprite="ui/guofeng/frame_ink" imageType="sliced" border="28,28,28,28" color="#211B17D9" />
+  <Button name="button_seal" size="240,58" sprite="ui/guofeng/btn_seal" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF">
+    <Text name="label" anchor="stretch" text="确认" fontSize="20" color="paper" align="center" />
+  </Button>
+  <Button name="button_jade" size="240,58" sprite="ui/guofeng/btn_jade" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF">
+    <Text name="label" anchor="stretch" text="确认" fontSize="20" color="paper" align="center" />
+  </Button>
 </Templates>

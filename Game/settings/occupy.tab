@@ -1,4 +1,6 @@
-﻿id	name	width	height	shape_mask	anchor	center_offset	prefab_key
-int	string	int	int	json	Enum_OCCUPY_ANCHOR	json	string
-				[]		[0,0]
-形状ID	形状名	宽	高	形状掩码JSON	锚点	中心偏移JSON	预制体键
+id	name	width	height
+int	string	int	int
+		1	1
+形状ID	形状名	宽	高
+1	单格单位	1	1
+2	主营三格	3	1

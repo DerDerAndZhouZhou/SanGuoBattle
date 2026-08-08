@@ -1,30 +1,27 @@
-id	name	type	unit_kind	rarity	max_lv	hp	atk	atk_speed	atk_mode	atk_type	atk_shape	atk_shape_param	element	crit_rate	armor_pierce	sprite_key	anim_type	state_seq	attr_ids	skill_ids	occupy_id	faction	movable	role	atk_range	troop_type	is_engineer	vs_building	atk_hit_pct	move_speed
-int	string	Enum_UNIT_TYPE	Enum_UNIT_KIND	Enum_RARITY	int	int	int	float	Enum_ATTACK_MODE	Enum_ATTACK_TYPE	Enum_ATK_SHAPE	int	int[]	float	float	string	Enum_ANIM_TYPE	json	int[]	int[]	int	string	bool	string	int	Enum_TROOP_TYPE	bool	float	float	float
-											asPoint	1					atFrame	{}				[]	true	-	1	ttNone	false	1.0	0.5	1.5
-单位ID	单位名	单位类型	单位种类	稀有度	最大等级	HP	攻击力	攻速	攻击模式	攻击类型	攻击形状	形状参数(N/S/W)	元素	暴击率	破甲	精灵资源键	动画类型(atFrame序列帧/atSpine骨骼)	状态序列JSON	属性ID列表	技能ID列表	占位形状ID	阵营	可移动(false=放置后固定)	定位(坦克/战士/法师/射手)	射程(格)	擅长兵种标签(Phase2填;仅计数羁绊不做相克)	是否工兵(合成钥匙,块2.5.3;true仅142)	对建筑/基地伤害乘子(块2.1 R5)	普攻出手点=attack动画时长×此值(0~1);近战=结算帧,远程=发射帧;美术排帧出手画在40%~60%	场上单位移动速度(格/秒);器械填0.3投石/1.0连弩/0.6冲车;武将默认1.5;作废全局unit_move_speed
-910001	演武营帐	utBuilding	uBuilding	rNone	1	3000	0	0	amMelee	atPhysical	asPoint	1		0	0	camp/barracks_lv1	atFrame	{}		[]	1	neutral	false	营帐	0	ttNone	false	1.0	0.5	0
-910101	演武枪将	utHero	uHero	rCommon	1	1100	100	1.0	amMelee	atPhysical	asPoint	1		0.05	0	hero/cao_cao_lv1	atFrame	{}		[]	1	wei	true	坦克	1	ttSpear	false	1.0	0.5	1.2
-910102	演武猛将	utHero	uHero	rCommon	1	900	130	1.0	amMelee	atPhysical	asPoint	1		0.05	0	hero/cao_cao_lv1	atFrame	{}		[]	1	shu	true	战士	1	ttCavalry	false	1.0	0.5	1.3
-910103	演武射将	utHero	uHero	rCommon	1	700	110	1.1	amRanged	atPhysical	asPoint	1		0.05	0	hero/cao_cao_lv1	atFrame	{}		[]	1	wu	true	射手	2	ttBow	false	1.0	0.5	1.1
-910201	敌方演武枪将	utHero	uHero	rCommon	1	1100	100	1.0	amMelee	atPhysical	asPoint	1		0.05	0	hero/zhang_fei_lv1	atFrame	{}		[]	1	wei	true	坦克	1	ttSpear	false	1.0	0.5	1.2
-910202	敌方演武猛将	utHero	uHero	rCommon	1	900	130	1.0	amMelee	atPhysical	asPoint	1		0.05	0	hero/zhang_fei_lv1	atFrame	{}		[]	1	shu	true	战士	1	ttCavalry	false	1.0	0.5	1.3
-910203	敌方演武射将	utHero	uHero	rCommon	1	700	110	1.1	amRanged	atPhysical	asPoint	1		0.05	0	hero/zhang_fei_lv1	atFrame	{}		[]	1	wu	true	射手	2	ttBow	false	1.0	0.5	1.1
-920001	诸葛亮	utHero	uHero	rMythic	3	294	101	0.85	amRanged	atMagic	asPoint	1	5	0.12	0.5	hero/cao_cao_lv1	atFrame	{}		921001	1	shu	true	法师	5	ttBow	false	1.0	0.5	1.5
-920002	吕布	utHero	uHero	rMythic	3	420	81	0.85	amMelee	atPhysical	asPoint	1	2	0.12	0.20	hero/zhang_fei_lv1	atFrame	{}		921002	1	qun	true	战士	1	ttCavalry	false	1.0	0.5	1.5
-920003	曹操	utHero	uHero	rMythic	3	630	61	0.85	amMelee	atPhysical	asPoint	1	2	0.12	0.20	hero/cao_cao_lv1	atFrame	{}		921003	1	wei	true	坦克	1	ttShield	false	1.0	0.5	1.5
-920004	刘备	utHero	uHero	rMythic	3	420	69	0.85	amRanged	atPhysical	asPoint	1	4	0.12	0.10	hero/zhang_fei_lv1	atFrame	{}		921004	1	shu	true	辅助	5	ttBow	false	1.0	0.5	1.5
-920005	关羽	utHero	uHero	rLegend	3	310	54	0.80	amMelee	atPhysical	asPoint	1	2	0.10	0.15	hero/cao_cao_lv1	atFrame	{}		921005	1	shu	true	战士	1	ttCavalry	false	1.0	0.5	1.5
-920006	张飞	utHero	uHero	rLegend	3	465	41	0.80	amMelee	atPhysical	asPoint	1	4	0.10	0.10	hero/zhang_fei_lv1	atFrame	{}		921006	1	shu	true	坦克	1	ttSpear	false	1.0	0.5	1.5
-920007	赵云	utHero	uHero	rLegend	3	310	54	0.80	amMelee	atPhysical	asPoint	1	3	0.10	0.15	hero/cao_cao_lv1	atFrame	{}		921007	1	shu	true	战士	1	ttSpear	false	1.0	0.5	1.5
-920008	周瑜	utHero	uHero	rLegend	3	217	68	0.80	amRanged	atMagic	asPoint	1	2	0.10	0.5	hero/zhang_fei_lv1	atFrame	{}		921008	1	wu	true	法师	3	ttBow	false	1.0	0.5	1.5
-920009	司马懿	utHero	uHero	rLegend	3	217	68	0.80	amRanged	atMagic	asPoint	1	5	0.10	0.5	hero/cao_cao_lv1	atFrame	{}		921009	1	wei	true	法师	3	ttBow	false	1.0	0.5	1.5
-920010	郭嘉	utHero	uHero	rLegend	3	310	46	0.80	amRanged	atPhysical	asPoint	1	6	0.10	0.5	hero/zhang_fei_lv1	atFrame	{}		921010	1	wei	true	辅助	3	ttBow	false	1.0	0.5	1.5
-920011	黄忠	utHero	uHero	rLegend	3	248	62	0.84	amRanged	atPhysical	asPoint	1	3	0.10	0.15	hero/cao_cao_lv1	atFrame	{}		921011	1	shu	true	刺客	3	ttBow	false	1.0	0.5	1.5
-920012	陆逊	utHero	uHero	rLegend	3	217	68	0.80	amRanged	atMagic	asPoint	1		0.10	0	hero/zhang_fei_lv1	atFrame	{}		921012	1	wu	true	法师	3	ttBow	false	1.0	0.5	1.5
-920013	马超	utHero	uHero	rEpic	3	230	36	0.80	amMelee	atPhysical	asPoint	1	2	0.08	0.15	hero/cao_cao_lv1	atFrame	{}		921013	1	shu	true	战士	1	ttCavalry	false	1.0	0.5	1.5
-920014	关平	utHero	uHero	rEpic	3	230	36	0.80	amMelee	atPhysical	asPoint	1	2	0.08	0.10	hero/zhang_fei_lv1	atFrame	{}		921014	1	shu	true	战士	1	ttCavalry	false	1.0	0.5	1.5
-920015	张苞	utHero	uHero	rEpic	3	230	36	0.80	amMelee	atPhysical	asPoint	1	4	0.08	0.05	hero/cao_cao_lv1	atFrame	{}		921015	1	shu	true	战士	1	ttSpear	false	1.0	0.5	1.5
-910301	盾兵队	utSoldier	uSoldier	rNone	1	650	45	0.80	amMelee	atPhysical	asPoint	1		0	0	hero/cao_cao_lv1	atFrame	{}		[]	1	neutral	true	盾兵	1	ttShield	false	1.0	0.5	1.0
-910302	弓兵队	utSoldier	uSoldier	rNone	1	400	55	1.00	amRanged	atPhysical	asPoint	1		0	0	hero/zhang_fei_lv1	atFrame	{}		[]	1	neutral	true	弓兵	3	ttBow	false	1.0	0.5	1.1
-910303	枪兵队	utSoldier	uSoldier	rNone	1	500	60	0.90	amMelee	atPhysical	asPoint	1		0	0	hero/cao_cao_lv1	atFrame	{}		[]	1	neutral	true	枪兵	1	ttSpear	false	1.0	0.5	1.1
-910304	骑兵队	utSoldier	uSoldier	rNone	1	550	65	0.90	amMelee	atPhysical	asPoint	1		0	0	hero/zhang_fei_lv1	atFrame	{}		[]	1	neutral	true	骑兵	1	ttCavalry	false	1.0	0.5	1.4
+id	name	sprite_key	anim_type	state_seq	occupy_id
+int	string	string	Enum_ANIM_TYPE	json	int
+			atFrame	{}	1
+单位ID	单位名	精灵资源键	动画类型	动画附加元数据	占位形状ID
+920001	诸葛亮	hero/zhu_ge_liang	atFrame	{}	1
+920002	夏侯惇	hero/xiahou_dun	atFrame	{}	1
+920003	曹操	hero/cao_cao	atFrame	{}	1
+920004	刘备	hero/liu_bei	atFrame	{}	1
+920005	关羽	hero/guan_yu	atFrame	{}	1
+920006	张飞	hero/zhang_fei	atFrame	{}	1
+920007	赵云	hero/zhao_yun	atFrame	{}	1
+920008	典韦	hero/dian_wei	atFrame	{}	1
+920009	张辽	hero/zhang_liao	atFrame	{}	1
+920010	司马懿	hero/sima_yi	atFrame	{}	1
+920011	孙权	hero/sun_quan	atFrame	{}	1
+920012	周瑜	hero/zhou_yu	atFrame	{}	1
+920013	孙策	hero/sun_ce	atFrame	{}	1
+920014	甘宁	hero/gan_ning	atFrame	{}	1
+920015	大乔	hero/da_qiao	atFrame	{}	1
+910301	盾兵队	troop/shield	atFrame	{}	1
+910302	弓兵队	troop/bow	atFrame	{}	1
+910303	枪兵队	troop/spear	atFrame	{}	1
+910304	骑兵队	troop/cavalry	atFrame	{}	1
+930001	主营	building/camp	atFrame	{}	2
+930002	拒马	building/barricade	atFrame	{}	1
+930003	左箭塔	building/tower	atFrame	{}	1
+930004	右箭塔	building/tower	atFrame	{}	1

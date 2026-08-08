@@ -1,21 +1,11 @@
 <Modules>
-    <!-- UI 层（main.lua 加载·每文件夹=一个面板模块·≈BHQSL ui/）。仅定义 WndXxx 全局函数，运行时按需 UI_LoadPanel 构建。
-         注：main.lua 由 C# 直接 include（入口），不在此列；ui/base 仅模板/主题 xml（HDUIXmlHost 扫），无 .lua 不在此列。
-         注释某行即不加载该面板（选择性裁剪）。2026-06-17 五层重组 v3。 -->
+    <!-- PVE 单一路由 UI。 -->
     <Module Name="ui/main_menu"/>
-    <Module Name="ui/draft_hero"/>
-    <Module Name="ui/swap_hero"/>
-    <Module Name="ui/skill_socket"/>
+    <Module Name="ui/match_setup"/>
     <Module Name="ui/battle_hud"/>
-    <Module Name="ui/inventory"/>
-    <Module Name="ui/gm_tools"/>
-    <Module Name="ui/shop"/>
-    <Module Name="ui/pause"/>
-    <Module Name="ui/unit_detail"/>
-    <Module Name="ui/damage_stats"/>
-    <Module Name="ui/skill_card"/>
+    <Module Name="ui/hero_detail"/>
+    <Module Name="ui/building_detail"/>
+    <Module Name="ui/battle_report"/>
     <Module Name="ui/battle_result"/>
-    <Module Name="ui/camp_detail"/>
-    <Module Name="ui/reward_choose"/>
-    <Module Name="ui/_dev"/>            <!-- demo 夹具（非生产）·release 可注释掉 -->
+    <Module Name="ui/gm_tools"/>
 </Modules>

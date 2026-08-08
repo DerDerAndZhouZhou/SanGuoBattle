@@ -1,4 +1,4 @@
 id	name	prefab_key	duration	loop	sort_layer	anchor
 string	string	string	float	bool	int	string
-
+						
 特效ID	特效名	预制体资源键	持续秒数	循环	渲染层级	target

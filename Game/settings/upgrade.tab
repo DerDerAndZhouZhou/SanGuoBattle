@@ -1,4 +1,0 @@
-unit_type	from_lv	to_lv	gold_cost	require_count	hp_mul	atk_mul	visual_scale	note
-Enum_UNIT_TYPE	int	int	int	int	float	float	float	string
-
-单位类型	起始等级	目标等级	金币花费	需求数量	HP倍率	攻击力倍率	视觉缩放	备注

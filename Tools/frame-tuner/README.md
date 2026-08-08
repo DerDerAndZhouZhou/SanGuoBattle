@@ -1,111 +1,197 @@
 # HeroDefense 帧动画制作器
 
-这是 HeroDefense 自用的本地帧动画调参页，用来把扁平 PNG 整理成 anim json v1。工具只读写：
+这是 HeroDefense 自用的本地帧动画调参工具。它负责把单张图集、整名武将的多张图集或视频素材整理成编辑态散帧，再完成挑帧、重排、逐帧时长、事件、特效混合、尺寸调整和动画包导出。
+
+编辑态散帧与 anim json 默认写在：
+
+    Product/ArtResource/staging/
+
+源图集和视频只从这里读取：
+
+    Product/ArtResource/
+
+导出动画包仍写入运行库：
 
     Product/Game/resources/art/
 
-不会移动或删除源 PNG，也不接触工程外目录。
+可用 `FT_ART_ROOT` 把编辑根临时指向其他 staging 目录。工具只监听本机地址，不使用 CDN、远程字体、联网更新或第三方 npm 包。
 
 ## 启动
 
-需要 Node.js 18 或更高版本，推荐 Node.js 24。工具没有第三方依赖，不需要执行 npm install。
+需要 Node.js 18 或更高版本，推荐 Node.js 24。工具没有 npm 依赖，不需要执行 `npm install`。
 
 双击：
 
     start_frame_tuner.bat
 
-然后打开：
-
-    http://127.0.0.1:5179/
-
-也可以在本目录运行：
+或在本目录运行：
 
     node tools/animation_tuner/server.js
 
-服务只监听 127.0.0.1。网页、脚本、图片和 API 全部走本机同源请求，没有 CDN、远程字体和联网更新。
+浏览器打开：
 
-## 文件命名
+    http://127.0.0.1:5179/
 
-帧图使用：
+服务只监听 `127.0.0.1`。网页、图片和 API 都走本机同源请求。
+
+## 三种导入入口
+
+左栏只有三个互斥展开的入口：单图导入、一键导入、视频导入。目录浏览、动画组下拉框和未分组 PNG 手工归组已经下线。
+
+### 单图导入
+
+用于非常规图集或需要手调参数的素材。
+
+1. 选择一张 PNG 图集。
+2. 填写 `base_key` 和 `state`。
+3. 设置帧数、行列、切分策略、处理模式和目标画布。
+4. 点“切帧并载入”。
+
+切分策略包括：
+
+- `cells`：按行列等分；只在此模式检查等分切线上的 alpha。
+- `components`：按 alpha 连通域识别帧，适合武器越过等分线的图集。
+- `overlap`、`overlap-clean`、`bodyaware`：保留给旧素材和特殊攻击图集。
+
+64×64 fixed 会对整组使用同一个缩放系数，并按底部中心落位。任一帧无法放入画布时整组失败，不会只缩小个别帧。
+
+### 一键导入
+
+用于按武将导入已经晋级的定稿状态图集。一键发现只读取：
+
+    Product/ArtResource/Raw_Sheet/{拼音}/{拼音}_{状态}.png
+
+`Raw_Sheet/` 的一级子目录名就是武将拼音。文件中的状态必须使用工具词表里的完整状态名；基础朝向写 `idle`、`walk`、`attack`，其他方向写 `walk_left`、`attack_up` 等完整名称，`die` 不带方向。
+
+例如：
+
+    Raw_Sheet/cao_cao/cao_cao_idle.png
+    Raw_Sheet/cao_cao/cao_cao_walk.png
+    Raw_Sheet/cao_cao/cao_cao_attack.png
+    Raw_Sheet/cao_cao/cao_cao_die.png
+
+发现过程不递归扫描其他目录，也不解析版本号。`generated/` 中的过程文件和带 `_sheet_vN` 的旧文件不会进入一键列表；需要先由产线晋级为上述定稿路径。
+
+使用顺序：
+
+1. 展开“一键导入”，从武将列表选择名字。
+2. 列表会显示发现的 sheet 状态数和“已入库（staging）”标记。
+3. 在确认框检查预填的 `base_key`；默认画布为 64×64。
+4. 开始导入。每个状态固定按 12 帧、`components` 连通域、fixed canvas 处理。
+5. 百分比进度条先显示“测量缩放中”（占 40%），再显示“导入中”（占 60%），并标出当前 state。
+6. 查看每个 state 的成功帧数或失败原因。
+7. 全部完成后工具自动载入该 `base_key`。
+
+只存在 staged 帧、没有新 sheet 的武将可直接从同一列表重新载入，不会重复切分。
+
+### 视频导入
+
+支持 `.mp4`、`.mov`、`.webm` 和 `.gif`，文件必须位于 `Product/ArtResource/` 内。
+
+1. 选择视频。
+2. 填写 `base_key`、`state` 和目标画布。
+3. 选择“每秒帧数”或“每隔帧数”，两者只用一个。
+4. 可选填开始秒和结束秒。
+5. 点“抽帧、标准化并载入”。
+
+视频先抽为 `frame_0001.png` 起的顺序帧，再复用图集切帧工具的统一缩放、底部中心锚和 fixed canvas 链路。单次最多 500 帧；超过时保留前 500 帧，并在结果中标记截断。当前版本不做 chroma 键控或自动裁剪。
+
+视频导入会立即创建后台作业；进度条覆盖“抽帧”与“标准化”两个阶段，各占总进度的 50%。页面切走或折叠入口时停止轮询，重新展开后继续读取同一作业。
+
+视频入口需要 Python 3、Pillow 和 `imageio-ffmpeg`。本机可用下面的命令确认：
+
+    python -c "import imageio_ffmpeg; print(imageio_ffmpeg.__version__); print(imageio_ffmpeg.get_ffmpeg_exe())"
+
+缺少 `imageio-ffmpeg` 时，只有视频入口报出明确错误；单图、一键导入和编辑器其余功能不受影响。
+
+视频抽帧命令行：
+
+    python tools/视频抽帧.py --video <视频> --out-dir <帧目录> --fps 12 --json-out <结果.json>
+
+也可用 `--step 2` 代替 `--fps 12`，并追加 `--start`、`--end` 和 `--max-frames`。
+
+## 编辑与保存
+
+导入或重开动画后：
+
+1. 在源帧库选择帧。单击单选，Ctrl 多选，Shift 连选。
+2. 点“加入所选源帧”建立播放序列。源帧可以重复加入。
+3. 在播放序列中复制、删除或拖动重排。
+4. 调整选中帧时长，或给整个 state 批量设时长。
+5. 给选中帧添加事件。同一帧允许多个事件。
+6. 设置循环或单次播放，在预览区检查节奏。
+7. 点“保存动画”。
+
+帧图命名为：
 
     {base_key}_{state}_{img}.png
 
 例如：
 
-    hero/cao_cao_attack_0.png
-    hero/cao_cao_attack_1.png
-    hero/cao_cao_attack_up_0.png
+    hero/cao_cao_lv1_attack_0.png
+    hero/cao_cao_lv1_attack_1.png
+    hero/cao_cao_lv1_attack_up_0.png
 
-扫描时先去掉末尾 _<整数>.png，再从配置词表里做最长 state 后缀匹配。因此 attack_up 会优先于 attack。词表在：
+如果同目录已有 `{base_key 末段}.anim.json`，载入时会恢复帧重复、顺序、逐帧时长、循环和事件。坏 JSON 或缺失 PNG 会锁住保存；只有明确点“重置为 PNG 默认”后才能继续。
+
+## 默认时长
+
+- idle、idle_*：整段 1.2 秒，默认循环。
+- walk、walk_*：整段 0.8 秒，默认循环。
+- attack、attack_*：整段 0.55 秒，默认单次。
+- cast：整段 0.6 秒，默认单次。
+- die：整段 0.9 秒，默认单次。
+- 未配置 state：每帧 0.0625 秒。
+
+配置词表和默认值在：
 
     tools/animation_tuner/config.json
 
-初始词表为：
+## 特效混合
 
-    idle, walk, walk_up, walk_down,
-    attack, attack_up, attack_down, die, cast
+1. 载入角色后展开“特效混合”，选择 state。
+2. 添加特效轨，选择来源 `base_key` 和 state。
+3. 调整起始帧、`src_from`、缩放、偏移、层级和透明度。
+4. 播放预览后保存 `.fxmix.json` 侧车。
+5. 填输出 state 并烘焙 PNG。
 
-匹配不到的文件会进入“未分组 PNG”。选中文件后填写完整 base_key 和 state，服务端会先确认它们能逐一重建为真实 PNG，再允许载入。
+填原 state 会要求确认覆写；填新 state 会与原帧并存。烘焙不会自动改写 anim json。
 
-## 使用顺序
+## 尺寸调整
 
-1. 在左侧目录树进入帧图所在目录。
-2. 点“扫描当前目录”，选择识别出的 base_key。
-3. 在源帧库选帧。单击单选，Ctrl 多选，Shift 连选。
-4. 点“加入所选源帧”建立播放序列。源帧库和播放序列彼此独立，同一张 PNG 可以重复加入。
-5. 在播放序列中复制、删除或拖动重排。拖动多个选中帧时会按块移动，事件跟随序列条目移动。
-6. 调整选中帧时长，或给整个 state 批量设时长。
-7. 给选中帧添加事件。一个帧条目可以有多个事件，重名允许；空白名称或带首尾空白的名称会被拒绝。
-8. 设置循环或单次播放，在预览区检查实际逐帧时长。背景可切换黑、白、透明、网格，也可以把当前选中帧设为半透明参考图。
-9. 点“保存动画”。
+载入并选中一个 state，点“尺寸调整”。可选 64×64、256×384 或自定义画布，再按内容高度或缩放百分比统一调整整组。
 
-保存成功后仍需在 Unity 中重生 manifest，改动才会进入热更清单。
+整组始终使用同一缩放系数，并按画布底部中心重新锚定。任一帧放不下会整组失败，不留下半组结果。
 
-## 默认值
+## 导出动画包
 
-- 每个源帧默认时长：0.0625 秒。
-- idle、walk、walk_* 默认循环。
-- attack、attack_*、die、cast 默认单次。
+挑帧、时长、事件和特效混合定稿后，点“导出动画包”。输出为：
 
-如果同目录已有 {base_key 末段}.anim.json，载入时会恢复帧重复、顺序、逐帧时长、循环设置和同帧多事件。坏 JSON 或引用缺失 PNG 时，页面会锁住保存，避免静默覆盖；只有点“重置为 PNG 默认”后才能继续。
+    Product/Game/resources/art/{base_key}.hdanim
 
-## 输出格式
+包内包含去重后的帧图集、状态时间线、事件和特效混合方案。编辑态散帧、anim json 和 fxmix 继续保留在 staging；动画包才是运行库产物。
 
-输出文件与帧图同目录，文件名由 base_key 自动推导，网页不能指定任意输出路径。例如：
+命令行等价物：
 
-    hero/cao_cao.anim.json
+    python tools/动画打包.py pack --src-dir <散帧目录> --base-key hero/xxx_lv1 --anim-json <路径> --out <路径>.hdanim
+    python tools/动画打包.py verify --bundle <路径>.hdanim
+    python tools/动画打包.py unpack --bundle <路径>.hdanim --out-dir <目录>
 
-内容：
-
-    {
-      "version": 1,
-      "base_key": "hero/cao_cao",
-      "states": {
-        "attack": {
-          "loop": false,
-          "frames": [
-            { "img": 2, "dur": 0.06 },
-            { "img": 1, "dur": 0.08 },
-            { "img": 2, "dur": 0.2 }
-          ],
-          "events": [
-            { "frame": 2, "name": "hit" }
-          ]
-        }
-      }
-    }
-
-events[].frame 是播放序列索引，不是 PNG 的 img 号。
+动画包写入成功后，工具会自动执行 `Product/Tools/重生清单.py`。重生失败时会等待 2 秒并重试 1 次；第二次仍失败不会推翻动画包导出成功，结果面板会显示失败原因，此时才需要手工重生 manifest。
 
 ## 自检
 
-安装 Node 后可运行：
+在本目录运行：
 
     npm run check
     npm test
 
-check 只做 JavaScript 语法检查。test 还会使用临时 art 根验证分组、默认值、序列操作、事件索引、路径逃逸、符号链接、保存和读回；临时目录在结束时删除。
+Python 语法检查：
+
+    python -m py_compile ../图集切帧.py tools/视频抽帧.py
+
+`npm test` 会在临时目录验证 Raw_Sheet 命名解析与一级发现、旧版文件忽略、staged 合并、hero/video 参数与路径限制、异步作业百分比、32 条 FIFO 与 10 分钟结果保留、mock Python 管线、移除的路由、动画读写、特效混合、动画包导出、manifest 重试降级和零联网约束。
 
 ## 来源与许可
 
-本工具基于 XSXB-Frame-Tuner 改造，原项目采用 MIT License，来源版本 089604f。许可原文见 LICENSE。
+本工具基于 XSXB-Frame-Tuner 版本 089604f 改造，原项目采用 MIT License。许可原文见 `LICENSE`。

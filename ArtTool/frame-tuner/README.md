@@ -1,9 +1,11 @@
 # HeroDefense Frame Tuner Desktop v2
 
-Frame Tuner 是 HeroDefense 的桌面动画工程编辑器。交付物是免安装目录，不是单文件
-安装包。将整个 `dist/FrameTuner-win-x64/` 目录复制到目标电脑后，双击其中的
-`FrameTuner.exe` 即可使用；成品已携带 Electron、Python worker 和 ffmpeg，不需要另装
-Node、npm、Python、pip 或 ffmpeg。
+Frame Tuner 是 HeroDefense 的桌面动画工程编辑器。源码固定在
+`Product/ArtTool/frame-tuner/`，唯一正式免安装成品固定在
+`Product/ArtTool/FrameTuner/`。双击
+`Product/ArtTool/FrameTuner/FrameTuner.exe` 即可使用；复制或交付时必须复制整个
+`FrameTuner/` 目录，不能只复制主 EXE。成品已携带 Electron、Python worker 和 ffmpeg，
+不需要另装 Node、npm、Python、pip 或 ffmpeg。
 
 ## 首次启动与导入
 
@@ -22,6 +24,58 @@ Node、npm、Python、pip 或 ffmpeg。
 目录后点击 `刷新角色列表` 即可，无需重启。正式资源键使用 `hero/<武将拼音>`，卡面文件
 使用 `<武将拼音>_card.png`；新流程不再使用 `_lv1` 命名。
 
+### 当前整角色动作合同
+
+`一键导入整角色` 只接受当前 11 个必做状态，每状态必须切出 16 帧，总计 176 帧：
+
+| 状态 | 循环 | 默认单帧时长 | 16 帧总时长 |
+|---|---:|---:|---:|
+| `idle_down` | 是 | `0.08s` | `1.28s` |
+| `combat_idle` | 是 | `0.08s` | `1.28s` |
+| `combat_idle_left` | 是 | `0.08s` | `1.28s` |
+| `walk` | 是 | `0.05s` | `0.80s` |
+| `walk_left` | 是 | `0.05s` | `0.80s` |
+| `walk_up` | 是 | `0.05s` | `0.80s` |
+| `walk_down` | 是 | `0.05s` | `0.80s` |
+| `attack` | 否 | `0.04s` | `0.64s` |
+| `attack_left` | 否 | `0.04s` | `0.64s` |
+| `die` | 否，停末帧 | `0.06s` | `0.96s` |
+| `die_left` | 否，停末帧 | `0.06s` | `0.96s` |
+
+对应的必需文件名是 `<角色>_<状态>.png`。缺少任一状态时整角色导入会明确失败，不会发布
+部分结果。新建上述状态或整角色导入时，工具自动填写表中循环标记和单帧时长；未知的自定义
+状态仍使用 `0.0625s/帧` 且默认不循环。新建工程与一键整角色导入现在固定使用 `32×32`
+逻辑画布。旧 `64×64` `.hdanimproj` 会保留原画布、状态、时长和循环标记继续打开、保存与
+导出，标题旁会显示“旧 64×64 画布项目”；工具不会缩放旧帧或把旧工程冒充成 32px 迁移。
+
+### 32px 与扩展画布
+
+工程格式 v2 为每个状态显式保存 `canvas_ext: [L, R, T]`，分别表示左、右、上方透明扩展；
+禁止向下扩展。32px 工程每个方向只接受 `0/8/16/32/64`，旧 64px 工程接受
+`0/16/32/64/128`。物理帧尺寸必须严格等于：
+
+```text
+宽 = 逻辑宽 + L + R
+高 = 逻辑高 + T
+```
+
+一键整角色导入可在角色目录放置可选的 `_ext.json`：
+
+```json
+{
+  "attack": [8, 16, 32],
+  "die_left": [16, 0, 8]
+}
+```
+
+未列出的状态使用 `[0,0,0]`；出现未知状态、非法挡位或物理尺寸不匹配时整项导入失败，
+当前工程不变。使用非零扩展新建的状态默认启用 `hide_hp`，仍可在状态属性中覆盖。预览区
+按完整物理画布显示图片，并在其中标出逻辑 32×32 区域、中心轴和脚底线；拖动仍按物理
+像素换算。导出时会归一化回项目逻辑坐标并写入负的左/上偏移，人物比例和脚底锚点不变。
+
+旧工程格式 v1 首次打开时只在内存中升级为 v2，并为状态补 `[0,0,0]`；原文件在用户主动
+保存前不会被改写。保存后为 v2，但原有 64×64 内容仍保持原尺寸和语义。
+
 整角色导入开始后，左侧“当前任务”面板会立即显示中文阶段、当前状态、百分比和进度条：
 “预处理动作图”对应逐状态读取 Raw Sheet，“生成标准帧”对应使用全局 scale 生成成品帧。
 同一任务内百分比只会前进，不会倒退。任务执行期间，单图、整角色、视频、打开动画包、
@@ -33,6 +87,24 @@ Node、npm、Python、pip 或 ffmpeg。
 完成后恢复；若已经进入“正在应用结果…”阶段，取消按钮会被禁用，以免把已经提交的结果
 误报成取消。整角色任务的安全超时上限为 `600` 秒，这只是异常兜底，不代表正常导入预期
 需要等待 600 秒。
+
+## 播放与预览
+
+点击 `播放` 后，播放头按每个帧格保存的真实时长连续推进；循环状态回到第一帧，非循环状态
+停在末尾。预览画布同步切换本体帧，并按当前状态规则合成本帧的 below 特效、本体和 above
+特效。图片解码期间保留上一张已经完整绘制的画面，禁止在下一帧准备好之前把画布清空，
+因此播放过程中不应出现持续透明、闪空或“播放头在动但动画不动”。
+
+### 单帧预览与位置校正
+
+- 点击任一本体帧或已有特效印记会立即暂停播放，把播放头跳到该列起点，并显示该列的
+  below 特效、本体和 above 特效完整合成结果。
+- 预览区的蓝色竖线是画布水平中心轴，金色横线是脚底/地面参考线。
+- 仅单独选中一个本体帧时，可在预览区直接拖动该帧。拖动按工程的 32×32、64×64
+  或其他逻辑画布尺寸换算为整数像素，并同步显示中文的水平、垂直位置。
+- 松开鼠标后只提交该帧现有的 `水平位置/垂直位置`；原始 PNG 不会被裁切、重写或烘焙。
+- 按 `Esc` 可取消本次拖动并恢复起始位置。多选帧与特效印记继续通过右侧
+  `调整选中帧属性` 面板批量修改，不会误触预览拖动。
 
 ### 导入卡片与任务反馈
 
@@ -72,25 +144,45 @@ npm test
 $env:PYTHONDONTWRITEBYTECODE='1'; npm run test:worker
 npm run test:e2e
 npm run build
+npm run publish:portable -- -PackageRoot "<绝对路径>\FrameTuner-win-x64"
 npm run verify:portable
 ```
 
 `npm run build` 会先重跑静态检查、JavaScript 测试、worker 测试和真实 Electron E2E，
-再生成：
+再在系统临时目录生成一个不会覆盖正式成品的唯一 staging：
 
 ```text
-dist/FrameTuner-win-x64/
+%TEMP%/HeroDefense-FrameTuner/stage-YYYYMMDD-HHMMSS-xxxxxxxx/
+├─ release-manifest.json
+├─ verification/
+│  ├─ normal-start.json
+│  └─ normal-start.png
+└─ FrameTuner-win-x64/
 ├─ FrameTuner.exe
 ├─ resources/app.asar
 └─ worker/FrameTunerWorker.exe
 ```
 
-`dist/` 与 `build/` 都是本机生成物，只用于本地验收或目录交付，不进入 Git。需要远程
-分发时使用发布附件，不要把整个目录作为普通 Git 文件提交。
+构建不会删除或改写 `Product/ArtTool/FrameTuner/`。候选完整验收后，显式运行
+`publish:portable` 才会更新正式目录；脚本会校验候选 manifest、文件数、字节数和
+EXE/ASAR/Worker 哈希，在复制前和切换前两次检查旧目录是否被占用，使用同卷目录重命名
+切换，并在新正式包复验失败时恢复并复验旧包。旧包被 VS Code、Frame Tuner 或其他程序
+持有时，发布会在改动任何旧文件前终止。
+
+发布成功后会删除本轮 backup、candidate、verification 和 release manifest，不保留成功
+历史；发布失败时优先恢复旧正式包，只有无法证明恢复成功时才保留并报告 recovery path。
+源码目录不得残留 `dist/`、`dist-*` 或正式 EXE 目录。正式 `FrameTuner/` 与临时构建输出
+均不进入 Git；需要远程分发时使用发布附件，不要把整个目录作为普通 Git 文件提交。
 
 `npm run verify:portable` 的 renderer smoke 会在隐藏的真实 Electron 页面里依次点击
 `单图导入`、`视频导入`、`打开动画包` 和 `一键导入整角色`，再点击取消并检查忙碌状态、
-进度更新、入口恢复和零残留；它不访问或修改 Product 正式文件。
+进度更新、入口恢复和零残留。随后它会载入红/绿两张真实本体帧，点击正式 `播放` 按钮并
+读取预览画布像素；只有全部采样非透明且两帧确实发生切换才通过。最后还会点击第二帧
+验证画布与播放头同步，再在真实预览画布拖动第一帧，确认只产生一次整数 `x/y` 提交。
+此外还会走一次正常应用入口，检查标题、根 DOM、应用实例、深色背景和空错误栏并保存截图；
+最后再次完全无参数启动，验证没有监听端口。该验证不访问或修改 Product 正式文件。
+临时候选因位于系统临时目录，构建器会用受控的 staged 验证模式提供测试专用 Product 根；
+发布过程对 incoming 和最终 `Product/ArtTool/FrameTuner/` 仍执行真实目录发现的普通启动门。
 
 ## 安全与常见问题
 
@@ -99,9 +191,11 @@ dist/FrameTuner-win-x64/
 - 提示“请选择 Product 目录”时，应选择同时含有 `Game/` 与 `ArtResource/` 的目录，
   不要选择仓库顶层或某个武将素材目录。
 - 提示 worker、Python 模块或 ffmpeg 缺失时，开发环境先按 `requirements.lock` 重装；
-  交付环境应重新复制完整的 `FrameTuner-win-x64` 目录，不要只复制主 EXE。
+  交付环境应重新复制完整的 `Product/ArtTool/FrameTuner/` 目录，不要只复制主 EXE。
 - 打开 `.hdanim` 被拒绝属于正常行为；请改为打开 `.hdanimproj`。
 - 非正常退出后若检测到恢复稿，请先核对恢复稿内容。确认要继续时恢复，确认正式工程更新
   时丢弃旧恢复稿；不要在不清楚来源时覆盖正式工程。
-- 便携验证失败后可重新执行 `npm run verify:portable`。该命令会在隔离 PATH 中检查
-  worker ping、工程保存/重开、禁止源码缓存、零监听端口和零残留进程。
+- 便携验证失败后可重新执行 `npm run verify:portable`。该命令默认验证
+  `Product/ArtTool/FrameTuner/`，并在退出前删除本轮私有验证证据；它会在隔离 PATH 中检查
+  Electron 关键运行文件、worker ping、工程保存/重开、正常入口 DOM/截图、禁止源码缓存、
+  零监听端口和零残留进程。

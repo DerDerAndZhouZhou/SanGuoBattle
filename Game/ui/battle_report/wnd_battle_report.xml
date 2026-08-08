@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Panel name="wnd_battle_report" anchor="stretch" margin="0,0,0,0" mousePassthrough="true">
+  <Image name="battle_report_popup" anchor="top-left" pos="144,-72" size="432,610" sprite="ui/guofeng/frame_ink" imageType="sliced" border="28,28,28,28" color="#F7EFD9FA" layoutCell="C2-C4/enemy-half">
+    <Text name="title" anchor="top-left" pos="14,-10" size="230,30" text="累计战报" fontSize="21" color="ink" align="left" />
+    <Button name="close_button" anchor="top-right" pos="-10,-8" size="82,38" color="#706554FF" onClick="BattleReport_Close">
+      <Text name="label" anchor="stretch" text="关闭" fontSize="14" color="paper" align="center" />
+    </Button>
+    <Image name="summary_bg" anchor="top-left" pos="14,-50" size="404,72" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF">
+      <Text name="summary_text" anchor="stretch" margin="8,5,8,5" text="" fontSize="12" color="ink" align="top-left" wrap="true" />
+    </Image>
+    <Panel name="filters" anchor="top-left" pos="14,-132" size="404,40">
+      <Button name="filter_all" anchor="left" pos="0,0" size="92,36" color="seal" onClick="BattleReport_OnFilterAll">
+        <Text name="label" anchor="stretch" text="全部" fontSize="13" color="paper" align="center" />
+      </Button>
+      <Button name="filter_damage" anchor="left" pos="100,0" size="92,36" color="#706554FF" onClick="BattleReport_OnFilterDamage">
+        <Text name="label" anchor="stretch" text="伤害/治疗" fontSize="11" color="paper" align="center" />
+      </Button>
+      <Button name="filter_event" anchor="left" pos="200,0" size="92,36" color="#706554FF" onClick="BattleReport_OnFilterEvent">
+        <Text name="label" anchor="stretch" text="关键事件" fontSize="12" color="paper" align="center" />
+      </Button>
+      <Button name="filter_round" anchor="right" pos="0,0" size="104,36" color="#4F7658FF" onClick="BattleReport_OnToggleRound">
+        <Text name="label" anchor="stretch" text="全部回合" fontSize="12" color="paper" align="center" />
+      </Button>
+    </Panel>
+    <List name="report_list" anchor="stretch" margin="14,180,14,14" direction="vertical" spacing="5" padding="0,0,0,0" color="#00000000" />
+  </Image>
+  <Scripts>
+    <Script event="OnLoad" fn="BattleReport_OnLoad" />
+  </Scripts>
+</Panel>

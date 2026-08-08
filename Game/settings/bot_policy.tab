@@ -1,0 +1,5 @@
+id	name	max_replacements	default_formation_id	hp_score_weight	output_score_weight	role_score_weight	troop_score_weight	passive_score_weight	same_troop_score_weight	retreat_check_ms	retreat_after_ms	retreat_threshold_bp	retreat_required_samples	lethal_guard_ms	stable_tiebreak
+int	string	int	int	int	int	int	int	int	int	int	int	int	int	int	string
+0	-	2	1	30	25	15	15	10	5	500	10000	7500	2	3000	hero_id
+策略ID	名称	最多替换次数	默认阵型	生命评分权重	输出评分权重	前后排评分权重	兵种覆盖权重	被动适配权重	同兵种协同权重	撤退采样毫秒	允许撤退起点毫秒	撤退战力阈值基点	连续低于阈值次数	斩杀与破营保护毫秒	稳定平局键
+1	标准人机	2	1	30	25	15	15	10	5	500	10000	7500	2	3000	hero_id

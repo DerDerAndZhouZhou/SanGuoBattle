@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import hashlib
 import io
 import json
@@ -438,6 +439,120 @@ class ProjectExportTests(unittest.TestCase):
             )
         verify_bundle(main_path, expected_base_key="hero/cao_cao")
         verify_bundle(vfx_path, expected_base_key="vfx/slash")
+
+    def test_project_export_normalizes_extended_32_frames_to_logical_offsets(self):
+        image = Image.new("RGBA", (56, 64), (40, 120, 220, 255))
+        stream = io.BytesIO()
+        image.save(stream, format="PNG")
+        payload = stream.getvalue()
+        digest = hashlib.sha256(payload).hexdigest()
+        entry = f"assets/{digest}.png"
+        (self.assets_root / entry).write_bytes(payload)
+        project = {
+            "format": "HeroDefenseAnimationProject",
+            "project_version": 2,
+            "project_id": "22222222-2222-4222-8222-222222222222",
+            "base_key": "hero/extended",
+            "canvas": [32, 32],
+            "assets": {
+                "body": {
+                    "entry": entry,
+                    "sha256": digest,
+                    "width": 56,
+                    "height": 64,
+                    "kind": "body",
+                    "source_state": "attack",
+                    "source_index": 0,
+                },
+            },
+            "states": {
+                "attack": {
+                    "loop": False,
+                    "hide_hp": True,
+                    "canvas_ext": [8, 16, 32],
+                    "vfx_overlay_order": "above",
+                    "columns": [{
+                        "id": "attack-column",
+                        "asset_id": "body",
+                        "duration": 0.04,
+                        "transform": self._transform(),
+                    }],
+                    "events": [],
+                    "effect_rows": [],
+                },
+            },
+        }
+        output = self.output_root / "hero" / "extended.hdanim"
+
+        compile_main_project(project, self.assets_root, output)
+        definition, _atlases, _bytes = anim_packer._read_bundle(output)
+
+        self.assertEqual(definition["canvas"], [32, 32])
+        frame_index = definition["states"]["attack"]["frames"][0]["f"]
+        self.assertEqual(definition["frames"][frame_index]["off"], [-8, -32])
+        self.assertIs(definition["states"]["attack"]["hide_hp"], True)
+
+    def test_raw_packer_accepts_v2_32_sidecar_and_legacy_v1_64_sidecar(self):
+        cases = [
+            ("raw32", (32, 32), (8, 16, 32), 2),
+            ("raw64", (64, 64), (16, 32, 64), 1),
+        ]
+        for leaf, logical, ext, version in cases:
+            with self.subTest(version=version):
+                base_key = f"hero/{leaf}"
+                src_dir = self.root / leaf / "art" / "hero"
+                src_dir.mkdir(parents=True)
+                source_size = (
+                    logical[0] + ext[0] + ext[1],
+                    logical[1] + ext[2],
+                )
+                Image.new("RGBA", source_size, (255, 255, 255, 255)).save(
+                    src_dir / f"{leaf}_attack_0.png"
+                )
+                anim_path = src_dir / f"{leaf}.anim.json"
+                anim_path.write_text(
+                    json.dumps(
+                        {
+                            "version": 1,
+                            "base_key": base_key,
+                            "states": {
+                                "attack": {
+                                    "loop": False,
+                                    "frames": [{"img": 0, "dur": 0.04}],
+                                }
+                            },
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                sidecar = {
+                    "version": version,
+                    "base_key": base_key,
+                    "state": "attack",
+                    "ext": list(ext),
+                }
+                if version == 2:
+                    sidecar["canvas"] = list(logical)
+                (src_dir / f"{leaf}.attack.canvas.json").write_text(
+                    json.dumps(sidecar),
+                    encoding="utf-8",
+                )
+                output = self.root / leaf / "out" / "hero" / f"{leaf}.hdanim"
+
+                anim_packer.pack_bundle(
+                    argparse.Namespace(
+                        base_key=base_key,
+                        src_dir=str(src_dir),
+                        anim_json=str(anim_path),
+                        out=str(output),
+                        fxmix=[],
+                        json_out=None,
+                    )
+                )
+                definition, _atlases, _bytes = anim_packer._read_bundle(output)
+                self.assertEqual(definition["canvas"], list(logical))
+                frame = definition["frames"][0]
+                self.assertEqual(frame["off"], [-ext[0], -ext[2]])
 
     def test_verifier_allows_tmp_path_only_with_explicit_expected_base_key(self):
         main_path = self.output_root / "hero" / "cao_cao.hdanim"

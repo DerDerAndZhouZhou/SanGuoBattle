@@ -54,6 +54,7 @@ function createTimelineProject() {
   project.states.attack = {
     loop: false,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [
       {
@@ -122,6 +123,7 @@ function createTimelineProject() {
   project.states.idle = {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "below",
     columns: [{
       id: "idle-column-a",

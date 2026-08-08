@@ -1,4 +1,0 @@
-trait_id	name	tag_field	tag_value	break_n	effect	value	note
-int	string	string	string	int	string	float	string
-0	-	faction	shu	3	eAtkPct	0	-
-羁绊ID	名称	计数列	目标值	触发数	效果	数值	说明

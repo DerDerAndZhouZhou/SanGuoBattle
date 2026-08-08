@@ -39,24 +39,24 @@ SAFE_TOKEN = re.compile(r"[A-Za-z0-9_]+")
 SAFE_HERO_NAME = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)*")
 SAFE_BASE_KEY = re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*")
 CANVAS = re.compile(r"([0-9]{2,4})x([0-9]{2,4})")
-EXT_STEPS = {0, 16, 32, 64, 128}
+EXT_STEPS_BY_CANVAS = {
+    (32, 32): {0, 8, 16, 32, 64},
+    (64, 64): {0, 16, 32, 64, 128},
+}
 DEFAULT_STATES = (
-    "idle",
-    "idle_left",
+    "idle_down",
+    "combat_idle",
+    "combat_idle_left",
     "walk",
     "walk_left",
     "walk_up",
     "walk_down",
     "attack",
     "attack_left",
-    "attack_up",
-    "attack_down",
-    "idle_up",
-    "idle_down",
     "die",
-    "cast",
-    "fx",
+    "die_left",
 )
+HERO_STATE_FRAME_COUNT = 16
 COMMAND_NAMES = (
     "ping",
     "slice_sheet",
@@ -333,31 +333,43 @@ def _parse_canvas(value: Any) -> str:
     return f"{width}x{height}"
 
 
-def _parse_ext(value: Any) -> list[int]:
+def _canvas_axes(canvas: str) -> tuple[int, int]:
+    match = CANVAS.fullmatch(canvas)
+    if not match:
+        raise ProtocolError("canvas must use WxH")
+    return int(match.group(1)), int(match.group(2))
+
+
+def _extension_steps(canvas: str) -> set[int]:
+    return EXT_STEPS_BY_CANVAS.get(_canvas_axes(canvas), {0})
+
+
+def _parse_ext(value: Any, canvas: str) -> list[int]:
+    allowed = _extension_steps(canvas)
     if (
         not isinstance(value, list)
         or len(value) != 3
         or any(
-            isinstance(item, bool) or not isinstance(item, int) or item not in EXT_STEPS
+            isinstance(item, bool) or not isinstance(item, int) or item not in allowed
             for item in value
         )
     ):
-        raise ProtocolError("ext must be [L,R,T] using 0/16/32/64/128")
+        steps = "/".join(str(item) for item in sorted(allowed))
+        raise ProtocolError(f"ext must be [L,R,T] using {steps}")
     return value
 
 
 def _canvas_arguments(payload: dict[str, Any]) -> list[str]:
-    canvas = _parse_canvas(payload.get("canvas", "64x64"))
+    canvas = _parse_canvas(payload.get("canvas", "32x32"))
     fixed_canvas = payload.get("fixed_canvas", False)
     if not isinstance(fixed_canvas, bool):
         raise ProtocolError("fixed_canvas must be boolean")
-    ext = _parse_ext(payload["ext"]) if "ext" in payload else None
+    ext = _parse_ext(payload["ext"], canvas) if "ext" in payload else None
     if ext is not None:
-        if canvas != "64x64":
-            raise ProtocolError("extended canvas requires logical canvas 64x64")
         if payload.get("fixed_canvas") is False and "fixed_canvas" in payload:
             raise ProtocolError("extended canvas requires fixed_canvas")
-        canvas = f"{64 + ext[0] + ext[1]}x{64 + ext[2]}"
+        width, height = _canvas_axes(canvas)
+        canvas = f"{width + ext[0] + ext[1]}x{height + ext[2]}"
         fixed_canvas = True
     arguments = ["--canvas", canvas]
     if fixed_canvas:
@@ -733,7 +745,12 @@ def discover_hero_sheets(
     return sorted(discovered, key=lambda item: item["state"])
 
 
-def _load_ext_map(import_root: Path, name: str, states: set[str]) -> dict[str, list[int]]:
+def _load_ext_map(
+    import_root: Path,
+    name: str,
+    states: set[str],
+    canvas: str,
+) -> dict[str, list[int]]:
     path = import_root / "Raw_Sheet" / name / "_ext.json"
     if not path.exists():
         return {}
@@ -744,7 +761,7 @@ def _load_ext_map(import_root: Path, name: str, states: set[str]) -> dict[str, l
     for state, ext in value.items():
         if state not in states:
             raise ProtocolError(f"_ext.json contains unknown state {state}")
-        result[state] = _parse_ext(ext)
+        result[state] = _parse_ext(ext, canvas)
     return result
 
 
@@ -768,15 +785,17 @@ def _write_canvas_sidecar(
     leaf: str,
     base_key: str,
     state: str,
+    canvas: tuple[int, int],
     ext: list[int],
 ) -> None:
     path = out_dir / f"{leaf}.{state}.canvas.json"
     atomic_write_json(
         path,
         {
-            "version": 1,
+            "version": 2,
             "base_key": base_key,
             "state": state,
+            "canvas": list(canvas),
             "ext": ext,
         },
     )
@@ -795,7 +814,8 @@ def _import_hero(payload: dict[str, Any], emit: Emit) -> dict[str, Any]:
     if not isinstance(name, str) or not SAFE_HERO_NAME.fullmatch(name):
         raise ProtocolError("name must be lowercase pinyin tokens")
     base_key = _safe_base_key(payload.get("base_key", f"hero/{name}"))
-    canvas = _parse_canvas(payload.get("canvas", "64x64"))
+    canvas = _parse_canvas(payload.get("canvas", "32x32"))
+    logical_canvas = _canvas_axes(canvas)
     state_words: tuple[str, ...] | list[str] = DEFAULT_STATES
     if "states" in payload:
         states = payload["states"]
@@ -810,7 +830,19 @@ def _import_hero(payload: dict[str, Any], emit: Emit) -> dict[str, Any]:
     sheets = discover_hero_sheets(import_root, name, state_words)
     if not sheets:
         raise ProtocolError("hero has no discovered Raw_Sheet files", "NOT_FOUND")
-    ext_map = _load_ext_map(import_root, name, {sheet["state"] for sheet in sheets})
+    discovered_states = {sheet["state"] for sheet in sheets}
+    missing_states = [state for state in state_words if state not in discovered_states]
+    if missing_states:
+        raise ProtocolError(
+            "hero is missing required Raw_Sheet states: " + ", ".join(missing_states),
+            "NOT_FOUND",
+        )
+    ext_map = _load_ext_map(
+        import_root,
+        name,
+        {sheet["state"] for sheet in sheets},
+        canvas,
+    )
     final_out_dir, leaf = _output_dir(output_root, base_key, create=False)
     probed: dict[str, float] = {}
     results: dict[str, dict[str, Any]] = {}
@@ -830,13 +862,16 @@ def _import_hero(payload: dict[str, Any], emit: Emit) -> dict[str, Any]:
                 paths = sheet_slicer.prepare_component_frames(
                     import_root / PurePosixPath(sheet["rel"]),
                     state_dir,
-                    count=12,
+                    count=HERO_STATE_FRAME_COUNT,
                 )
-                cells = sheet_slicer.load_frame_directory(state_dir, 12)
-                physical_canvas = sheet_slicer.parse_canvas(canvas)
+                cells = sheet_slicer.load_frame_directory(state_dir, HERO_STATE_FRAME_COUNT)
+                physical_canvas = logical_canvas
                 if state in ext_map:
                     left, right, top = ext_map[state]
-                    physical_canvas = (64 + left + right, 64 + top)
+                    physical_canvas = (
+                        logical_canvas[0] + left + right,
+                        logical_canvas[1] + top,
+                    )
                 min_margin = sheet_slicer.default_min_margin(physical_canvas)
                 probed[state] = sheet_slicer.measure_fixed_canvas_scale(
                     cells,
@@ -847,6 +882,7 @@ def _import_hero(payload: dict[str, Any], emit: Emit) -> dict[str, Any]:
                 results[state] = {
                     "state": state,
                     "rel": sheet["rel"],
+                    "ext": ext_map.get(state, [0, 0, 0]),
                     "ok": False,
                     "frames": 0,
                     "error": str(exc),
@@ -871,7 +907,7 @@ def _import_hero(payload: dict[str, Any], emit: Emit) -> dict[str, Any]:
                     "out_dir": str(out_dir),
                     "name_prefix": leaf,
                     "state": state,
-                    "count": 12,
+                    "count": HERO_STATE_FRAME_COUNT,
                     "mode": "standard",
                     "canvas": canvas,
                     "fixed_canvas": True,
@@ -885,6 +921,7 @@ def _import_hero(payload: dict[str, Any], emit: Emit) -> dict[str, Any]:
                     results[state] = {
                         "state": state,
                         "rel": sheet["rel"],
+                        "ext": ext_map.get(state, [0, 0, 0]),
                         "ok": ok,
                         "frames": len(result.get("frames", [])),
                         "error": None if ok else "frame validation did not pass",
@@ -895,12 +932,14 @@ def _import_hero(payload: dict[str, Any], emit: Emit) -> dict[str, Any]:
                             leaf,
                             base_key,
                             state,
+                            logical_canvas,
                             ext_map[state],
                         )
                 except Exception as exc:
                     results[state] = {
                         "state": state,
                         "rel": sheet["rel"],
+                        "ext": ext_map.get(state, [0, 0, 0]),
                         "ok": False,
                         "frames": 0,
                         "error": str(exc),
@@ -925,6 +964,7 @@ def _import_hero(payload: dict[str, Any], emit: Emit) -> dict[str, Any]:
         "ok": imported == len(ordered),
         "name": name,
         "base_key": base_key,
+        "canvas": list(logical_canvas),
         "imported": imported,
         "scale": global_scale,
         "results": ordered,

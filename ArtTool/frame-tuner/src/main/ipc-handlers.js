@@ -102,7 +102,6 @@ function validateImportSheet(value) {
     "boundary_alpha_limit",
   ]) optionalInteger(value, key, 0, Number.MAX_SAFE_INTEGER);
   if (value.canvas !== undefined) assertCanvas(value.canvas);
-  if (value.ext !== undefined) assertExt(value.ext);
   if (value.fixed_canvas !== undefined && typeof value.fixed_canvas !== "boolean") {
     throw new TypeError("fixed_canvas must be boolean");
   }
@@ -119,10 +118,9 @@ function validateImportSheet(value) {
     throw new TypeError("scale requires fixed_canvas");
   }
   if (value.ext !== undefined) {
-    const canvas = value.canvas === undefined ? [64, 64] : canvasAxes(value.canvas);
-    if (canvas[0] !== 64 || canvas[1] !== 64 || value.fixed_canvas !== true) {
-      throw new TypeError("ext requires 64x64 fixed_canvas");
-    }
+    const canvas = value.canvas === undefined ? [32, 32] : canvasAxes(value.canvas);
+    assertExt(value.ext, canvas);
+    if (value.fixed_canvas !== true) throw new TypeError("ext requires fixed_canvas");
   }
 }
 
@@ -312,11 +310,11 @@ function canvasAxes(value) {
   return axes;
 }
 
-function assertExt(value) {
-  const allowed = new Set([0, 16, 32, 64, 128]);
+function assertExt(value, canvas) {
+  const allowed = new Set(ProjectModel.extensionStepsForCanvas(canvas));
   if (!Array.isArray(value) || value.length !== 3
       || value.some((axis) => !Number.isInteger(axis) || !allowed.has(axis))) {
-    throw new TypeError("ext must be [L,R,T] using 0/16/32/64/128");
+    throw new TypeError(`ext must be [L,R,T] using ${[...allowed].join("/")}`);
   }
 }
 

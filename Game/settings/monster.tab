@@ -1,4 +1,0 @@
-id	name_cn	monster_type	chapter	hp	atk	speed	atk_range	atk_interval	atk_target	ai_id	sprite_key	state_seq_json	phys_reduce	magic_reduce	element	element_immune	element_weak	drop_table_id	boss_skill_ids	summon_monster_ids	lane_preference	is_three_kingdom_named	dark_source_npc_id	dark_color_shift	kill_gold
-string	string	Enum_MONSTER_TYPE	int	int	int	float	float	float	Enum_ATK_TARGET	int	string	json	float	float	Enum_ELEMENT	Enum_ELEMENT	Enum_ELEMENT	int	int[]	string[]	Enum_LANE_PREF	bool	int	string	int
-												{}											0	shift_hue:0,saturation:1,brightness:1	1
-怪物ID	怪物中文名	怪物类型	所属章节	HP	攻击力	移动速度	攻击射程	攻击间隔	攻击目标类型	AI类型	精灵资源键	状态序列JSON	物理减伤	魔法减伤	元素	免疫元素	弱化元素	掉落表ID	BOSS技能ID列表	召唤怪物ID列表	路径偏好	是否三国名将	暗黑源头npc_id	HSV色调偏移	击杀赏金(Phase4经济用)

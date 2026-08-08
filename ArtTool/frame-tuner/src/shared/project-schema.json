@@ -6,7 +6,7 @@
   "required": ["format", "project_version", "project_id", "base_key", "canvas", "assets", "states"],
   "properties": {
     "format": {"const": "HeroDefenseAnimationProject"},
-    "project_version": {"const": 1},
+    "project_version": {"const": 2},
     "project_id": {"type": "string", "minLength": 1},
     "base_key": {"type": "string", "pattern": "^hero/[a-z0-9_]+$"},
     "canvas": {
@@ -51,10 +51,16 @@
     "state": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["loop", "hide_hp", "vfx_overlay_order", "columns", "events", "effect_rows"],
+      "required": ["loop", "hide_hp", "canvas_ext", "vfx_overlay_order", "columns", "events", "effect_rows"],
       "properties": {
         "loop": {"type": "boolean"},
         "hide_hp": {"type": "boolean"},
+        "canvas_ext": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 128},
+          "minItems": 3,
+          "maxItems": 3
+        },
         "vfx_overlay_order": {"enum": ["above", "below"]},
         "columns": {"type": "array", "items": {"$ref": "#/$defs/column"}},
         "events": {"type": "array", "items": {"$ref": "#/$defs/event"}},

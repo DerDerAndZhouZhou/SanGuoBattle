@@ -11,6 +11,7 @@
     commonJs ? require("./import-view") : root.FrameTunerImportView,
     commonJs ? require("./properties-view") : root.FrameTunerPropertiesView,
     commonJs ? require("./timeline-view") : root.FrameTunerTimelineView,
+    commonJs ? require("./preview-interaction") : root.FrameTunerPreviewInteraction,
     root,
   );
   if (commonJs) {
@@ -27,6 +28,7 @@
   ImportView,
   PropertiesView,
   TimelineView,
+  PreviewInteraction,
   root,
 ) {
   function foregroundSurface(kind) {
@@ -83,6 +85,7 @@
     const elements = requiredElements(documentRef);
     const previewCache = new Map();
     const previewPromises = new Map();
+    const previewImages = new Map();
     const removers = [];
     let store = null;
     let jobView = null;
@@ -98,6 +101,7 @@
     let animationFrame = null;
     let lastTick = null;
     let drawVersion = 0;
+    let previewDrag = null;
     let disposed = false;
     let operationTail = Promise.resolve();
     let foregroundOperation = null;
@@ -334,6 +338,13 @@
       select: (token, modifiers) => {
         store.select(token, modifiers);
         placementTarget = null;
+        cancelPreviewDrag();
+        stopPlayback();
+        const snapshot = requireCurrentState();
+        currentTime = PreviewInteraction.columnStart(
+          snapshot.document.states[snapshot.currentState].columns,
+          token.columnId,
+        );
         render();
       },
       boxSelect: (tokens, options) => {
@@ -574,6 +585,7 @@
       listen(elements.stateSelect, "change", () => {
         const stateName = elements.stateSelect.value;
         store.changeState(stateName);
+        syncRecommendedFrameDuration(stateName);
         placementTarget = null;
         currentTime = 0;
         stopPlayback();
@@ -643,6 +655,15 @@
         render();
       });
       listen(elements.playToggle, "click", togglePlayback);
+      listen(elements.previewCanvas, "pointerdown", beginPreviewDrag);
+      listen(documentRef, "pointermove", movePreviewDrag);
+      listen(documentRef, "pointerup", finishPreviewDrag);
+      listen(elements.previewCanvas, "pointercancel", cancelPreviewDrag);
+      listen(elements.previewCanvas, "lostpointercapture", (event) => {
+        if (previewDrag && event.pointerId === previewDrag.pointerId) {
+          cancelPreviewDrag();
+        }
+      });
       listen(elements.flattenFrames, "click", () => {
         const operands = captureStateOperands();
         runForeground("flatten", "烘焙派生帧", () => flattenFrames(operands));
@@ -656,6 +677,11 @@
         render();
       }, {passive: false});
       listen(documentRef, "keydown", (event) => {
+        if (event.key === "Escape" && previewDrag) {
+          event.preventDefault();
+          cancelPreviewDrag();
+          return;
+        }
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
           event.preventDefault();
           if (!foregroundOperation) runForeground("save", "保存动画", save);
@@ -729,15 +755,164 @@
       await commitCandidate(candidate);
     }
 
-    async function applyTransform(field, value, {stateName, selection}) {
+    async function applyTransform(field, value, operands) {
+      await applyTransformPatch({[field]: value}, operands);
+    }
+
+    async function applyTransformPatch(patch, {stateName, selection}) {
       const snapshot = requireStateName(stateName);
       if (selection.length === 0) throw new Error("请先选择本体帧或特效印记");
       const candidate = TimelineModel.applySelectionTransform(
         snapshot.document,
         selection,
-        {[field]: value},
+        patch,
       );
       await commitCandidate(candidate);
+    }
+
+    function beginPreviewDrag(event) {
+      if (event.button !== 0 || event.isPrimary === false || playing || previewDrag) return;
+      const snapshot = requireCurrentState();
+      const token = PreviewInteraction.singleBodySelection(snapshot);
+      if (!token) return;
+      const state = snapshot.document.states[snapshot.currentState];
+      const column = state.columns.find((candidate) => candidate.id === token.columnId);
+      if (!column) return;
+      const bounds = elements.previewCanvas.getBoundingClientRect();
+      const displayWidth = elements.previewCanvas.clientWidth || bounds.width;
+      const displayHeight = elements.previewCanvas.clientHeight || bounds.height;
+      if (displayWidth <= 0 || displayHeight <= 0) return;
+
+      currentTime = PreviewInteraction.columnStart(state.columns, token.columnId);
+      timelineView.setPlayhead(currentTime);
+      previewDrag = {
+        pointerId: event.pointerId,
+        token: {...token},
+        stateName: snapshot.currentState,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        displayWidth,
+        displayHeight,
+        canvasWidth: elements.previewCanvas.width,
+        canvasHeight: elements.previewCanvas.height,
+        start: {
+          x: column.transform.x,
+          y: column.transform.y,
+        },
+        current: {
+          x: column.transform.x,
+          y: column.transform.y,
+        },
+        moved: false,
+        finishing: false,
+      };
+      if (typeof elements.previewCanvas.setPointerCapture === "function") {
+        elements.previewCanvas.setPointerCapture(event.pointerId);
+      }
+      elements.previewOffset.textContent = offsetLabel(previewDrag.current);
+      elements.previewOffset.hidden = false;
+      updatePreviewDragAffordance(snapshot);
+      drawPreview();
+      event.preventDefault();
+    }
+
+    function movePreviewDrag(event) {
+      if (!previewDrag
+          || previewDrag.finishing
+          || event.pointerId !== previewDrag.pointerId) return;
+      const delta = PreviewInteraction.logicalDragDelta({
+        startClientX: previewDrag.startClientX,
+        startClientY: previewDrag.startClientY,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        rectWidth: previewDrag.displayWidth,
+        rectHeight: previewDrag.displayHeight,
+        canvasWidth: previewDrag.canvasWidth,
+        canvasHeight: previewDrag.canvasHeight,
+      });
+      const moved = delta.x !== 0 || delta.y !== 0;
+      previewDrag.current = moved
+        ? PreviewInteraction.offsetFromDrag(previewDrag.start, delta)
+        : {...previewDrag.start};
+      previewDrag.moved = moved && (
+        previewDrag.current.x !== previewDrag.start.x
+        || previewDrag.current.y !== previewDrag.start.y
+      );
+      elements.previewOffset.textContent = offsetLabel(previewDrag.current);
+      drawPreview();
+      event.preventDefault();
+    }
+
+    function finishPreviewDrag(event) {
+      if (!previewDrag
+          || previewDrag.finishing
+          || event.pointerId !== previewDrag.pointerId) return;
+      const drag = previewDrag;
+      if (!drag.moved) {
+        clearPreviewDragState({redraw: true});
+        return;
+      }
+      drag.finishing = true;
+      releasePreviewPointer(drag);
+      const operands = {
+        stateName: drag.stateName,
+        selection: [{...drag.token}],
+      };
+      const patch = {...drag.current};
+      runQueued(async () => {
+        try {
+          await applyTransformPatch(patch, operands);
+        } finally {
+          if (previewDrag === drag) {
+            clearPreviewDragState({redraw: false});
+            render();
+          }
+        }
+      });
+      event.preventDefault();
+    }
+
+    function cancelPreviewDrag(event) {
+      if (!previewDrag || previewDrag.finishing) return;
+      if (event && Number.isInteger(event.pointerId)
+          && event.pointerId !== previewDrag.pointerId) return;
+      clearPreviewDragState({redraw: true});
+    }
+
+    function clearPreviewDragState({redraw}) {
+      const drag = previewDrag;
+      previewDrag = null;
+      if (drag) releasePreviewPointer(drag);
+      elements.previewOffset.hidden = true;
+      elements.previewStage.classList.remove("dragging");
+      if (store && !disposed) updatePreviewDragAffordance(store.getState());
+      if (redraw && store && !disposed) drawPreview();
+    }
+
+    function releasePreviewPointer(drag) {
+      if (!drag || typeof elements.previewCanvas.hasPointerCapture !== "function") return;
+      if (elements.previewCanvas.hasPointerCapture(drag.pointerId)) {
+        elements.previewCanvas.releasePointerCapture(drag.pointerId);
+      }
+    }
+
+    function validatePreviewDrag(snapshot) {
+      if (!previewDrag) return;
+      const selected = PreviewInteraction.singleBodySelection(snapshot);
+      if (previewDrag.stateName === snapshot.currentState
+          && selected
+          && selected.columnId === previewDrag.token.columnId) return;
+      clearPreviewDragState({redraw: false});
+    }
+
+    function updatePreviewDragAffordance(snapshot) {
+      const enabled = !playing && PreviewInteraction.singleBodySelection(snapshot) !== null;
+      elements.previewStage.classList.toggle("drag-enabled", enabled);
+      elements.previewStage.classList.toggle("dragging", previewDrag !== null);
+    }
+
+    function offsetLabel(offset) {
+      return `水平位置 ${offset.x} · 垂直位置 ${offset.y}`;
     }
 
     async function replaceSelectedAsset(assetId, {stateName, selection}) {
@@ -762,9 +937,6 @@
         snapshot.document,
         stateName,
         assetIds,
-        capturedStateName === null
-          ? {loop: /^(?:idle|walk)/i.test(stateName)}
-          : {},
       );
       await commitCandidate(candidate, {currentState: stateName, preserveTransient: false});
     }
@@ -819,6 +991,7 @@
         }
         previewCache.clear();
         previewPromises.clear();
+        previewImages.clear();
         fileName = result.fileName || "";
         store.replaceDocument(result.document);
         placementTarget = null;
@@ -894,18 +1067,20 @@
           && !windowRef.confirm("当前工程有未保存修改，仍要新建角色工程吗？")) {
         return {tone: "canceled", message: "已取消一键导入整角色"};
       }
-      const current = store.getState();
       const blank = ProjectModel.createProject({
         baseKey: `hero/${settings.heroName}`,
-        canvas: current.document.canvas,
       });
       const result = await api.importHero({
         name: settings.heroName,
         kind: "body",
         base_key: `hero/${settings.heroName}`,
         canvas: blank.canvas,
+        states: [...Commands.HERO_ACTION_STATES],
       });
       if (!result || !Array.isArray(result.items) || !result.assetPatch
+          || !Array.isArray(result.canvas) || !sameNumberArray(result.canvas, blank.canvas)
+          || !result.stateCanvasExt || typeof result.stateCanvasExt !== "object"
+          || Array.isArray(result.stateCanvasExt)
           || typeof result.importToken !== "string"
           || !/^[a-f0-9]{64}$/.test(result.importToken)) {
         throw new Error("整角色导入结果不完整");
@@ -927,16 +1102,23 @@
           occurrenceIndex,
         });
       });
-      const states = [...groups.keys()].sort();
+      const states = [
+        ...Commands.HERO_ACTION_STATES.filter((stateName) => groups.has(stateName)),
+        ...[...groups.keys()]
+          .filter((stateName) => !Commands.HERO_ACTION_STATES.includes(stateName))
+          .sort(),
+      ];
       if (states.length === 0) throw new Error("整角色导入没有产生本体帧");
       states.forEach((stateName) => {
+        if (!Object.hasOwn(result.stateCanvasExt, stateName)) {
+          throw new Error("整角色导入状态缺少画布扩展信息");
+        }
         const assetIds = groups.get(stateName)
           .sort((left, right) => left.index - right.index
             || left.occurrenceIndex - right.occurrenceIndex)
           .map((value) => value.assetId);
         candidate = Commands.appendBodyAssets(candidate, stateName, assetIds, {
-          duration: 0.0625,
-          loop: /^(?:idle|walk)/i.test(stateName),
+          canvasExt: result.stateCanvasExt[stateName],
         });
       });
       const validation = ProjectModel.validateProject(candidate);
@@ -964,6 +1146,7 @@
       }
       previewCache.clear();
       previewPromises.clear();
+      previewImages.clear();
       rememberImportPreviews(result);
       fileName = "";
       placementTarget = null;
@@ -1014,10 +1197,7 @@
       if (appendBody) {
         const assetIds = result.items.map((item) => item.assetId);
         if (assetIds.length === 0) throw new Error("导入没有产生帧");
-        const createsState = !Object.hasOwn(candidate.states, stateName);
-        candidate = Commands.appendBodyAssets(candidate, stateName, assetIds, {
-          ...(createsState ? {loop: /^(?:idle|walk)/i.test(stateName)} : {}),
-        });
+        candidate = Commands.appendBodyAssets(candidate, stateName, assetIds);
       }
       if (!(await beginApplyingResult())) return false;
       await commitCandidate(candidate, appendBody
@@ -1030,7 +1210,10 @@
 
     function rememberImportPreviews(result) {
       result.items.forEach((item) => {
-        if (item.preview) previewCache.set(item.assetId, item.preview);
+        if (item.preview) {
+          previewCache.set(item.assetId, item.preview);
+          previewImages.delete(item.assetId);
+        }
       });
     }
 
@@ -1122,9 +1305,26 @@
       return promise;
     }
 
+    async function loadPreviewImage(assetId) {
+      const source = await loadPreview(assetId);
+      const cached = previewImages.get(assetId);
+      if (cached && cached.source === source) return cached.promise;
+      const entry = {
+        source,
+        promise: null,
+      };
+      entry.promise = loadImage(source, windowRef).catch((error) => {
+        if (previewImages.get(assetId) === entry) previewImages.delete(assetId);
+        throw error;
+      });
+      previewImages.set(assetId, entry);
+      return entry.promise;
+    }
+
     function render() {
       if (!store || disposed) return;
       const snapshot = store.getState();
+      validatePreviewDrag(snapshot);
       updateTitle(snapshot);
       renderStateControls(snapshot);
       importView.renderAssets(snapshot.document, previewCache);
@@ -1133,6 +1333,7 @@
       elements.pixelsPerSecond.value = String(Math.round(pixelsPerSecond));
       elements.pixelsPerSecondValue.textContent = `${Math.round(pixelsPerSecond)} px/s`;
       timelineView.setPlayhead(currentTime);
+      updatePreviewDragAffordance(snapshot);
       drawPreview();
     }
 
@@ -1156,12 +1357,24 @@
       elements.stateLoop.checked = state ? state.loop : false;
       elements.stateHideHp.checked = state ? state.hide_hp : false;
       elements.overlayOrder.value = state ? state.vfx_overlay_order : "above";
-      void previous;
+      if (snapshot.currentState !== null && previous !== snapshot.currentState) {
+        syncRecommendedFrameDuration(snapshot.currentState);
+      }
+    }
+
+    function syncRecommendedFrameDuration(stateName) {
+      elements.frameDuration.value = String(Commands.defaultDurationForState(stateName));
     }
 
     function updateTitle(snapshot) {
       const leaf = fileName || snapshot.document.base_key.split("/").at(-1) || "未保存动画";
+      const [canvasWidth, canvasHeight] = snapshot.document.canvas;
+      const legacyCanvas = canvasWidth === 64 && canvasHeight === 64;
       elements.projectName.textContent = leaf;
+      elements.canvasModeBadge.textContent = legacyCanvas
+        ? "旧 64×64 画布项目"
+        : `${canvasWidth}×${canvasHeight} 逻辑画布`;
+      elements.canvasModeBadge.dataset.legacy = String(legacyCanvas);
       documentRef.title = `Frame Tuner — ${leaf}${snapshot.dirty ? "*" : ""}`;
     }
 
@@ -1179,6 +1392,7 @@
         stopPlayback();
         return;
       }
+      cancelPreviewDrag();
       const snapshot = requireCurrentState();
       const total = TimelineModel.computeTimeline(
         snapshot.document.states[snapshot.currentState].columns,
@@ -1188,6 +1402,7 @@
       playing = true;
       lastTick = null;
       elements.playToggle.textContent = "暂停";
+      updatePreviewDragAffordance(snapshot);
       animationFrame = windowRef.requestAnimationFrame(tick);
     }
 
@@ -1216,6 +1431,7 @@
       elements.playToggle.textContent = "播放";
       if (animationFrame !== null) windowRef.cancelAnimationFrame(animationFrame);
       animationFrame = null;
+      if (store && !disposed) updatePreviewDragAffordance(store.getState());
     }
 
     async function drawPreview() {
@@ -1223,13 +1439,23 @@
       const version = ++drawVersion;
       const snapshot = store.getState();
       const canvas = elements.previewCanvas;
-      canvas.width = snapshot.document.canvas[0];
-      canvas.height = snapshot.document.canvas[1];
+      const state = snapshot.currentState === null
+        ? null
+        : snapshot.document.states[snapshot.currentState];
+      const geometry = PreviewInteraction.previewGeometry(
+        snapshot.document.canvas,
+        state ? state.canvas_ext : [0, 0, 0],
+      );
+      applyPreviewGeometry(elements, geometry);
+      const [canvasWidth, canvasHeight] = geometry.physicalCanvas;
+      if (canvas.width !== canvasWidth) canvas.width = canvasWidth;
+      if (canvas.height !== canvasHeight) canvas.height = canvasHeight;
       const context = canvas.getContext("2d");
-      context.clearRect(0, 0, canvas.width, canvas.height);
       context.imageSmoothingEnabled = false;
-      if (snapshot.currentState === null) return;
-      const state = snapshot.document.states[snapshot.currentState];
+      if (snapshot.currentState === null) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
       const timeline = TimelineModel.computeTimeline(state.columns, 1);
       const time = Math.min(currentTime, Math.max(0, timeline.totalDuration - Number.EPSILON));
       const item = timeline.items.find((value) => time >= value.start && time < value.end)
@@ -1246,18 +1472,27 @@
           : state.vfx_overlay_order;
         (order === "below" ? below : above).push(stamp);
       });
+      const bodyTransform = previewDrag
+        && previewDrag.stateName === snapshot.currentState
+        && previewDrag.token.columnId === column.id
+        ? {...column.transform, ...previewDrag.current}
+        : column.transform;
       const layers = [
         ...below.map((stamp) => ({assetId: stamp.asset_id, transform: stamp.transform})),
-        {assetId: column.asset_id, transform: column.transform},
+        {assetId: column.asset_id, transform: bodyTransform},
         ...above.map((stamp) => ({assetId: stamp.asset_id, transform: stamp.transform})),
       ];
       const loaded = await Promise.all(layers.map(async (layer) => ({
         ...layer,
-        image: await loadImage(await loadPreview(layer.assetId), windowRef),
-      }))).catch(() => []);
+        image: await loadPreviewImage(layer.assetId),
+      }))).catch(() => null);
       if (version !== drawVersion || disposed) return;
+      if (!loaded) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
       context.clearRect(0, 0, canvas.width, canvas.height);
-      loaded.forEach((layer) => drawLayer(context, canvas, layer.image, layer.transform));
+      loaded.forEach((layer) => drawLayer(context, geometry, layer.image, layer.transform));
     }
 
     function requireCurrentState() {
@@ -1302,6 +1537,7 @@
 
     function destroyInstance() {
       if (disposed) return;
+      cancelPreviewDrag();
       disposed = true;
       stopPlayback();
       if (offProgress) offProgress();
@@ -1309,6 +1545,7 @@
       if (timelineView) timelineView.destroy();
       if (importView) importView.destroy();
       if (jobView) jobView.destroy();
+      previewImages.clear();
     }
 
     return Object.freeze({
@@ -1327,6 +1564,7 @@
       timelineRoot: "#timeline-root",
       assetLibrary: "#asset-library",
       projectName: "#project-name",
+      canvasModeBadge: "#canvas-mode-badge",
       messageStack: ".message-stack",
       statusMessage: "#status-message",
       errorMessage: "#error-message",
@@ -1366,7 +1604,10 @@
       pixelsPerSecondValue: "#pixels-per-second-value",
       playToggle: "#play-toggle",
       flattenFrames: "#flatten-frames",
+      previewStage: "#preview-stage",
       previewCanvas: "#preview-canvas",
+      previewLogicalGuide: "#preview-logical-guide",
+      previewOffset: "#preview-offset",
     };
     return Object.fromEntries(Object.entries(selectors).map(([key, selector]) => {
       const value = documentRef.querySelector(selector);
@@ -1440,6 +1681,12 @@
       && left.columnId === right.columnId);
   }
 
+  function sameNumberArray(left, right) {
+    return Array.isArray(left) && Array.isArray(right)
+      && left.length === right.length
+      && left.every((value, index) => Number.isFinite(value) && value === right[index]);
+  }
+
   function randomId(prefix) {
     const value = root.crypto && typeof root.crypto.randomUUID === "function"
       ? root.crypto.randomUUID()
@@ -1488,15 +1735,37 @@
     });
   }
 
-  function drawLayer(context, canvas, image, transform) {
+  function applyPreviewGeometry(elements, geometry) {
+    const canvasLeft = (1 - geometry.display.widthScale) / 2;
+    const canvasTop = (1 - geometry.display.heightScale) / 2;
+    Object.assign(elements.previewCanvas.style, {
+      left: `${canvasLeft * 100}%`,
+      top: `${canvasTop * 100}%`,
+      width: `${geometry.display.widthScale * 100}%`,
+      height: `${geometry.display.heightScale * 100}%`,
+    });
+    Object.assign(elements.previewLogicalGuide.style, {
+      left: `${(0.5 + geometry.guide.leftScale) * 100}%`,
+      top: `${(0.5 + geometry.guide.topScale) * 100}%`,
+      width: `${geometry.guide.widthScale * 100}%`,
+      height: `${geometry.guide.heightScale * 100}%`,
+    });
+  }
+
+  function drawLayer(context, geometry, image, transform) {
+    const isStateCanvas = image.naturalWidth === geometry.physicalCanvas[0]
+      && image.naturalHeight === geometry.physicalCanvas[1];
+    const sourceAnchor = isStateCanvas
+      ? geometry.logicalCenter
+      : {x: image.naturalWidth / 2, y: image.naturalHeight / 2};
     context.save();
     context.globalAlpha = transform.opacity;
     context.translate(
-      canvas.width / 2 + transform.x,
-      canvas.height / 2 - transform.y,
+      geometry.logicalCenter.x + transform.x,
+      geometry.logicalCenter.y - transform.y,
     );
     context.scale(transform.scale_x, transform.scale_y);
-    context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+    context.drawImage(image, -sourceAnchor.x, -sourceAnchor.y);
     context.restore();
   }
 

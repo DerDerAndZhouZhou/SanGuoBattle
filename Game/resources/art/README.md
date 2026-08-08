@@ -1,91 +1,53 @@
-# Game/art/ — 美术资源根目录
+# Game/resources/art — 运行时美术资源
 
-本目录下所有内容**走 CDN 热更**（不进 Unity 主包），由 `ResourceHost` 通过 manifest 增量下载到 `persistentDataPath/Game/art/`。
+本目录属于 `Product/Game` 热更数据，由 `ResourceHost` 按
+`Product/Game/manifest.json` 读取。资源键统一使用相对
+`resources/art/` 的无扩展名小写路径；配置表和 Lua 不得写绝对路径。
 
-GDD 铁律：所有跟随数据变化的美术资源必须在 `Game/config/*.txt` 中以 `*_key` 字段引用。详见 `Docs/GDD/1_整体.md §0.1`。
+## 现行目录
 
----
+| 目录 | 内容 | 主要引用 |
+|---|---|---|
+| `hero/` | 武将 32×32、11 状态×16 帧自包含动画包、512×512 卡面与 256×256 同源头像 | `npc.sprite_key`、`npc_card_sprite.card_sprite_key`、HUD 头像 |
+| `scene/` | 720×1280 纯地形战场背景 | `ui/scene3d/battlefield.xml` |
+| `ui/` | 当前菜单、战场 HUD、进度条和网格高亮 | `ui_asset.tab`、C# 通用视图 |
+| `vfx/` | 技能和受击帧序列或 `.hdanim` | `hero_innate_skill.vfx_key`、`vfx.tab` |
+| `font/` | 内置中文字体子集 | UI 构建层 |
+| `atlas/` | 仅保留的兼容/编辑器素材，不得作为新对局入口 | 非正式 Match 数据 |
 
-## 目录结构
+兵种与建筑正式资源按 `npc.sprite_key` 创建 `troop/`、`building/`
+目录；资源尚未提供时由渲染层使用安全占位，不得把主营、拒马或箭塔
+烘进战场背景。
 
-| 子目录 | 内容 | 关联配置表 | 后缀 |
-|-------|------|-----------|------|
-| `tower/` | 塔默认形象 + lv.2/3/4 换皮 | `tower.sprite_key` / `tower_upgrade.sprite_variant` | `.png` |
-| `enemy/` | 普通敌人 + boss | `enemy.sprite_key` | `.png` |
-| `hero/` | 神话英雄圆头像 | `hero.portrait_key` | `.png` |
-| `npc/` | NPC 立绘（维京铁匠 / 老巫师 / 剧情） | `npc.portrait_key` | `.png` |
-| `bg/` | 战场背景 + 红月场景 | `chapter.bg_normal_key` / `bg_red_moon_key` | `.png` `.jpg` |
-| `castle/` | 城堡换皮 | `chapter.castle_skin_key` | `.png` |
-| `menu_decor/` | 主菜单装饰 mob | `menu_decor.sprite_key` | `.png` |
-| `projectile/` | 投射物（箭/火球/炮弹/穿透/闪电） | `projectile.sprite_key` | `.png` |
-| `sfx/` | 短促音效（PCM 16-bit WAV） | `sfx.clip_key` | `.wav` |
-| `bgm/` | 章节背景音乐 | `chapter.bgm_key` | `.ogg` `.mp3` |
-| `ui/` | 通用 UI（图标 / 按钮 9-slice / 面板 / 进度条 / 角标） | `ui_asset.sprite_key` / `buff.icon_key` 等 | `.png` |
-| `i18n/` | 多语言文案 | （独立路径，不进配置表） | `.txt` |
+## 命名规则
 
-> ⚠️ VFX Prefab **不在本目录**，放在 `HeroDefenseEngine/Assets/Resources/vfx/`（MVP 走 Unity 主包，M3+ 接 Addressables 后才热更）。
+- 小写英文和下划线，禁止空格及大小写混用。
+- 动画包直接使用武将名：`hero/guan_yu.hdanim`。
+- 动作帧：`{hero}_{state}_{index}.png`，不使用 `_lv1` 等版本后缀。
+- 卡面：`hero/guan_yu_card.png`，由同一 UI 原画母版派生为 512×512。
+- 头像：`hero/guan_yu_avatar.png`，由同一母版派生为 256×256。
+- 场景动画状态固定为
+  `idle_down / combat_idle / combat_idle_left / walk / walk_left /
+  walk_up / walk_down / attack / attack_left / die / die_left`，每状态 16 帧。
+- 具体画布、锚点、方向和扩展画布规则以
+  `Docs/art-generation-rules.md` 为唯一权威。
 
----
+示例：
 
-## 命名规范
+```text
+hero/guan_yu.hdanim
+hero/guan_yu_card.png
+hero/guan_yu_avatar.png
+scene/battlefield_terrain.png
+ui/guofeng/btn_seal.png
+```
 
-- **格式**：`{category}/{id}_{variant}.{ext}`
-- **小写 + 下划线**：避免 WebGL CDN 大小写敏感
-- **不要空格**：URL encoding 麻烦
-- **例**：✅ `tower/archer_01_lv2.png` ❌ `Tower/Archer 01.PNG`
+## 接入流程
 
----
+1. 在美术工具中完成透明边、脚底线、方向与 176 帧验收。
+2. 将正式资源写入对应目录，配置只填无扩展名资源键。
+3. 执行 Unity 菜单 `Tools/HeroDefense/Regenerate Manifest`。
+4. 静态门、Unity 冷启动和目标界面验收全部通过后再发布热更。
 
-## 占位资源（强制每个目录必备）
-
-加载失败时 `LuaHost.LoadSprite/LoadAudio/LoadPrefab` 自动回落到同目录 `default.*`：
-
-| 占位 | 替代场景 |
-|------|---------|
-| `tower/default.png` | 塔 sprite_key 缺失 |
-| `enemy/default.png` | 敌人 sprite_key 缺失 |
-| `hero/default_portrait.png` | 神话英雄头像缺失 |
-| `npc/default.png` | NPC 立绘缺失 |
-| `bg/desert_default.png` | 战场背景缺失（普通） |
-| `bg/red_moon_default.png` | 战场背景缺失（红月） |
-| `castle/skin_default.png` | 城堡换皮缺失 |
-| `menu_decor/default.png` | 装饰 mob 缺失 |
-| `projectile/default.png` | 投射物缺失 |
-| `ui/default.png` | UI sprite 缺失 |
-| `ui/icon_default.png` | UI 图标缺失 |
-| `sfx/default.wav` | 音效缺失 |
-| `Resources/vfx/default` | VFX Prefab 缺失（特殊位置） |
-
-> 实际美术替换后只需把 `default.png` 换掉即可（命名不变，业务层零改动）。
-
----
-
-## 资源尺寸建议（竖屏 560×994）
-
-| 资源 | 推荐尺寸 |
-|------|---------|
-| 塔 / 敌人 sprite | 64×64 ~ 128×128 px |
-| 神话英雄 portrait | 128×128 px |
-| buff icon / 节点 icon | 48×48 ~ 64×64 px |
-| 9-slice 按钮 | 边缘留 8-12 px 安全边 |
-| 战场背景 | 560×900 px（顶部 100 px 给 UI 顶栏） |
-| 装饰 mob | 32×32 ~ 48×48 px |
-| 投射物 | 16×32 ~ 32×64 px |
-
----
-
-## 当前状态
-
-**所有目录均为空**（等美术资源接入）。
-
-业务层调 `Resource_LoadSprite("tower/archer_01.png")` 时会触发占位回落 + LogWarning，不会崩溃。
-
----
-
-## 资源接入流程
-
-1. 美术按命名规范出图 → 放对应子目录
-2. 策划在配置表（如 `tower.txt`）填 `sprite_key = "tower/archer_01.png"`
-3. 跑 Unity 菜单 `Tools/HeroDefense/Regenerate Manifest` 生成 `manifest.json` MD5 清单
-4. 上传 `Game/art/` 到 CDN（manifest.json 一并上传）
-5. 玩家首启或热更触发时，`HotUpdateHost` 增量下载新资源到 `persistentDataPath/Game/art/`
+缺失正式美术可以降级为占位，但不得请求虚构的默认资源、写入旧玩法
+资源键或产生重复 Warning。

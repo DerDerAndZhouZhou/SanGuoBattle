@@ -1,4 +1,0 @@
-level_id	lane_id	lane_type	waypoints_json	spawn_x_offset	spawn_y_jitter	lane_color_debug
-int	int	Enum_LANE_TYPE	json	float	float	string
-			[]
-关卡ID	路径ID	路径类型	路径点JSON	出生X偏移	出生Y抖动	调试色

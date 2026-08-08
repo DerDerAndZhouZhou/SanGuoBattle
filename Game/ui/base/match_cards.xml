@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Templates>
+  <Image name="main_hero_row" size="630,172" color="#00000000">
+    <Button name="slot_1" anchor="top-left" pos="0,0" size="202,164" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="MainMenu_OnHeroCard">
+      <Image name="portrait" anchor="left" pos="8,0" size="72,140" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-left" pos="84,-12" size="108,28" text="" fontSize="18" color="ink" align="left" />
+      <Text name="hero_info" anchor="top-left" pos="84,-44" size="108,72" text="" fontSize="13" color="ink" align="top-left" wrap="true" />
+      <Text name="owned_badge" anchor="bottom-right" pos="-8,8" size="104,24" text="" fontSize="13" color="seal" align="right" />
+    </Button>
+    <Button name="slot_2" anchor="top-left" pos="214,0" size="202,164" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="MainMenu_OnHeroCard">
+      <Image name="portrait" anchor="left" pos="8,0" size="72,140" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-left" pos="84,-12" size="108,28" text="" fontSize="18" color="ink" align="left" />
+      <Text name="hero_info" anchor="top-left" pos="84,-44" size="108,72" text="" fontSize="13" color="ink" align="top-left" wrap="true" />
+      <Text name="owned_badge" anchor="bottom-right" pos="-8,8" size="104,24" text="" fontSize="13" color="seal" align="right" />
+    </Button>
+    <Button name="slot_3" anchor="top-left" pos="428,0" size="202,164" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="MainMenu_OnHeroCard">
+      <Image name="portrait" anchor="left" pos="8,0" size="72,140" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-left" pos="84,-12" size="108,28" text="" fontSize="18" color="ink" align="left" />
+      <Text name="hero_info" anchor="top-left" pos="84,-44" size="108,72" text="" fontSize="13" color="ink" align="top-left" wrap="true" />
+      <Text name="owned_badge" anchor="bottom-right" pos="-8,8" size="104,24" text="" fontSize="13" color="seal" align="right" />
+    </Button>
+  </Image>
+
+  <Image name="match_replacement_row" size="620,124" color="#00000000">
+    <Button name="slot_1" anchor="top-left" pos="0,0" size="302,116" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="WndMatchSetup_OnReplacementCard">
+      <Image name="portrait" anchor="left" pos="8,0" size="72,100" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-left" pos="90,-10" size="196,26" text="" fontSize="18" color="ink" align="left" />
+      <Text name="hero_info" anchor="top-left" pos="90,-42" size="196,60" text="" fontSize="13" color="ink" align="top-left" wrap="true" />
+    </Button>
+    <Button name="slot_2" anchor="top-left" pos="318,0" size="302,116" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="WndMatchSetup_OnReplacementCard">
+      <Image name="portrait" anchor="left" pos="8,0" size="72,100" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-left" pos="90,-10" size="196,26" text="" fontSize="18" color="ink" align="left" />
+      <Text name="hero_info" anchor="top-left" pos="90,-42" size="196,60" text="" fontSize="13" color="ink" align="top-left" wrap="true" />
+    </Button>
+  </Image>
+
+  <Image name="match_passive_row" size="620,112" color="#00000000">
+    <Button name="slot_1" anchor="top-left" pos="0,0" size="302,104" color="#F2E6CCF2" onClick="WndMatchSetup_OnPassiveCard">
+      <Text name="passive_name" anchor="top-left" pos="12,-8" size="190,26" text="" fontSize="18" color="ink" align="left" />
+      <Text name="score" anchor="top-right" pos="-10,-8" size="82,24" text="" fontSize="13" color="seal" align="right" />
+      <Text name="description" anchor="stretch" margin="12,38,12,8" text="" fontSize="12" color="ink" align="top-left" wrap="true" />
+      <Text name="recommend_badge" anchor="bottom-right" pos="-8,6" size="110,22" text="" fontSize="12" color="jade" align="right" />
+    </Button>
+    <Button name="slot_2" anchor="top-left" pos="318,0" size="302,104" color="#F2E6CCF2" onClick="WndMatchSetup_OnPassiveCard">
+      <Text name="passive_name" anchor="top-left" pos="12,-8" size="190,26" text="" fontSize="18" color="ink" align="left" />
+      <Text name="score" anchor="top-right" pos="-10,-8" size="82,24" text="" fontSize="13" color="seal" align="right" />
+      <Text name="description" anchor="stretch" margin="12,38,12,8" text="" fontSize="12" color="ink" align="top-left" wrap="true" />
+      <Text name="recommend_badge" anchor="bottom-right" pos="-8,6" size="110,22" text="" fontSize="12" color="jade" align="right" />
+    </Button>
+  </Image>
+</Templates>

@@ -1,0 +1,5 @@
+<Config>
+    <GameClient>
+        <Script File="ui/building_detail/wnd_building_detail.lua"/>
+    </GameClient>
+</Config>

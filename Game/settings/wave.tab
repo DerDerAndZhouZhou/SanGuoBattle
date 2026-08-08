@@ -1,4 +1,0 @@
-level_id	wave_index	prep_time	wave_type	boss_id	is_segment_boss	monster_spawn_list	wave_modifier_json	pre_wave_banner_text	pre_wave_banner_color	pre_wave_sfx_id	pre_wave_camera_shake	reward_modifier_json
-int	int	float	Enum_WAVE_TYPE	int	bool	json	json	string	Enum_BANNER_COLOR	int	bool	json
-						[]	{}					{}
-关卡ID	波次序号	准备时间	波次类型	BOSSID	是否阶段BOSS	怪物生成列表JSON	波次修饰JSON	波次横幅文案	横幅颜色	波次音效ID	镜头震动	奖励修饰JSON

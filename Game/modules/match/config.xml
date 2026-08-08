@@ -1,0 +1,17 @@
+<Config>
+    <GameClient>
+        <Script File="modules/match/match_config.lua"/>
+        <Script File="modules/match/match_rng.lua"/>
+        <Script File="modules/match/match_model.lua"/>
+        <Script File="modules/match/match_setup.lua"/>
+        <Script File="modules/match/match_formation.lua"/>
+        <Script File="modules/match/match_bot.lua"/>
+        <Script File="modules/match/match_effect.lua"/>
+        <Script File="modules/match/match_navigation.lua"/>
+        <Script File="modules/match/match_damage.lua"/>
+        <Script File="modules/match/match_outcome.lua"/>
+        <Script File="modules/match/match_siege.lua"/>
+        <Script File="modules/match/match_combat.lua"/>
+        <Script File="modules/match/match_runtime.lua"/>
+    </GameClient>
+</Config>

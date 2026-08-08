@@ -14,45 +14,145 @@
     </div>
     <div class="top-actions">
       <button id="save-button" class="primary" disabled>保存动画</button>
+      <button id="bundle-export-button" disabled>导出动画包</button>
       <span id="status" role="status">正在连接本地服务…</span>
     </div>
   </header>
 
   <div class="workspace">
-    <aside class="browser-panel">
-      <section class="panel">
-        <h2>目录树</h2>
-        <p class="muted">根目录固定为 <code>Product/Game/resources/art</code></p>
-        <div class="path-row">
-          <button id="folder-up" title="上一级">↑</button>
-          <code id="folder-path">/</code>
+    <aside class="browser-panel" aria-label="导入入口">
+      <details class="panel import-entry" data-import-entry open>
+        <summary>
+          <span class="entry-index">1</span>
+          <span><strong>单图导入</strong><small>非常规图集与精细参数</small></span>
+        </summary>
+        <div class="import-entry-body import-panel">
+          <p class="muted">从 <code>Product/ArtResource</code> 选择一张图集，手动控制切分参数。</p>
+          <div class="picker-row">
+            <select id="import-sheet" class="wide"><option value="">加载中…</option></select>
+            <button id="import-refresh" title="刷新素材列表">⟳</button>
+          </div>
+          <img id="import-preview" class="import-preview hidden" alt="图集预览">
+          <label for="import-base">base_key</label>
+          <input id="import-base" class="wide" type="text" placeholder="hero/liu_bei_lv1">
+          <label for="import-state">state</label>
+          <input id="import-state" class="wide" type="text" placeholder="walk">
+          <div class="import-grid-row">
+            <span><label for="import-count">帧数</label><input id="import-count" type="number" min="1" max="64" value="12"></span>
+            <span><label for="import-rows">行</label><input id="import-rows" type="number" min="1" max="8" value="2"></span>
+            <span><label for="import-cols">列</label><input id="import-cols" type="number" min="1" max="64" value="6"></span>
+          </div>
+          <label for="import-split-mode">切分策略</label>
+          <select id="import-split-mode" class="wide">
+            <option value="cells">cells 等分</option>
+            <option value="components">components 连通域</option>
+            <option value="overlap">overlap</option>
+            <option value="overlap-clean">overlap-clean</option>
+            <option value="bodyaware">bodyaware</option>
+          </select>
+          <label for="import-mode">处理模式</label>
+          <select id="import-mode" class="wide">
+            <option value="standard">standard</option>
+            <option value="attack-overflow">attack-overflow</option>
+            <option value="fixed-scale-overflow">fixed-scale-overflow</option>
+          </select>
+          <label for="import-canvas-preset">目标画布</label>
+          <select id="import-canvas-preset" class="wide">
+            <option value="64x64" selected>64×64（现行规格·fixed）</option>
+            <option value="256x384">256×384（旧体系）</option>
+            <option value="custom">自定义</option>
+          </select>
+          <input id="import-canvas-custom" class="wide hidden" type="text" value="64x64" placeholder="WxH">
+          <label class="check-label import-fixed">
+            <input id="import-fixed-canvas" type="checkbox" checked> 固定画布，不扩宽
+          </label>
+          <fieldset class="ext-controls">
+            <legend>扩展画布（左 / 右 / 上）</legend>
+            <select id="import-ext-left"><option>0</option><option>16</option><option>32</option><option>64</option><option>128</option></select>
+            <select id="import-ext-right"><option>0</option><option>16</option><option>32</option><option>64</option><option>128</option></select>
+            <select id="import-ext-top"><option>0</option><option>16</option><option>32</option><option>64</option><option>128</option></select>
+            <label>血条
+              <select id="import-hide-hp">
+                <option value="">自动（有扩展即隐藏）</option>
+                <option value="true">强制隐藏</option>
+                <option value="false">强制显示</option>
+              </select>
+            </label>
+          </fieldset>
+          <button id="import-run" class="wide primary" disabled>切帧并载入</button>
+          <p id="import-status" class="muted import-message"></p>
         </div>
-        <div id="directory-list" class="directory-list"></div>
-        <details>
-          <summary>本目录 PNG（<span id="png-count">0</span>）</summary>
-          <ul id="png-list" class="plain-list"></ul>
-        </details>
-        <button id="scan-button" class="wide">扫描当前目录</button>
-      </section>
+      </details>
 
-      <section class="panel">
-        <h2>动画组</h2>
-        <label for="base-select">按最长 state 后缀识别</label>
-        <select id="base-select" class="wide" disabled>
-          <option value="">请先扫描目录</option>
-        </select>
-      </section>
+      <details class="panel import-entry" data-import-entry>
+        <summary>
+          <span class="entry-index">2</span>
+          <span><strong>一键导入</strong><small>按武将聚合全部状态</small></span>
+        </summary>
+        <div class="import-entry-body">
+          <div class="section-inline">
+            <p class="muted">读取 Raw_Sheet/{拼音}/ 下的定稿状态图，统一连通域切分。</p>
+            <button id="hero-refresh" title="刷新武将列表">⟳</button>
+          </div>
+          <div id="hero-list" class="hero-list" aria-live="polite">
+            <span class="muted">正在发现武将…</span>
+          </div>
+          <div id="hero-progress" class="import-progress hidden" role="status" aria-live="polite">
+            <div class="import-progress-heading">
+              <span id="hero-progress-label">准备导入</span>
+              <output id="hero-progress-value">0%</output>
+            </div>
+            <progress id="hero-progress-bar" max="100" value="0">0%</progress>
+            <p id="hero-progress-current">等待后台作业…</p>
+          </div>
+          <div id="hero-result-list" class="import-result-list"></div>
+          <p id="hero-status" class="muted import-message"></p>
+        </div>
+      </details>
 
-      <section class="panel">
-        <h2>未分组 PNG</h2>
-        <p class="muted">Ctrl/Shift 可多选。填写后必须能重建实际文件名。</p>
-        <select id="ungrouped-list" class="wide ungrouped-list" multiple size="6" disabled></select>
-        <label for="manual-base">base_key（相对 art 根）</label>
-        <input id="manual-base" type="text" placeholder="hero/cao_cao">
-        <label for="manual-state">state</label>
-        <input id="manual-state" type="text" placeholder="attack_left">
-        <button id="manual-button" class="wide" disabled>验证并载入</button>
-      </section>
+      <details class="panel import-entry" data-import-entry>
+        <summary>
+          <span class="entry-index">3</span>
+          <span><strong>视频导入</strong><small>抽帧、标准化并载入</small></span>
+        </summary>
+        <div class="import-entry-body">
+          <label for="video-file">视频</label>
+          <select id="video-file" class="wide"><option value="">加载中…</option></select>
+          <label for="video-base">base_key</label>
+          <input id="video-base" class="wide" type="text" placeholder="hero/cao_cao_lv1">
+          <label for="video-state">state</label>
+          <input id="video-state" class="wide" type="text" placeholder="attack">
+          <div class="video-sampling-row">
+            <span>
+              <label for="video-sampling">抽帧方式</label>
+              <select id="video-sampling">
+                <option value="fps">每秒帧数</option>
+                <option value="step">每隔帧数</option>
+              </select>
+            </span>
+            <span>
+              <label for="video-sampling-value">数值</label>
+              <input id="video-sampling-value" type="number" min="0.1" step="0.1" value="12">
+            </span>
+          </div>
+          <div class="video-sampling-row">
+            <span><label for="video-start">开始秒</label><input id="video-start" type="number" min="0" step="0.1" placeholder="0"></span>
+            <span><label for="video-end">结束秒</label><input id="video-end" type="number" min="0" step="0.1" placeholder="留空到结尾"></span>
+          </div>
+          <label for="video-canvas">目标画布</label>
+          <input id="video-canvas" class="wide" type="text" value="64x64" placeholder="WxH">
+          <button id="video-run" class="wide primary" disabled>抽帧、标准化并载入</button>
+          <div id="video-progress" class="import-progress hidden" role="status" aria-live="polite">
+            <div class="import-progress-heading">
+              <span id="video-progress-label">准备抽帧</span>
+              <output id="video-progress-value">0%</output>
+            </div>
+            <progress id="video-progress-bar" max="100" value="0">0%</progress>
+            <p id="video-progress-current">等待后台作业…</p>
+          </div>
+          <p id="video-status" class="muted import-message"></p>
+        </div>
+      </details>
     </aside>
 
     <main class="editor-area">
@@ -65,22 +165,39 @@
         <button id="reset-button" class="danger">重置为 PNG 默认</button>
       </section>
 
+      <section id="bundle-result" class="panel bundle-result hidden" aria-live="polite">
+        <div class="section-heading">
+          <div>
+            <h2>动画包导出结果</h2>
+            <p id="bundle-result-status" class="muted"></p>
+          </div>
+        </div>
+        <div id="bundle-result-body" class="bundle-result-body"></div>
+        <p class="bundle-manifest-note">动画包写入后会自动重生 manifest；失败时这里会提示手工处理。</p>
+      </section>
+
       <section class="panel editor-header">
         <div>
           <h2 id="editor-title">尚未载入动画</h2>
-          <p id="load-source" class="muted">从左侧选择目录并扫描。</p>
+          <p id="load-source" class="muted">从左侧任一入口导入或载入武将。</p>
         </div>
         <div class="state-controls">
           <label for="state-select">状态</label>
           <select id="state-select" disabled></select>
           <label class="check-label"><input id="loop-toggle" type="checkbox" disabled> 循环播放</label>
+          <button id="resize-button" disabled>尺寸调整</button>
         </div>
       </section>
 
       <section class="panel preview-panel">
         <div id="preview-stage" class="preview-stage bg-grid">
           <img id="reference-image" class="reference-image hidden" alt="">
-          <img id="preview-image" class="preview-image hidden" alt="当前动画帧">
+          <canvas id="preview-canvas" class="preview-image hidden" aria-label="当前动画帧"></canvas>
+          <div id="preview-guides" class="preview-guides hidden" aria-hidden="true">
+            <span id="extended-canvas-guide" class="extended-canvas-guide"></span>
+            <span id="logical-canvas-guide" class="logical-canvas-guide"></span>
+            <span id="standing-line-guide" class="standing-line-guide"></span>
+          </div>
           <span id="preview-empty">选择动画后预览</span>
         </div>
         <div class="preview-controls">
@@ -99,21 +216,28 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section id="source-library-section" class="panel">
         <div class="section-heading">
           <div>
             <h2>源帧库</h2>
-            <p class="muted">源 PNG 只读；加入序列不会移动或删除文件。</p>
+            <p class="muted">素材抽屉置于融合时间线下方；本体帧用于序列，任意库帧可放入特效行。</p>
           </div>
-          <button id="add-source-button" disabled>加入所选源帧</button>
+          <div class="button-row">
+            <select id="source-library-mode">
+              <option value="base">本体各态</option>
+              <option value="vfx">特效库 vfx staging</option>
+            </select>
+            <select id="source-library-state"></select>
+            <button id="add-source-button" disabled>加入本体序列</button>
+          </div>
         </div>
         <div id="source-grid" class="frame-grid source-grid empty-grid">暂无源帧</div>
       </section>
 
-      <section class="panel">
+      <section id="fused-base-section" class="panel">
         <div class="section-heading">
           <div>
-            <h2>播放序列</h2>
+            <h2>融合时间线 · 本体行</h2>
             <p class="muted">单击单选；Ctrl 多选；Shift 连选；拖动选中帧可成块重排。</p>
           </div>
           <div class="button-row">
@@ -142,12 +266,157 @@
         </div>
       </section>
 
+      <details id="fxmix-section" class="panel fxmix-panel" open>
+        <summary>融合时间线 · 特效行</summary>
+        <div class="fxmix-body">
+          <div class="fxmix-toolbar">
+            <label for="fx-state">目标 state</label>
+            <select id="fx-state" disabled></select>
+            <button id="fx-add-track" disabled>+ 特效行</button>
+            <button id="fx-save" disabled>保存方案</button>
+            <button id="fx-export-open" disabled>导出特效包</button>
+            <span id="fx-status" class="muted">展开后载入侧车方案。</span>
+          </div>
+
+          <div id="fx-timeline" class="fx-timeline">
+            <span class="muted">尚未载入时间线</span>
+          </div>
+
+          <div class="fx-track-tools">
+            <button id="fx-track-up" disabled>上移</button>
+            <button id="fx-track-down" disabled>下移</button>
+            <button id="fx-track-delete" class="danger" disabled>删除行</button>
+            <span class="muted">先在底部源帧库选帧，再点特效行空格放印记；拖动印记移位，Del 删除。</span>
+          </div>
+
+          <fieldset id="fx-properties" disabled>
+            <legend>选中印记属性</legend>
+            <label for="fx-stamp-frame">源帧 f</label>
+            <input id="fx-stamp-frame" type="number" min="0" step="1" value="0">
+            <label for="fx-scale-range">sx</label>
+            <span class="paired-input">
+              <input id="fx-scale-range" type="range" min="0.05" max="8" step="0.05" value="1">
+              <input id="fx-scale" type="number" min="0.05" max="8" step="0.05" value="1">
+            </span>
+            <label for="fx-sy">sy</label>
+            <input id="fx-sy" type="number" min="0.05" max="8" step="0.05" value="1">
+            <label for="fx-dx">dx / dy</label>
+            <span class="paired-input">
+              <input id="fx-dx" type="number" step="1" value="0">
+              <input id="fx-dy" type="number" step="1" value="0">
+            </span>
+            <label for="fx-alpha-range">alpha</label>
+            <span class="paired-input">
+              <input id="fx-alpha-range" type="range" min="0" max="1" step="0.01" value="1">
+              <input id="fx-alpha" type="number" min="0" max="1" step="0.01" value="1">
+            </span>
+          </fieldset>
+
+          <details class="fx-bake-row">
+            <summary>次级操作：烘焙 PNG</summary>
+            <label for="fx-out-state">输出 state</label>
+            <input id="fx-out-state" type="text" placeholder="attack_fx">
+            <button id="fx-bake" class="primary" disabled>烘焙 PNG</button>
+            <span id="fx-bake-status" class="muted"></span>
+          </details>
+        </div>
+      </details>
+
       <p class="save-note">保存后提示：改动需重生 manifest 后生效。</p>
     </main>
   </div>
+
+  <dialog id="hero-import-dialog">
+    <form id="hero-import-form" class="dialog-form">
+      <h2>一键导入武将</h2>
+      <p id="hero-dialog-summary" class="muted"></p>
+      <label for="hero-dialog-base">base_key</label>
+      <input id="hero-dialog-base" type="text">
+      <label for="hero-dialog-canvas">目标画布</label>
+      <input id="hero-dialog-canvas" type="text" value="64x64" placeholder="WxH">
+      <p class="muted">每个状态固定 12 帧，采用 alpha 连通域切分与固定画布。</p>
+      <p id="hero-dialog-status" class="muted"></p>
+      <div class="dialog-actions">
+        <button id="hero-dialog-cancel" type="button">取消</button>
+        <button id="hero-dialog-confirm" type="submit" class="primary">开始导入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="fx-add-dialog">
+    <form method="dialog" class="dialog-form">
+      <h2>添加特效行</h2>
+      <label for="fx-row-label">名称</label>
+      <input id="fx-row-label" type="text" value="新特效行">
+      <label for="fx-row-route">导出路由</label>
+      <select id="fx-row-route">
+        <option value="bake">bake · 烘进本体包</option>
+        <option value="vfx">vfx · 独立特效包</option>
+      </select>
+      <label for="fx-row-tag">tag（vfx 必填）</label>
+      <input id="fx-row-tag" type="text" placeholder="slash_fire">
+      <label for="fx-row-order">层级</label>
+      <select id="fx-row-order">
+        <option value="above">above（人物上）</option>
+        <option value="below">below（人物下）</option>
+      </select>
+      <div class="dialog-actions">
+        <button value="cancel">取消</button>
+        <button id="fx-add-confirm" value="default" class="primary">添加</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="fx-export-dialog">
+    <form id="fx-export-form" class="dialog-form">
+      <h2>导出独立特效包</h2>
+      <p class="muted">勾选 route=vfx 的 tag；默认命名为「拼音_tag」。</p>
+      <div id="fx-export-list" class="fx-export-list"></div>
+      <p id="fx-export-status" class="muted"></p>
+      <div class="dialog-actions">
+        <button id="fx-export-cancel" type="button">取消</button>
+        <button id="fx-export-confirm" type="submit" class="primary">逐个导出</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resize-dialog">
+    <form method="dialog" class="dialog-form">
+      <h2>尺寸调整</h2>
+      <p id="resize-target" class="muted"></p>
+      <label for="resize-canvas-preset">目标画布</label>
+      <select id="resize-canvas-preset">
+        <option value="64x64" selected>64×64</option>
+        <option value="256x384">256×384</option>
+        <option value="custom">自定义</option>
+      </select>
+      <input id="resize-canvas-custom" class="hidden" type="text" value="64x64" placeholder="WxH">
+      <label for="resize-size-value">内容大小</label>
+      <span class="paired-input">
+        <input id="resize-size-value" type="number" min="1" step="1" value="48">
+        <select id="resize-size-unit">
+          <option value="px">高度 px</option>
+          <option value="percent">缩放 %</option>
+        </select>
+      </span>
+      <label for="resize-resample">重采样</label>
+      <select id="resize-resample">
+        <option value="">自动（放大 nearest / 缩小 lanczos）</option>
+        <option value="nearest">nearest</option>
+        <option value="lanczos">lanczos</option>
+      </select>
+      <label class="check-label">
+        <input id="resize-overwrite" type="checkbox"> 确认覆写当前 state 的源 PNG
+      </label>
+      <p id="resize-status" class="muted"></p>
+      <div class="dialog-actions">
+        <button value="cancel">取消</button>
+        <button id="resize-confirm" value="default" class="primary">开始调整</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="/model.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
-

@@ -1,4 +1,0 @@
-rarity	pop_cost	note
-Enum_RARITY	int	string
-rNone	0	-
-稀有度	人口消耗	说明(建筑器械不占人口由代码豁免)

@@ -20,6 +20,8 @@
 /ArtTool/**/node_modules/
 /ArtTool/**/build/
 /ArtTool/**/dist/
+/ArtTool/**/dist-*/
+/ArtTool/FrameTuner/
 /ArtTool/**/__pycache__/
 /ArtTool/**/*.pyc
 /ArtTool/**/.recovery/

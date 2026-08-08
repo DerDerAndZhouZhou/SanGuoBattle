@@ -1,4 +1,0 @@
-id	level	max_hp	regen	aura_range	aura_effects	upgrade_cost_gold	gacha_pool_id	reward_pool_modifier	level_id_required	description
-int	int	int	float	int	json	int	int	json	int	string
-0	1	0	0	3	{}	0	0	{}	0	-
-营地ID	等级	HP上限	回血	光环半径	光环效果JSON	升级金币	抽卡池ID	奖励池修饰	需求关卡	说明

@@ -15,6 +15,7 @@
     <div class="header-project">
       <strong>Frame Tuner</strong>
       <span id="project-name">未保存动画</span>
+      <span id="canvas-mode-badge" class="canvas-mode-badge"></span>
     </div>
     <div class="message-stack" aria-live="polite">
       <span id="status-message"></span>
@@ -161,8 +162,12 @@
           <h2>动画预览</h2>
           <button id="play-toggle" type="button">播放</button>
         </div>
-        <div class="preview-stage">
-          <canvas id="preview-canvas" width="64" height="64"></canvas>
+        <div id="preview-stage" class="preview-stage">
+          <div class="preview-bounds">
+            <canvas id="preview-canvas" width="32" height="32"></canvas>
+            <span id="preview-logical-guide" class="preview-logical-guide" aria-hidden="true"></span>
+          </div>
+          <output id="preview-offset" hidden>水平位置 0 · 垂直位置 0</output>
         </div>
       </section>
 
@@ -234,6 +239,7 @@
   <script src="import-view.js"></script>
   <script src="properties-view.js"></script>
   <script src="timeline-view.js"></script>
+  <script src="preview-interaction.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

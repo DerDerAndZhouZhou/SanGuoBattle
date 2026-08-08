@@ -1,4 +1,0 @@
-id	mode_id	t_offset	npc_id	lv	count
-int	int	float	int	int	int
-0	0	0	0	1	1
-条目ID	玩法模式ID(4=PVP假对局)	开局后秒(出牌时间轴)	部署的npc卡ID	等级	张数

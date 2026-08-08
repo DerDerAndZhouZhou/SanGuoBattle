@@ -26,6 +26,7 @@ html,
 body {
   width: 100%;
   height: 100%;
+  box-sizing: border-box;
   margin: 0;
   overflow: hidden;
   color: var(--text);
@@ -87,6 +88,23 @@ p {
 #project-name {
   margin-left: 12px;
   color: var(--muted);
+}
+
+.canvas-mode-badge {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border: 1px solid #3d4858;
+  border-radius: 999px;
+  color: #bdc8d8;
+  background: #1b222d;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.canvas-mode-badge[data-legacy="true"] {
+  border-color: #76572f;
+  color: #f1c98d;
+  background: #2a2118;
 }
 
 .message-stack {
@@ -382,10 +400,13 @@ p {
 }
 
 .preview-stage {
+  --preview-size: min(38vh, 320px);
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 210px;
   overflow: hidden;
+  touch-action: none;
   border: 1px solid var(--line);
   border-radius: 8px;
   background-color: #12151a;
@@ -398,11 +419,64 @@ p {
   background-size: 16px 16px;
 }
 
+.preview-bounds {
+  position: relative;
+  width: var(--preview-size);
+  height: var(--preview-size);
+}
+
 #preview-canvas {
-  width: min(38vh, 320px);
-  height: min(38vh, 320px);
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
   border: 1px solid #313946;
+}
+
+.preview-logical-guide {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 1px solid rgb(69 150 214 / 62%);
+  border-bottom-color: rgb(244 195 95 / 82%);
+}
+
+.preview-logical-guide::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: rgb(69 150 214 / 62%);
+}
+
+.preview-stage.drag-enabled #preview-canvas {
+  cursor: grab;
+}
+
+.preview-stage.dragging #preview-canvas {
+  cursor: grabbing;
+}
+
+#preview-offset {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgb(17 21 27 / 88%);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 #toolbar,

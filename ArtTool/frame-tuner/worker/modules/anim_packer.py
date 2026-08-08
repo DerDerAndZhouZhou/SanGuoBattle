@@ -33,8 +33,11 @@ MAX_ATLASES = 4
 MAX_ATLAS_SIZE = 2048
 ATLAS_SIZES = (256, 512, 1024, 2048)
 FRAME_GAP = 2
-LOGICAL_CANVAS = (64, 64)
-EXT_STEPS = {0, 16, 32, 64, 128}
+LEGACY_LOGICAL_CANVAS = (64, 64)
+EXT_STEPS_BY_CANVAS = {
+    (32, 32): {0, 8, 16, 32, 64},
+    (64, 64): {0, 16, 32, 64, 128},
+}
 STATE_RE = re.compile(r"^[A-Za-z0-9_]+$")
 RESERVED_STATES = {"__proto__", "constructor", "prototype", "toString"}
 
@@ -60,13 +63,17 @@ class PoolFrame:
 
 @dataclass(frozen=True)
 class CanvasSpec:
+    logical_canvas: tuple[int, int]
     ext: tuple[int, int, int]
     hide_hp: bool
 
     @property
     def source_size(self) -> tuple[int, int]:
         left, right, top = self.ext
-        return LOGICAL_CANVAS[0] + left + right, LOGICAL_CANVAS[1] + top
+        return (
+            self.logical_canvas[0] + left + right,
+            self.logical_canvas[1] + top,
+        )
 
 
 @dataclass
@@ -723,25 +730,48 @@ def _validate_canvas_value(
 ) -> CanvasSpec:
     if not isinstance(value, dict):
         raise BundleError("canvas 侧车根节点必须是对象")
-    _expect_keys(value, {"version", "base_key", "state", "ext", "hide_hp"}, "canvas 侧车")
-    if value.get("version") != 1:
-        raise BundleError("canvas 侧车 version 必须为 1")
+    version = value.get("version")
+    if version == 1:
+        _expect_keys(
+            value,
+            {"version", "base_key", "state", "ext", "hide_hp"},
+            "canvas 侧车",
+        )
+        logical_canvas = LEGACY_LOGICAL_CANVAS
+    elif version == 2:
+        _expect_keys(
+            value,
+            {"version", "base_key", "state", "canvas", "ext", "hide_hp"},
+            "canvas 侧车",
+        )
+        canvas = value.get("canvas")
+        if (
+            not isinstance(canvas, list)
+            or len(canvas) != 2
+            or any(not _is_int(axis) or not 1 <= axis <= 2048 for axis in canvas)
+        ):
+            raise BundleError("canvas 侧车 canvas 必须是两个 1..2048 整数")
+        logical_canvas = (canvas[0], canvas[1])
+    else:
+        raise BundleError("canvas 侧车 version 必须为 1 或 2")
     if value.get("base_key") != expected_base_key:
         raise BundleError("canvas 侧车 base_key 与当前动画不一致")
     if value.get("state") != expected_state:
         raise BundleError("canvas 侧车 state 与文件名不一致")
     ext = value.get("ext")
+    allowed_steps = EXT_STEPS_BY_CANVAS.get(logical_canvas, {0})
     if (
         not isinstance(ext, list)
         or len(ext) != 3
-        or any(not _is_int(item) or item not in EXT_STEPS for item in ext)
+        or any(not _is_int(item) or item not in allowed_steps for item in ext)
     ):
-        raise BundleError("canvas 侧车 ext 必须是三个 0/16/32/64/128 挡位")
+        steps = "/".join(str(item) for item in sorted(allowed_steps))
+        raise BundleError(f"canvas 侧车 ext 必须是三个 {steps} 挡位")
     hide_hp = value.get("hide_hp")
     if hide_hp is not None and not isinstance(hide_hp, bool):
         raise BundleError("canvas 侧车 hide_hp 必须是 bool")
     resolved_hide_hp = any(item > 0 for item in ext) if hide_hp is None else hide_hp
-    return CanvasSpec(tuple(ext), resolved_hide_hp)
+    return CanvasSpec(logical_canvas, tuple(ext), resolved_hide_hp)
 
 
 def _load_canvas_sidecars(
@@ -766,6 +796,26 @@ def _load_canvas_sidecars(
             continue
         result[state] = canvas_spec
     return result
+
+
+def _raw_logical_canvas(
+    src_dir: Path,
+    leaf: str,
+    states: dict[str, Any],
+    canvas_specs: dict[str, CanvasSpec],
+) -> tuple[int, int]:
+    declared = {spec.logical_canvas for spec in canvas_specs.values()}
+    if len(declared) > 1:
+        raise BundleError("canvas 侧车声明了不一致的逻辑画布")
+    if declared:
+        return next(iter(declared))
+    for state, state_value in states.items():
+        frames = state_value.get("frames") if isinstance(state_value, dict) else None
+        if not frames:
+            continue
+        source = src_dir / f"{leaf}_{state}_{frames[0]['img']}.png"
+        return _load_rgba(source).image.size
+    raise BundleError("anim.json 没有可推断逻辑画布的帧")
 
 
 def _split_stamp_segments(stamps: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
@@ -950,7 +1000,12 @@ def _render_fx_stamp(
         )
     loaded = pool.load(source_path)
     canvas_spec = _load_source_canvas_spec(art_root, source_base_key, source_state)
-    expected_size = canvas_spec.source_size if canvas_spec else LOGICAL_CANVAS
+    if pool.canvas is None:
+        raise BundleError("独立特效包缺少逻辑画布")
+    source_logical_canvas = (
+        canvas_spec.logical_canvas if canvas_spec else pool.canvas
+    )
+    expected_size = canvas_spec.source_size if canvas_spec else source_logical_canvas
     if loaded.image.size != expected_size:
         raise BundleError(
             f"独立特效源帧尺寸错误：{source_path.name}="
@@ -976,9 +1031,9 @@ def _render_fx_stamp(
         image.putalpha(channel)
 
     left_ext = canvas_spec.ext[0] if canvas_spec else 0
-    anchor_x = (left_ext + LOGICAL_CANVAS[0] / 2) * sx
-    logical_left = round(LOGICAL_CANVAS[0] / 2 + float(stamp["dx"]) - anchor_x)
-    logical_top = round(LOGICAL_CANVAS[1] - float(stamp["dy"]) - height)
+    anchor_x = (left_ext + source_logical_canvas[0] / 2) * sx
+    logical_left = round(pool.canvas[0] / 2 + float(stamp["dx"]) - anchor_x)
+    logical_top = round(pool.canvas[1] - float(stamp["dy"]) - height)
     return pool.add_rendered(
         image,
         (logical_left, logical_top),
@@ -1038,6 +1093,18 @@ def export_fx_bundle(args: argparse.Namespace) -> dict[str, Any]:
         source_base_key,
     )
     source_leaf = PurePosixPath(source_base_key).name
+    canvas_specs = _load_canvas_sidecars(
+        src_dir,
+        source_base_key,
+        source_leaf,
+        animation["states"],
+    )
+    logical_canvas = _raw_logical_canvas(
+        src_dir,
+        source_leaf,
+        animation["states"],
+        canvas_specs,
+    )
     sidecars = _load_fxm_sidecars(
         [Path(path) for path in args.fxmix],
         source_base_key,
@@ -1061,7 +1128,7 @@ def export_fx_bundle(args: argparse.Namespace) -> dict[str, Any]:
     if not selected:
         raise BundleError(f"未找到含印记的 vfx tag：{tag}")
 
-    pool = FramePool(LOGICAL_CANVAS)
+    pool = FramePool(logical_canvas)
     transparent_index = pool.add_rendered(
         Image.new("RGBA", (1, 1), (0, 0, 0, 0)),
         (0, 0),
@@ -1111,7 +1178,7 @@ def export_fx_bundle(args: argparse.Namespace) -> dict[str, Any]:
     definition = {
         "data_version": DATA_VERSION,
         "base_key": output_base_key,
-        "canvas": [LOGICAL_CANVAS[0], LOGICAL_CANVAS[1]],
+        "canvas": [logical_canvas[0], logical_canvas[1]],
         "atlases": [{"w": atlas.width, "h": atlas.height} for atlas in atlases],
         "frames": frame_definitions,
         "states": states,
@@ -1166,6 +1233,31 @@ def _project_canvas(project: dict[str, Any]) -> tuple[int, int]:
     ):
         raise BundleError("project.canvas 必须是两个 1..2048 整数")
     return canvas[0], canvas[1]
+
+
+def _project_state_canvas_spec(
+    project: dict[str, Any],
+    state_name: str,
+    state: dict[str, Any],
+    logical_canvas: tuple[int, int],
+) -> CanvasSpec:
+    ext = state.get("canvas_ext")
+    if ext is None and project.get("project_version") == 1:
+        ext = [0, 0, 0]
+    allowed_steps = EXT_STEPS_BY_CANVAS.get(logical_canvas, {0})
+    if (
+        not isinstance(ext, list)
+        or len(ext) != 3
+        or any(not _is_int(item) or item not in allowed_steps for item in ext)
+    ):
+        steps = "/".join(str(item) for item in sorted(allowed_steps))
+        raise BundleError(
+            f"state {state_name!r}.canvas_ext 必须是三个 {steps} 挡位"
+        )
+    hide_hp = state.get("hide_hp")
+    if not isinstance(hide_hp, bool):
+        raise BundleError(f"state {state_name!r}.hide_hp 必须是 bool")
+    return CanvasSpec(logical_canvas, tuple(ext), hide_hp)
 
 
 def _project_states(project: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -1307,6 +1399,7 @@ def _project_stamp_cells(
     row: dict[str, Any],
     column_positions: dict[str, int],
     asset_cache: dict[str, Path],
+    canvas_spec: CanvasSpec,
 ) -> list[dict[str, Any]]:
     stamps = row.get("stamps")
     if not isinstance(stamps, list):
@@ -1337,7 +1430,13 @@ def _project_stamp_cells(
             asset_id,
             asset_cache,
         )
-        frame_index = pool.add(source_path)
+        metadata = project["assets"][asset_id]
+        asset_canvas_spec = None
+        if any(canvas_spec.ext) and (
+            metadata.get("width"), metadata.get("height")
+        ) == canvas_spec.source_size:
+            asset_canvas_spec = canvas_spec
+        frame_index = pool.add(source_path, asset_canvas_spec)
         ordered.append(
             (
                 column_positions[column_id],
@@ -1429,6 +1528,12 @@ def compile_main_project(
     asset_cache: dict[str, Path] = {}
     states: dict[str, dict[str, Any]] = {}
     for state_name, state in states_source.items():
+        canvas_spec = _project_state_canvas_spec(
+            project,
+            state_name,
+            state,
+            canvas,
+        )
         columns, column_positions = _project_columns(state_name, state)
         timeline: list[dict[str, Any]] = []
         for column_index, column in enumerate(columns):
@@ -1445,7 +1550,10 @@ def compile_main_project(
             )
             timeline.append(
                 {
-                    "f": pool.add(source_path),
+                    "f": pool.add(
+                        source_path,
+                        canvas_spec if any(canvas_spec.ext) else None,
+                    ),
                     "dur": column["duration"],
                 }
             )
@@ -1536,6 +1644,7 @@ def compile_main_project(
                 row,
                 column_positions,
                 asset_cache,
+                canvas_spec,
             )
             for segment in _split_project_cells(cells):
                 tracks.append(
@@ -1568,6 +1677,12 @@ def _compile_one_vfx_project(
     states: dict[str, dict[str, Any]] = {}
 
     for state_name, state in states_source.items():
+        canvas_spec = _project_state_canvas_spec(
+            project,
+            state_name,
+            state,
+            canvas,
+        )
         columns, column_positions = _project_columns(state_name, state)
         effect_rows = state.get("effect_rows")
         if not isinstance(effect_rows, list):
@@ -1620,12 +1735,20 @@ def _compile_one_vfx_project(
                     asset_id,
                     asset_cache,
                 )
+                metadata = project["assets"][asset_id]
+                source_is_state_canvas = (
+                    metadata.get("width"), metadata.get("height")
+                ) == canvas_spec.source_size
+                anchor_shift_x = 0.0
+                if any(canvas_spec.ext) and not source_is_state_canvas:
+                    left, right, _top = canvas_spec.ext
+                    anchor_shift_x = (left - right) / 2
                 by_column.setdefault(column_positions[column_id], []).append(
                     {
                         "file": source_path,
                         "sx": transform["scale_x"],
                         "sy": transform["scale_y"],
-                        "dx": transform["x"],
+                        "dx": transform["x"] + anchor_shift_x,
                         "dy": transform["y"],
                         "alpha": transform["opacity"],
                         "y_up": True,
@@ -1639,12 +1762,12 @@ def _compile_one_vfx_project(
             for by_column in row_stamps:
                 effects.extend(by_column.get(column_index, []))
             image, _clipped = frame_compositor.compose_effect_frame(
-                canvas,
+                canvas_spec.source_size,
                 effects,
             )
             frame_index = pool.add_rendered(
                 image,
-                (0, 0),
+                (-canvas_spec.ext[0], -canvas_spec.ext[2]),
                 f"{base_key}/{state_name}/{column_index}",
             )
             timeline.append(
@@ -1743,7 +1866,13 @@ def pack_bundle(args: argparse.Namespace) -> dict[str, Any]:
         leaf,
         animation["states"],
     )
-    pool = FramePool(LOGICAL_CANVAS if canvas_specs else None)
+    logical_canvas = _raw_logical_canvas(
+        src_dir,
+        leaf,
+        animation["states"],
+        canvas_specs,
+    )
+    pool = FramePool(logical_canvas)
     states: dict[str, dict[str, Any]] = {}
     for state, state_value in animation["states"].items():
         timeline = []

@@ -9,7 +9,8 @@
   root.FrameTunerConstants = api;
 }(globalThis, function createConstants() {
   const PROJECT_FORMAT = "HeroDefenseAnimationProject";
-  const PROJECT_VERSION = 1;
+  const PROJECT_VERSION = 2;
+  const DEFAULT_PROJECT_CANVAS = Object.freeze([32, 32]);
   const OUTPUTS = Object.freeze(["embedded", "vfx"]);
   const ORDERS = Object.freeze(["above", "below"]);
   const TRANSFORM_FIELDS = Object.freeze(["x", "y", "scale_x", "scale_y", "opacity"]);
@@ -24,6 +25,7 @@
   return Object.freeze({
     PROJECT_FORMAT,
     PROJECT_VERSION,
+    DEFAULT_PROJECT_CANVAS,
     OUTPUTS,
     ORDERS,
     TRANSFORM_FIELDS,

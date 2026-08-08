@@ -20,7 +20,21 @@
     "name", "output", "embedded_order", "vfx_id",
   ]);
   const SAFE_STATE = /^[A-Za-z0-9_]+$/;
-  const DEFAULT_DURATION = 0.0625;
+  const GENERIC_DEFAULT_DURATION = 0.0625;
+  const HERO_ACTION_DEFAULTS = Object.freeze({
+    idle_down: Object.freeze({loop: true, duration: 0.08}),
+    combat_idle: Object.freeze({loop: true, duration: 0.08}),
+    combat_idle_left: Object.freeze({loop: true, duration: 0.08}),
+    walk: Object.freeze({loop: true, duration: 0.05}),
+    walk_left: Object.freeze({loop: true, duration: 0.05}),
+    walk_up: Object.freeze({loop: true, duration: 0.05}),
+    walk_down: Object.freeze({loop: true, duration: 0.05}),
+    attack: Object.freeze({loop: false, duration: 0.04}),
+    attack_left: Object.freeze({loop: false, duration: 0.04}),
+    die: Object.freeze({loop: false, duration: 0.06}),
+    die_left: Object.freeze({loop: false, duration: 0.06}),
+  });
+  const HERO_ACTION_STATES = Object.freeze(Object.keys(HERO_ACTION_DEFAULTS));
 
   if (!ProjectModel || typeof ProjectModel.validateProject !== "function") {
     throw new Error("FrameTunerProjectModel is required");
@@ -49,11 +63,21 @@
     assertValidProject(document);
     assertStateName(stateName);
     assertStringArray(assetIds, "assetIds", {allowDuplicates: true, nonEmpty: true});
-    assertOptions(options, ["duration", "loop", "idFactory"]);
-    const duration = options.duration === undefined ? DEFAULT_DURATION : options.duration;
+    assertOptions(options, ["duration", "loop", "canvasExt", "idFactory"]);
+    const duration = options.duration === undefined
+      ? defaultDurationForState(stateName)
+      : options.duration;
     assertNumberRange(duration, "duration", 0.001, 60);
     if (options.loop !== undefined && typeof options.loop !== "boolean") {
       throw new TypeError("options.loop must be boolean");
+    }
+    const existingState = document.states[stateName];
+    const canvasExt = options.canvasExt === undefined
+      ? (existingState ? existingState.canvas_ext.slice() : [0, 0, 0])
+      : validateCanvasExt(document.canvas, options.canvasExt);
+    if (existingState && options.canvasExt !== undefined
+        && !sameArray(existingState.canvas_ext, canvasExt)) {
+      throw new Error("options.canvasExt cannot change an existing state's canvas extension");
     }
     assetIds.forEach((assetId) => {
       const metadata = document.assets[assetId];
@@ -65,8 +89,11 @@
     const exists = Object.hasOwn(result.states, stateName);
     if (!exists) {
       result.states[stateName] = {
-        loop: options.loop === true,
-        hide_hp: false,
+        loop: options.loop === undefined
+          ? defaultLoopForState(stateName)
+          : options.loop,
+        hide_hp: canvasExt.some((amount) => amount > 0),
+        canvas_ext: canvasExt,
         vfx_overlay_order: "above",
         columns: [],
         events: [],
@@ -84,6 +111,19 @@
       });
     });
     return finalize(result);
+  }
+
+  function validateCanvasExt(canvas, value) {
+    try {
+      ProjectModel.physicalCanvas(canvas, value);
+    } catch (error) {
+      throw new RangeError(`options.canvasExt is invalid: ${error.message}`);
+    }
+    return value.slice();
+  }
+
+  function sameArray(left, right) {
+    return left.length === right.length && left.every((value, index) => value === right[index]);
   }
 
   function addEffectRow(document, stateName, settings = {}, options = {}) {
@@ -403,6 +443,18 @@
     return clone(ProjectModel.DEFAULT_TRANSFORM);
   }
 
+  function defaultDurationForState(stateName) {
+    assertStateName(stateName);
+    const settings = HERO_ACTION_DEFAULTS[stateName];
+    return settings ? settings.duration : GENERIC_DEFAULT_DURATION;
+  }
+
+  function defaultLoopForState(stateName) {
+    assertStateName(stateName);
+    const settings = HERO_ACTION_DEFAULTS[stateName];
+    return settings ? settings.loop : false;
+  }
+
   function assertValidProject(document) {
     const validation = ProjectModel.validateProject(document);
     if (!validation.ok) {
@@ -493,6 +545,9 @@
   }
 
   return Object.freeze({
+    HERO_ACTION_STATES,
+    defaultDurationForState,
+    defaultLoopForState,
     mergeImportedAssets,
     appendBodyAssets,
     addEffectRow,

@@ -1,0 +1,8 @@
+id	kind	name	npc_id	instance_count	max_hp	enemy_row	own_row	cols	shared_hp	blocks_column	full_loss_score_fp
+int	string	string	int	int	int	int	int	int[]	bool	bool	int
+0	-	-	0	0	0	0	0		false	false	0
+模板ID	类型	名称	视图NPC引用	每方初始实例数	单实例最大生命	敌方行	己方行	占用列	跨格共享生命	阻挡所在纵列	单实例满损百分之一分
+1	camp	主营	930001	1	1000	1	14	2,3,4	true	true	40000
+2	barricade	拒马	930002	3	200	2	13	2,3,4	false	true	8000
+3	tower_left	左箭塔	930003	1	150	1	14	1	false	false	6000
+4	tower_right	右箭塔	930004	1	150	1	14	5	false	false	6000

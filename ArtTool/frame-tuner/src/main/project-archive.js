@@ -260,7 +260,7 @@ async function readZipContents(zip) {
   }
 
   if (projectJson === null) throw unsafeError("缺少 project.json");
-  const document = decodeProjectDocument(projectJson);
+  const document = ProjectModel.upgradeProject(decodeProjectDocument(projectJson));
   assertValidProject(document);
   const assets = validateArchiveAssets(document, assetEntries);
   return {document, assets};

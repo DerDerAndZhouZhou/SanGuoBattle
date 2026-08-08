@@ -1,21 +1,42 @@
 {
   "stateWords": [
     "idle",
+    "idle_left",
     "walk",
+    "walk_left",
     "walk_up",
     "walk_down",
     "attack",
+    "attack_left",
     "attack_up",
     "attack_down",
+    "idle_up",
+    "idle_down",
     "die",
-    "cast"
+    "cast",
+    "fx"
   ],
   "defaultDur": 0.0625,
+  "stateDurations": {
+    "idle": 1.2,
+    "idle_left": 1.2,
+    "idle_up": 1.2,
+    "idle_down": 1.2,
+    "walk": 0.8,
+    "walk_left": 0.8,
+    "walk_up": 0.8,
+    "walk_down": 0.8,
+    "attack": 0.55,
+    "attack_left": 0.55,
+    "attack_up": 0.55,
+    "attack_down": 0.55,
+    "cast": 0.6,
+    "die": 0.9
+  },
   "loopRules": {
     "exact": ["idle"],
-    "prefix": ["walk"]
+    "prefix": ["walk", "idle"]
   },
   "port": 5179,
   "bodyLimitBytes": 1048576
 }
-

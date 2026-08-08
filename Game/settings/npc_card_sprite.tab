@@ -1,25 +1,19 @@
 npc_id	card_sprite_key
 int	string
-
+	
 NPC ID	背包卡图键
-910101	hero/cao_cao_lv1_card
-910102	hero/cao_cao_lv1_card
-910103	hero/cao_cao_lv1_card
-910201	hero/zhang_fei_lv1
-910202	hero/zhang_fei_lv1
-910203	hero/zhang_fei_lv1
-920001	hero/cao_cao_lv1_card
-920002	hero/zhang_fei_lv1
-920003	hero/cao_cao_lv1_card
-920004	hero/zhang_fei_lv1
-920005	hero/cao_cao_lv1_card
-920006	hero/zhang_fei_lv1
-920007	hero/cao_cao_lv1_card
-920008	hero/zhang_fei_lv1
-920009	hero/cao_cao_lv1_card
-920010	hero/zhang_fei_lv1
-920011	hero/cao_cao_lv1_card
-920012	hero/zhang_fei_lv1
-920013	hero/cao_cao_lv1_card
-920014	hero/zhang_fei_lv1
-920015	hero/cao_cao_lv1_card
+920001	hero/zhu_ge_liang_card
+920002	hero/xiahou_dun_card
+920003	hero/cao_cao_card
+920004	hero/liu_bei_card
+920005	hero/guan_yu_card
+920006	hero/zhang_fei_card
+920007	hero/zhao_yun_card
+920008	hero/dian_wei_card
+920009	hero/zhang_liao_card
+920010	hero/sima_yi_card
+920011	hero/sun_quan_card
+920012	hero/zhou_yu_card
+920013	hero/sun_ce_card
+920014	hero/gan_ning_card
+920015	hero/da_qiao_card

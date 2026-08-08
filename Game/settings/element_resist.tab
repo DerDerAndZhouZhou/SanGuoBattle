@@ -1,4 +1,0 @@
-attacker_element	defender_element	multiplier	note
-Enum_ELEMENT	Enum_ELEMENT	float	string
-elNone	elNone	1.0	
-攻击方元素	防御方元素	倍率	说明

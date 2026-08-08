@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Panel name="wnd_match_setup" anchor="stretch" margin="0,0,0,0">
+  <Image name="setup_bg" anchor="stretch" margin="0,0,0,0" sprite="ui/guofeng/paper_bg" preserveAspect="false" color="#FFF8E8F7" />
+  <Image name="setup_header" anchor="top-center" pos="0,-22" size="660,74" color="#F7EFD9F2">
+    <Image name="phase_mark" anchor="left" pos="12,0" size="48,48" sprite="ui/guofeng/btn_seal" preserveAspect="true" color="#FFFFFFFF">
+      <Text name="label" anchor="stretch" text="将" fontSize="23" color="paper" align="center" />
+    </Image>
+    <Text name="phase_title" anchor="left" pos="72,0" size="300,38" text="抽取六将" fontSize="27" color="ink" align="left" />
+    <Text name="timer_text" anchor="right" pos="-18,0" size="240,38" text="剩余 10.0 秒" fontSize="22" color="seal" align="right" />
+  </Image>
+
+  <Panel name="roster_layer" anchor="stretch" margin="0,104,0,0">
+    <Image name="roster_panel_bg" anchor="stretch" margin="22,12,22,62" color="#F7EFD920" mousePassthrough="true" />
+    <Text name="roster_hint" anchor="top-center" pos="0,-6" size="630,32" text="点击武将可选择替换；最多替换两名" fontSize="15" color="ink" align="center" />
+
+    <Button name="hero_card_1" anchor="top-left" pos="38,-48" size="202,218" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="WndMatchSetup_OnHeroCard">
+      <Image name="portrait" anchor="top-center" pos="0,-8" size="180,104" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-center" pos="0,-116" size="184,25" text="" fontSize="18" color="ink" align="center" />
+      <Text name="hero_info" anchor="top-center" pos="0,-143" size="184,42" text="" fontSize="11" color="ink" align="center" wrap="true" />
+      <Text name="passive_name" anchor="bottom-center" pos="0,12" size="184,26" text="尚未镶卡" fontSize="13" color="seal" align="center" />
+      <Text name="lock_label" anchor="top-right" pos="-6,-6" size="72,22" text="" fontSize="12" color="seal" align="right" />
+    </Button>
+    <Button name="hero_card_2" anchor="top-left" pos="259,-48" size="202,218" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="WndMatchSetup_OnHeroCard">
+      <Image name="portrait" anchor="top-center" pos="0,-8" size="180,104" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-center" pos="0,-116" size="184,25" text="" fontSize="18" color="ink" align="center" />
+      <Text name="hero_info" anchor="top-center" pos="0,-143" size="184,42" text="" fontSize="11" color="ink" align="center" wrap="true" />
+      <Text name="passive_name" anchor="bottom-center" pos="0,12" size="184,26" text="尚未镶卡" fontSize="13" color="seal" align="center" />
+      <Text name="lock_label" anchor="top-right" pos="-6,-6" size="72,22" text="" fontSize="12" color="seal" align="right" />
+    </Button>
+    <Button name="hero_card_3" anchor="top-left" pos="480,-48" size="202,218" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="WndMatchSetup_OnHeroCard">
+      <Image name="portrait" anchor="top-center" pos="0,-8" size="180,104" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-center" pos="0,-116" size="184,25" text="" fontSize="18" color="ink" align="center" />
+      <Text name="hero_info" anchor="top-center" pos="0,-143" size="184,42" text="" fontSize="11" color="ink" align="center" wrap="true" />
+      <Text name="passive_name" anchor="bottom-center" pos="0,12" size="184,26" text="尚未镶卡" fontSize="13" color="seal" align="center" />
+      <Text name="lock_label" anchor="top-right" pos="-6,-6" size="72,22" text="" fontSize="12" color="seal" align="right" />
+    </Button>
+    <Button name="hero_card_4" anchor="top-left" pos="38,-282" size="202,218" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="WndMatchSetup_OnHeroCard">
+      <Image name="portrait" anchor="top-center" pos="0,-8" size="180,104" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-center" pos="0,-116" size="184,25" text="" fontSize="18" color="ink" align="center" />
+      <Text name="hero_info" anchor="top-center" pos="0,-143" size="184,42" text="" fontSize="11" color="ink" align="center" wrap="true" />
+      <Text name="passive_name" anchor="bottom-center" pos="0,12" size="184,26" text="尚未镶卡" fontSize="13" color="seal" align="center" />
+      <Text name="lock_label" anchor="top-right" pos="-6,-6" size="72,22" text="" fontSize="12" color="seal" align="right" />
+    </Button>
+    <Button name="hero_card_5" anchor="top-left" pos="259,-282" size="202,218" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="WndMatchSetup_OnHeroCard">
+      <Image name="portrait" anchor="top-center" pos="0,-8" size="180,104" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-center" pos="0,-116" size="184,25" text="" fontSize="18" color="ink" align="center" />
+      <Text name="hero_info" anchor="top-center" pos="0,-143" size="184,42" text="" fontSize="11" color="ink" align="center" wrap="true" />
+      <Text name="passive_name" anchor="bottom-center" pos="0,12" size="184,26" text="尚未镶卡" fontSize="13" color="seal" align="center" />
+      <Text name="lock_label" anchor="top-right" pos="-6,-6" size="72,22" text="" fontSize="12" color="seal" align="right" />
+    </Button>
+    <Button name="hero_card_6" anchor="top-left" pos="480,-282" size="202,218" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF" onClick="WndMatchSetup_OnHeroCard">
+      <Image name="portrait" anchor="top-center" pos="0,-8" size="180,104" color="#D8C8A8FF" preserveAspect="true" />
+      <Text name="hero_name" anchor="top-center" pos="0,-116" size="184,25" text="" fontSize="18" color="ink" align="center" />
+      <Text name="hero_info" anchor="top-center" pos="0,-143" size="184,42" text="" fontSize="11" color="ink" align="center" wrap="true" />
+      <Text name="passive_name" anchor="bottom-center" pos="0,12" size="184,26" text="尚未镶卡" fontSize="13" color="seal" align="center" />
+      <Text name="lock_label" anchor="top-right" pos="-6,-6" size="72,22" text="" fontSize="12" color="seal" align="right" />
+    </Button>
+
+    <Text name="replacement_count" anchor="bottom-center" pos="0,132" size="440,30" text="已替换 0 / 2" fontSize="16" color="ink" align="center" />
+    <Button name="btn_confirm_roster" anchor="bottom-center" pos="0,42" size="310,72" sprite="ui/guofeng/btn_seal" imageType="sliced" border="60,60,60,60" color="#FFFFFFFF" onClick="WndMatchSetup_OnConfirmRoster">
+      <Text name="label" anchor="stretch" text="确认阵容" fontSize="25" color="paper" align="center" />
+    </Button>
+  </Panel>
+
+  <Panel name="passive_layer" anchor="stretch" margin="26,620,26,78" visible="false">
+    <Image name="passive_panel" anchor="stretch" margin="0,0,0,0" color="#F7EFD9F5">
+      <Text name="passive_title" anchor="top-left" pos="16,-12" size="290,30" text="为选中武将镶嵌被动" fontSize="20" color="ink" align="left" />
+      <Text name="selected_hero_text" anchor="top-right" pos="-16,-12" size="290,30" text="" fontSize="17" color="seal" align="right" />
+      <List name="passive_list" anchor="stretch" margin="14,54,14,88" direction="vertical" spacing="6" padding="0,0,0,0" color="#00000000" />
+      <Button name="btn_auto_assign" anchor="bottom-left" pos="30,14" size="250,58" color="#4F7658FF" onClick="WndMatchSetup_OnAutoAssign">
+        <Text name="label" anchor="stretch" text="一键推荐镶嵌" fontSize="19" color="paper" align="center" />
+      </Button>
+      <Button name="btn_enter_battle" anchor="bottom-right" pos="-30,14" size="250,58" color="seal" onClick="WndMatchSetup_OnEnterBattle">
+        <Text name="label" anchor="stretch" text="进入战场" fontSize="19" color="paper" align="center" />
+      </Button>
+    </Image>
+  </Panel>
+
+  <Panel name="replacement_layer" anchor="stretch" margin="26,620,26,78" visible="false">
+    <Image name="replacement_panel" anchor="stretch" margin="0,0,0,0" color="#F7EFD9FA">
+      <Text name="replacement_title" anchor="top-left" pos="16,-12" size="400,30" text="选择替换武将" fontSize="21" color="ink" align="left" />
+      <Button name="btn_close_replacement" anchor="top-right" pos="-14,-8" size="104,42" color="seal" onClick="WndMatchSetup_OnCloseReplacement">
+        <Text name="label" anchor="stretch" text="返回" fontSize="17" color="paper" align="center" />
+      </Button>
+      <List name="replacement_list" anchor="stretch" margin="14,58,14,14" direction="vertical" spacing="6" padding="0,0,0,0" color="#00000000" />
+    </Image>
+  </Panel>
+
+  <Text name="status_text" anchor="bottom-center" pos="0,12" size="660,42" text="" fontSize="14" color="seal" align="center" />
+
+  <Scripts>
+    <Script event="OnLoad" fn="WndMatchSetup_OnLoad" />
+  </Scripts>
+</Panel>

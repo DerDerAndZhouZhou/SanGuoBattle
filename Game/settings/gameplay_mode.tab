@@ -1,6 +1,5 @@
-id	name	draw_count	monster_hp_mul	monster_count_mul	monster_speed_mul	gold_drop_mul	elite_rate	refresh_cost	refreshable_in_battle	in_battle_refresh_add_n	repeatable	time_ranking	cell_visual_style
-int	string	int	float	float	float	float	float	int	bool	int	bool	bool	string
-0		5	1.0	1.0	1.0	1.0	0.0	15	false	0	false	false	transparent
-模式ID	名称	抽卡张数	怪HP乘子	怪数量乘子	怪速度乘子	金币掉落乘子	精英率	刷新费用	局内可刷新	局内刷新加卡数	可重打	时间排行	格子视觉样式
-5	挑战对局	0	1.0	1.0	1.0	1.0	0.0	0	false	0	true	false	transparent
-6	核心占格对局	0	1.0	1.0	1.0	1.0	0.0	0	false	0	true	false	transparent
+id	name
+int	string
+	
+模式ID	名称
+1	PVE演武

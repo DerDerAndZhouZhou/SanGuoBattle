@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Panel name="wnd_hero_detail" anchor="stretch" margin="0,0,0,0" mousePassthrough="true">
+  <Image name="hero_detail_popup" anchor="top-left" pos="144,-155" size="432,530" sprite="ui/guofeng/frame_ink" imageType="sliced" border="28,28,28,28" color="#F7EFD9FA" layoutCell="C2-C4/enemy-half">
+    <Text name="title" anchor="top-left" pos="14,-10" size="250,30" text="武将详情" fontSize="21" color="ink" align="left" />
+    <Button name="close_button" anchor="top-right" pos="-10,-8" size="82,38" color="#706554FF" onClick="HeroDetail_Close">
+      <Text name="label" anchor="stretch" text="关闭" fontSize="14" color="paper" align="center" />
+    </Button>
+    <Image name="portrait" anchor="top-left" pos="16,-56" size="112,154" color="#D8C8A8FF" preserveAspect="true" />
+    <Text name="hero_name" anchor="top-left" pos="144,-60" size="266,30" text="" fontSize="23" color="ink" align="left" />
+    <Text name="hero_meta" anchor="top-left" pos="144,-96" size="266,54" text="" fontSize="14" color="jade" align="top-left" wrap="true" />
+    <Text name="hero_health" anchor="top-left" pos="144,-154" size="266,28" text="" fontSize="15" color="#B5423CFF" align="left" />
+    <Text name="hero_state" anchor="top-left" pos="144,-186" size="266,28" text="" fontSize="14" color="seal" align="left" />
+    <Image name="skill_panel" anchor="top-left" pos="16,-230" size="400,118" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF">
+      <Text name="heading" anchor="top-left" pos="10,-8" size="360,24" text="固定技能" fontSize="16" color="ink" align="left" />
+      <Text name="skill_text" anchor="stretch" margin="10,38,10,8" text="" fontSize="12" color="ink" align="top-left" wrap="true" />
+    </Image>
+    <Image name="passive_panel" anchor="top-left" pos="16,-360" size="400,132" sprite="ui/guofeng/card_silk" imageType="sliced" border="28,28,28,28" color="#FFFFFFFF">
+      <Text name="heading" anchor="top-left" pos="10,-8" size="360,24" text="镶嵌被动" fontSize="16" color="ink" align="left" />
+      <Text name="passive_text" anchor="stretch" margin="10,38,10,8" text="" fontSize="12" color="ink" align="top-left" wrap="true" />
+    </Image>
+  </Image>
+  <Scripts>
+    <Script event="OnLoad" fn="HeroDetail_OnLoad" />
+  </Scripts>
+</Panel>

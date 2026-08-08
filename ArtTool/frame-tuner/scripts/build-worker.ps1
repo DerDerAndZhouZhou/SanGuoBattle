@@ -1,4 +1,11 @@
+param(
+  [string]$BuildRoot = ''
+)
+
 $ErrorActionPreference = 'Stop'
+
+. (Join-Path $PSScriptRoot 'release-layout.ps1')
+$layout = Get-FrameTunerReleaseLayout
 
 function Assert-NoReparsePathComponents {
   param(
@@ -46,19 +53,44 @@ function Assert-NoReparsePathComponents {
   }
 }
 
-$root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+$root = $layout.ToolRoot
 $artToolRoot = (Resolve-Path -LiteralPath (Join-Path $root '..')).Path
-$buildRoot = [System.IO.Path]::GetFullPath((Join-Path $root 'build\worker'))
+$hasExplicitBuildRoot = -not [string]::IsNullOrWhiteSpace($BuildRoot)
+$buildRoot = if ($hasExplicitBuildRoot) {
+  Assert-FrameTunerPathWithin `
+    -RootPath $layout.TempBase `
+    -PathValue $BuildRoot `
+    -Label 'worker build root'
+} else {
+  [System.IO.Path]::GetFullPath((Join-Path $root 'build\worker'))
+}
 $expectedPrefix = $root.TrimEnd(
   [System.IO.Path]::DirectorySeparatorChar,
   [System.IO.Path]::AltDirectorySeparatorChar
 ) + [System.IO.Path]::DirectorySeparatorChar
 
-if (-not $buildRoot.StartsWith($expectedPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-  throw 'worker build path escaped frame-tuner root'
+if ($hasExplicitBuildRoot) {
+  $stageRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent $buildRoot))
+  if ((Split-Path -Leaf $stageRoot) -notmatch
+    '^stage-\d{8}-\d{6}-[0-9a-f]{8}$') {
+    throw "worker build parent is not an owned stage: $stageRoot"
+  }
+  if ((Split-Path -Leaf $buildRoot) -cne 'worker-build') {
+    throw "worker build root must be named worker-build: $buildRoot"
+  }
+  Assert-FrameTunerNoReparseComponents `
+    -RootPath $layout.TempBase `
+    -PathValue $buildRoot `
+    -Label 'worker build root'
+} else {
+  if (-not $buildRoot.StartsWith(
+    $expectedPrefix,
+    [System.StringComparison]::OrdinalIgnoreCase
+  )) {
+    throw 'worker build path escaped frame-tuner root'
+  }
+  Assert-NoReparsePathComponents -RootPath $root -RelativePath 'build\worker'
 }
-
-Assert-NoReparsePathComponents -RootPath $root -RelativePath 'build\worker'
 
 if (Test-Path -LiteralPath $buildRoot) {
   $item = Get-Item -LiteralPath $buildRoot -Force
@@ -68,6 +100,17 @@ if (Test-Path -LiteralPath $buildRoot) {
   }
   if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
     throw 'worker build target must not be a reparse point'
+  }
+  $nestedReparsePoints = @(
+    Get-ChildItem -LiteralPath $buildRoot -Recurse -Force |
+      Where-Object {
+        ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0
+      }
+  )
+  if ($nestedReparsePoints.Count -ne 0) {
+    throw "worker build target contains a reparse point: $(
+      $nestedReparsePoints[0].FullName
+    )"
   }
   Remove-Item -LiteralPath $resolved -Recurse -Force
 }

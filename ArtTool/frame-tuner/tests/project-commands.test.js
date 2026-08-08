@@ -38,6 +38,7 @@ function asset(kind, digest, sourceState, sourceIndex) {
 function fixtureProject() {
   const project = ProjectModel.createProject({
     baseKey: "hero/cao_cao",
+    canvas: [64, 64],
     projectId: "88888888-8888-4888-8888-888888888888",
   });
   project.assets = {
@@ -50,6 +51,7 @@ function fixtureProject() {
   project.states.attack = {
     loop: false,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [
       {
@@ -98,6 +100,7 @@ function fixtureProject() {
   project.states.idle = {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "below",
     columns: [{
       id: "column-idle",
@@ -178,6 +181,7 @@ test("asset patch merge is immutable, strict, and rejects metadata conflicts", (
 test("append body assets creates defaults, supports loop/duration, and appends in order", () => {
   const empty = ProjectModel.createProject({
     baseKey: "hero/new_hero",
+    canvas: [64, 64],
     projectId: "99999999-9999-4999-8999-999999999999",
   });
   empty.assets = {
@@ -195,6 +199,7 @@ test("append body assets creates defaults, supports loop/duration, and appends i
   assert.deepEqual(created.states.walk, {
     loop: true,
     hide_hp: false,
+    canvas_ext: [0, 0, 0],
     vfx_overlay_order: "above",
     columns: [
       {id: "column-one", asset_id: "b", duration: 0.125, transform: transform()},
@@ -211,7 +216,7 @@ test("append body assets creates defaults, supports loop/duration, and appends i
     {idFactory: ids("three")},
   );
   assert.deepEqual(appended.states.walk.columns.map((column) => column.asset_id), ["b", "a", "a"]);
-  assert.equal(appended.states.walk.columns[2].duration, 0.0625);
+  assert.equal(appended.states.walk.columns[2].duration, 0.05);
   rejectWithoutMutation(empty, () => Commands.appendBodyAssets(
     empty,
     "walk",
@@ -230,6 +235,64 @@ test("append body assets creates defaults, supports loop/duration, and appends i
     ["a"],
     {duration: 0.0009, idFactory: ids("bad")},
   ));
+});
+
+test("append body assets stores canvas extension and enables hide_hp", () => {
+  const project = ProjectModel.createProject({
+    baseKey: "hero/extended_hero",
+    canvas: [32, 32],
+    projectId: "77777777-7777-4777-8777-777777777777",
+  });
+  project.assets.frame = {
+    ...asset("body", "f", "attack", 0),
+    width: 56,
+    height: 64,
+  };
+
+  const result = Commands.appendBodyAssets(project, "attack", ["frame"], {
+    canvasExt: [8, 16, 32],
+    idFactory: ids("extended"),
+  });
+  assert.deepEqual(result.states.attack.canvas_ext, [8, 16, 32]);
+  assert.equal(result.states.attack.hide_hp, true);
+  assert.equal(ProjectModel.validateProject(result).ok, true);
+});
+
+test("HeroDefense action states expose exact loop and per-frame duration defaults", () => {
+  const expected = [
+    ["idle_down", true, 0.08],
+    ["combat_idle", true, 0.08],
+    ["combat_idle_left", true, 0.08],
+    ["walk", true, 0.05],
+    ["walk_left", true, 0.05],
+    ["walk_up", true, 0.05],
+    ["walk_down", true, 0.05],
+    ["attack", false, 0.04],
+    ["attack_left", false, 0.04],
+    ["die", false, 0.06],
+    ["die_left", false, 0.06],
+  ];
+  assert.deepEqual(Commands.HERO_ACTION_STATES, expected.map(([name]) => name));
+  expected.forEach(([stateName, loop, duration]) => {
+    assert.equal(Commands.defaultLoopForState(stateName), loop, stateName);
+    assert.equal(Commands.defaultDurationForState(stateName), duration, stateName);
+  });
+  assert.equal(Commands.defaultLoopForState("custom_skill"), false);
+  assert.equal(Commands.defaultDurationForState("custom_skill"), 0.0625);
+
+  let project = ProjectModel.createProject({
+    baseKey: "hero/new_contract",
+    canvas: [64, 64],
+    projectId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  });
+  project.assets.frame = asset("body", "a", "idle_down", 0);
+  expected.forEach(([stateName, loop, duration]) => {
+    project = Commands.appendBodyAssets(project, stateName, ["frame"], {
+      idFactory: () => `column-${stateName}`,
+    });
+    assert.equal(project.states[stateName].loop, loop, stateName);
+    assert.equal(project.states[stateName].columns[0].duration, duration, stateName);
+  });
 });
 
 test("effect row lifecycle normalizes routing and remains atomic", () => {

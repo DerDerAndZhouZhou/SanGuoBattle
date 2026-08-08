@@ -1,5 +1,0 @@
-<Config>
-    <GameClient>
-        <Script File="ui/skill_socket/wnd_skill_socket.lua"/>
-    </GameClient>
-</Config>

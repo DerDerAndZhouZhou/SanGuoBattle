@@ -33,7 +33,7 @@ function asset(kind, digest, sourceState, sourceIndex) {
 function fixtureProject() {
   return {
     format: "HeroDefenseAnimationProject",
-    project_version: 1,
+    project_version: 2,
     project_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     base_key: "hero/cao_cao",
     canvas: [64, 64],
@@ -48,6 +48,7 @@ function fixtureProject() {
       attack: {
         loop: false,
         hide_hp: false,
+        canvas_ext: [0, 0, 0],
         vfx_overlay_order: "above",
         columns: [
           {
@@ -96,6 +97,7 @@ function fixtureProject() {
       idle: {
         loop: true,
         hide_hp: false,
+        canvas_ext: [0, 0, 0],
         vfx_overlay_order: "below",
         columns: [{
           id: "column-idle",
@@ -249,6 +251,7 @@ async function main() {
     }, fixture);
 
     assert.equal(await page.locator("#timeline-title").textContent(), "动画帧");
+    assert.equal(await page.locator("#canvas-mode-badge").textContent(), "旧 64×64 画布项目");
     assert.equal(await page.locator("#import-sidebar").count(), 1);
     assert.equal(await page.locator(".workbench").count(), 1);
     const callsBeforeToggle = await page.evaluate(() => globalThis.e2eLog.importEntryCalls);
@@ -330,10 +333,13 @@ async function main() {
     let widths = await page.locator('[data-row="body"] .timeline-cell')
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
     assert.ok(Math.abs(widths[1] / widths[0] - 4) < 0.05, JSON.stringify(widths));
+    assert.equal(await page.locator("#frame-duration").inputValue(), "0.04");
     await page.check('[data-export-row="row-vfx"]');
     await page.selectOption("#state-select", "idle");
+    assert.equal(await page.locator("#frame-duration").inputValue(), "0.0625");
     assert.equal(await page.locator("[data-export-row]:checked").count(), 0);
     await page.selectOption("#state-select", "attack");
+    assert.equal(await page.locator("#frame-duration").inputValue(), "0.04");
 
     await page.click('[data-row="body"] [data-column-id="column-a"]');
     await page.fill("#frame-duration", "0.1");
@@ -863,7 +869,7 @@ async function main() {
 
     const noStateProject = {
       format: "HeroDefenseAnimationProject",
-      project_version: 1,
+      project_version: 2,
       project_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       base_key: "hero/effect_first",
       canvas: [64, 64],
@@ -877,8 +883,8 @@ async function main() {
       const metadata = {
         entry: `assets/${digest}.png`,
         sha256: digest,
-        width: 64,
-        height: 64,
+        width: 32,
+        height: 32,
         kind: "effect",
         source_state: "spark",
         source_index: 0,
@@ -1072,8 +1078,8 @@ async function main() {
       const metadata = {
         entry: `assets/${digest}.png`,
         sha256: digest,
-        width: 64,
-        height: 64,
+        width: 32,
+        height: 32,
         kind: "body",
         source_state: "idle",
         source_index: 0,
@@ -1116,19 +1122,21 @@ async function main() {
           }
           return {
             importToken: "c".repeat(64),
+            canvas: [32, 32],
+            stateCanvasExt: {idle: [0, 0, 0]},
             items: [
               {
                 assetId: "duplicate-body",
-                width: 64,
-                height: 64,
+                width: 32,
+                height: 32,
                 source_state: "idle",
                 source_index: 0,
                 preview: "",
               },
               {
                 assetId: "duplicate-body",
-                width: 64,
-                height: 64,
+                width: 32,
+                height: 32,
                 source_state: "idle",
                 source_index: 1,
                 preview: "",
@@ -1207,7 +1215,20 @@ async function main() {
       name: "zhao_yun",
       kind: "body",
       base_key: "hero/zhao_yun",
-      canvas: oldHeroSnapshot.document.canvas,
+      canvas: [32, 32],
+      states: [
+        "idle_down",
+        "combat_idle",
+        "combat_idle_left",
+        "walk",
+        "walk_left",
+        "walk_up",
+        "walk_down",
+        "attack",
+        "attack_left",
+        "die",
+        "die_left",
+      ],
     };
     assert.deepEqual(
       await page.evaluate(() => globalThis.heroHarness.requests),
@@ -1599,32 +1620,30 @@ async function main() {
       globalThis.FrameTunerApp.destroy();
       const clone = (value) => JSON.parse(JSON.stringify(value));
       const states = [
-        "idle",
         "idle_down",
-        "attack",
-        "attack_down",
-        "skill",
-        "skill_down",
-        "hit",
-        "hit_down",
+        "combat_idle",
+        "combat_idle_left",
         "walk",
+        "walk_left",
+        "walk_up",
         "walk_down",
-        "death",
-        "victory",
-        "cast",
+        "attack",
+        "attack_left",
+        "die",
+        "die_left",
       ];
       const items = [];
       const assetPatch = {};
       let ordinal = 1;
       states.forEach((stateName) => {
-        for (let frameIndex = 0; frameIndex < 12; frameIndex += 1) {
+        for (let frameIndex = 0; frameIndex < 16; frameIndex += 1) {
           const digest = ordinal.toString(16).padStart(64, "0");
           const assetId = `hero-${stateName}-${frameIndex}`;
           const metadata = {
             entry: `assets/${digest}.png`,
             sha256: digest,
-            width: 64,
-            height: 64,
+            width: 32,
+            height: 32,
             kind: "body",
             source_state: stateName,
             source_index: frameIndex,
@@ -1632,8 +1651,8 @@ async function main() {
           assetPatch[assetId] = metadata;
           items.push({
             assetId,
-            width: 64,
-            height: 64,
+            width: 32,
+            height: 32,
             source_state: stateName,
             source_index: frameIndex,
             preview: "",
@@ -1663,6 +1682,10 @@ async function main() {
             items,
             assetPatch,
             importToken: "d".repeat(64),
+            canvas: [32, 32],
+            stateCanvasExt: Object.fromEntries(
+              states.map((stateName) => [stateName, [0, 0, 0]]),
+            ),
           });
         },
         finishReplace() {
@@ -1706,9 +1729,9 @@ async function main() {
       globalThis.heroCommitHarness.emitProgress({
         jobId: "job-hero-commit",
         phase: "importing",
-        current: 13,
-        total: 13,
-        message: "cast",
+        current: 11,
+        total: 11,
+        message: "die_left",
       });
     });
     assert.equal(await page.locator("#cancel-job").isDisabled(), false);
@@ -1728,15 +1751,37 @@ async function main() {
     await page.waitForFunction(() => document.querySelector("#job-progress").hidden);
     assert.equal(
       await page.locator('[data-import-result="hero"]').textContent(),
-      "整角色导入完成：cao_cao · 13 状态 / 156 帧",
+      "整角色导入完成：cao_cao · 11 状态 / 176 帧",
     );
     const committedHero = await page.evaluate(() => globalThis.FrameTunerApp.getSnapshot());
-    assert.equal(Object.keys(committedHero.document.states).length, 13);
+    assert.equal(await page.locator("#canvas-mode-badge").textContent(), "32×32 逻辑画布");
+    assert.equal(Object.keys(committedHero.document.states).length, 11);
     assert.equal(
       Object.values(committedHero.document.states)
         .reduce((sum, state) => sum + state.columns.length, 0),
-      156,
+      176,
     );
+    const stateDefaults = {
+      idle_down: [true, 0.08],
+      combat_idle: [true, 0.08],
+      combat_idle_left: [true, 0.08],
+      walk: [true, 0.05],
+      walk_left: [true, 0.05],
+      walk_up: [true, 0.05],
+      walk_down: [true, 0.05],
+      attack: [false, 0.04],
+      attack_left: [false, 0.04],
+      die: [false, 0.06],
+      die_left: [false, 0.06],
+    };
+    Object.entries(stateDefaults).forEach(([stateName, [loop, duration]]) => {
+      assert.equal(committedHero.document.states[stateName].loop, loop, stateName);
+      assert.deepEqual(
+        committedHero.document.states[stateName].columns.map((column) => column.duration),
+        Array(16).fill(duration),
+        stateName,
+      );
+    });
     assert.equal(committedHero.dirty, true);
 
     await page.evaluate(async (document) => {
@@ -2469,6 +2514,250 @@ async function main() {
     await page.evaluate(() => globalThis.flattenForegroundHarness.settleVfxExport());
     await page.waitForFunction(() => document.querySelector("#header-job-progress").hidden);
     assert.match(await page.locator("#status-message").textContent(), /特效包导出完成/);
+
+    await page.evaluate(async (document) => {
+      globalThis.FrameTunerApp.destroy();
+      const clone = (value) => JSON.parse(JSON.stringify(value));
+      const playback = clone(document);
+      playback.canvas = [32, 32];
+      Object.values(playback.assets).forEach((metadata) => {
+        metadata.width = 32;
+        metadata.height = 32;
+      });
+      playback.states = {
+        attack: {
+          loop: true,
+          hide_hp: false,
+          canvas_ext: [0, 0, 0],
+          vfx_overlay_order: "above",
+          columns: [
+            {
+              id: "column-a",
+              asset_id: "asset-body-a",
+              duration: 0.1,
+              transform: {
+                x: 0,
+                y: 0,
+                scale_x: 1,
+                scale_y: 1,
+                opacity: 1,
+              },
+            },
+            {
+              id: "column-b",
+              asset_id: "asset-body-b",
+              duration: 0.1,
+              transform: {
+                x: 0,
+                y: 0,
+                scale_x: 1,
+                scale_y: 1,
+                opacity: 1,
+              },
+            },
+          ],
+          events: [],
+          effect_rows: [{
+            id: "row-embedded",
+            name: "地面刀光",
+            output: "embedded",
+            embedded_order: "below",
+            vfx_id: "",
+            stamps: [{
+              id: "stamp-b",
+              column_id: "column-b",
+              asset_id: "asset-effect-a",
+              transform: {
+                x: 0,
+                y: 0,
+                scale_x: 1,
+                scale_y: 1,
+                opacity: 1,
+              },
+            }],
+          }],
+        },
+      };
+      const makePreview = (color) => {
+        const canvas = globalThis.document.createElement("canvas");
+        canvas.width = 32;
+        canvas.height = 32;
+        const context = canvas.getContext("2d");
+        context.fillStyle = color;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/png");
+      };
+      const previews = {
+        "asset-body-a": makePreview("#ff0000"),
+        "asset-body-b": makePreview("#00ff00"),
+        "asset-effect-a": makePreview("#0000ff"),
+      };
+      globalThis.previewInteractionHarness = {
+        dirtyCalls: 0,
+        accepted: clone(playback),
+      };
+      const api = {
+        bootstrap: async () => ({
+          productConfigured: true,
+          recovery: {found: false},
+          document: clone(playback),
+        }),
+        readAsset: async (assetId) => ({
+          assetId,
+          width: 32,
+          height: 32,
+          preview: previews[assetId] || "",
+        }),
+        setDirty: async (candidate) => {
+          globalThis.previewInteractionHarness.dirtyCalls += 1;
+          globalThis.previewInteractionHarness.accepted = clone(candidate);
+          return {document: clone(candidate)};
+        },
+        saveProject: async () => ({canceled: true}),
+        openProject: async () => ({canceled: true}),
+        exportMain: async () => ({}),
+        exportVfx: async () => ({}),
+        flattenFrames: async () => ({items: [], assetPatch: {}}),
+        onProgress: () => () => {},
+      };
+      await globalThis.FrameTunerApp.start({api});
+    }, fixture);
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector("#preview-canvas");
+      return canvas.getContext("2d").getImageData(16, 16, 1, 1).data[3] > 0;
+    });
+    await page.click("#play-toggle");
+    const playbackSamples = await page.evaluate(() => new Promise((resolve) => {
+      const samples = [];
+      const capture = () => {
+        const canvas = document.querySelector("#preview-canvas");
+        samples.push([
+          ...canvas.getContext("2d").getImageData(16, 16, 1, 1).data,
+        ]);
+        if (samples.length >= 36) {
+          resolve(samples);
+          return;
+        }
+        requestAnimationFrame(capture);
+      };
+      requestAnimationFrame(capture);
+    }));
+    assert.equal(
+      playbackSamples.every((sample) => sample[3] > 0),
+      true,
+      `playback cleared visible frames: ${JSON.stringify(playbackSamples)}`,
+    );
+    assert.equal(
+      playbackSamples.some((sample) => sample[0] > sample[1])
+        && playbackSamples.some((sample) => sample[1] > sample[0]),
+      true,
+      `playback did not display both body frames: ${JSON.stringify(playbackSamples)}`,
+    );
+    await page.click("#play-toggle");
+
+    await page.click("#play-toggle");
+    await page.locator('[data-row="body"] [data-column-id="column-b"]').click();
+    assert.equal(await page.locator("#play-toggle").textContent(), "播放");
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector("#preview-canvas");
+      const pixel = canvas.getContext("2d").getImageData(16, 16, 1, 1).data;
+      return pixel[1] > pixel[0] && pixel[3] > 0;
+    });
+    const focusedPlayhead = await page.locator(".playhead").evaluate(
+      (node) => Number.parseFloat(node.style.getPropertyValue("--playhead-x")),
+    );
+    const focusedPixelsPerSecond = Number(await page.locator("#pixels-per-second").inputValue());
+    assert.equal(focusedPlayhead, focusedPixelsPerSecond * 0.1);
+    await page.locator('[data-row-id="row-embedded"] [data-column-id="column-b"]').click();
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector("#preview-canvas");
+      const pixel = canvas.getContext("2d").getImageData(16, 16, 1, 1).data;
+      return pixel[1] > pixel[0] && pixel[3] > 0;
+    });
+
+    await page.locator('[data-row="body"] [data-column-id="column-a"]').click();
+    const previewBox = await page.locator("#preview-canvas").boundingBox();
+    const previewClientSize = await page.locator("#preview-canvas").evaluate((canvas) => ({
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+    }));
+    const previewCenter = {
+      x: previewBox.x + previewBox.width / 2,
+      y: previewBox.y + previewBox.height / 2,
+    };
+    assert.equal(previewClientSize.width, previewClientSize.height);
+    assert.equal(previewClientSize.width >= 300, true);
+    const dragTwoPixels = previewClientSize.width * 2 / 32;
+    const dragThreePixels = previewClientSize.height * 3 / 32;
+    await page.mouse.move(previewCenter.x, previewCenter.y);
+    await page.mouse.down();
+    await page.mouse.move(
+      previewCenter.x + dragTwoPixels,
+      previewCenter.y - dragThreePixels,
+    );
+    assert.equal(await page.locator("#preview-offset").textContent(), "水平位置 2 · 垂直位置 3");
+    assert.equal(await page.locator("#preview-offset").isVisible(), true);
+    await page.mouse.up();
+    await page.waitForFunction(
+      () => globalThis.previewInteractionHarness.dirtyCalls === 1,
+    );
+    let previewSnapshot = await page.evaluate(
+      () => globalThis.FrameTunerApp.getSnapshot(),
+    );
+    assert.deepEqual(
+      previewSnapshot.document.states.attack.columns[0].transform,
+      {x: 2, y: 3, scale_x: 1, scale_y: 1, opacity: 1},
+    );
+    assert.deepEqual(
+      previewSnapshot.document.states.attack.columns[1].transform,
+      {x: 0, y: 0, scale_x: 1, scale_y: 1, opacity: 1},
+    );
+    assert.equal(await page.locator("#prop-x").inputValue(), "2");
+    assert.equal(await page.locator("#prop-y").inputValue(), "3");
+    assert.equal(await page.locator("#preview-offset").isHidden(), true);
+    assert.equal((await page.title()).endsWith("*"), true);
+
+    await page.mouse.move(previewCenter.x, previewCenter.y);
+    await page.mouse.down();
+    await page.mouse.move(
+      previewCenter.x + dragTwoPixels,
+      previewCenter.y - previewClientSize.height / 32,
+    );
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    previewSnapshot = await page.evaluate(() => globalThis.FrameTunerApp.getSnapshot());
+    assert.equal(
+      await page.evaluate(() => globalThis.previewInteractionHarness.dirtyCalls),
+      1,
+    );
+    assert.equal(previewSnapshot.document.states.attack.columns[0].transform.x, 2);
+    assert.equal(previewSnapshot.document.states.attack.columns[0].transform.y, 3);
+
+    await page.locator('[data-row="body"] [data-column-id="column-b"]').click({
+      modifiers: ["Control"],
+    });
+    assert.equal(
+      (await page.evaluate(() => globalThis.FrameTunerApp.getSnapshot().selection)).length,
+      2,
+    );
+    await page.mouse.move(previewCenter.x, previewCenter.y);
+    await page.mouse.down();
+    await page.mouse.move(previewCenter.x + 40, previewCenter.y);
+    await page.mouse.up();
+    assert.equal(
+      await page.evaluate(() => globalThis.previewInteractionHarness.dirtyCalls),
+      1,
+    );
+
+    await page.locator('[data-row-id="row-embedded"] [data-column-id="column-b"]').click();
+    await page.mouse.move(previewCenter.x, previewCenter.y);
+    await page.mouse.down();
+    await page.mouse.move(previewCenter.x + 40, previewCenter.y);
+    await page.mouse.up();
+    assert.equal(
+      await page.evaluate(() => globalThis.previewInteractionHarness.dirtyCalls),
+      1,
+    );
 
     await page.evaluate(async (document) => {
       globalThis.FrameTunerApp.destroy();

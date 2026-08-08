@@ -1,0 +1,191 @@
+======================================================================
+ prematch_passive.tab — 字段与改法说明
+ 自动生成 2026-08-04 · 源 prematch_passive.tab · 编码 utf-8 · 共 29 列 16 行数据
+ 注: .tab 已移除全部 # 注释(仅留 4 行表头+数据); 本行以上每次重跑脚本自动重生, 勿手改
+======================================================================
+
+【列结构 / 含义 / 改法】
+ #1  id
+      类型: int
+      默认: 0
+      含义: 被动ID
+      改法: 整数(如 100)
+      示例: 101
+ #2  name
+      类型: string
+      默认: -
+      含义: 名称
+      改法: 文本(勿含 Tab / 换行)
+      示例: 玄甲护身
+ #3  description
+      类型: string
+      默认: -
+      含义: 显示说明
+      改法: 文本(勿含 Tab / 换行)
+      示例: 每轮开始获得最大生命10%的武将盾，持续6秒
+ #4  eligibility_type
+      类型: string
+      默认: any
+      含义: 资格类型
+      改法: 文本(勿含 Tab / 换行)
+      示例: any
+ #5  eligibility_value
+      类型: string
+      默认: -
+      含义: 资格值
+      改法: 文本(勿含 Tab / 换行)
+      示例: -
+ #6  universal
+      类型: bool
+      默认: true
+      含义: 是否通用
+      改法: true / false
+      示例: true
+ #7  hard_qualification
+      类型: bool
+      默认: false
+      含义: 是否硬资格
+      改法: true / false
+      示例: false
+ #8  categories
+      类型: string
+      默认: utility
+      含义: 候选类别
+      改法: 文本(勿含 Tab / 换行)
+      示例: defense
+ #9  tags
+      类型: string
+      默认: -
+      含义: 机制标签
+      改法: 文本(勿含 Tab / 换行)
+      示例: shield|survival
+ #10 primary_tags
+      类型: string
+      默认: -
+      含义: 主推荐标签
+      改法: 文本(勿含 Tab / 换行)
+      示例: tank|front|survival
+ #11 secondary_tags
+      类型: string
+      默认: -
+      含义: 次推荐标签
+      改法: 文本(勿含 Tab / 换行)
+      示例: shield
+ #12 anti_tags
+      类型: string
+      默认: -
+      含义: 反向标签
+      改法: 文本(勿含 Tab / 换行)
+      示例: -
+ #13 fallback
+      类型: bool
+      默认: false
+      含义: 是否保底卡
+      改法: true / false
+      示例: true
+ #14 effect1_trigger
+      类型: string
+      默认: none
+      含义: 效果1触发
+      改法: 文本(勿含 Tab / 换行)
+      示例: round_start
+ #15 effect1_type
+      类型: string
+      默认: none
+      含义: 效果1类型
+      改法: 文本(勿含 Tab / 换行)
+      示例: hero_shield
+ #16 effect1_value
+      类型: int
+      默认: 0
+      含义: 效果1固定值
+      改法: 整数(如 100)
+      示例: 0
+ #17 effect1_value_bp
+      类型: int
+      默认: 0
+      含义: 效果1比例基点
+      改法: 整数(如 100)
+      示例: 1000
+ #18 effect1_duration_ms
+      类型: int
+      默认: 0
+      含义: 效果1持续毫秒
+      改法: 整数(如 100)
+      示例: 6000
+ #19 effect1_limit
+      类型: int
+      默认: 0
+      含义: 效果1每轮次数
+      改法: 整数(如 100)
+      示例: 1
+ #20 effect1_condition
+      类型: string
+      默认: none
+      含义: 效果1条件
+      改法: 文本(勿含 Tab / 换行)
+      示例: none
+ #21 effect1_condition_value
+      类型: string
+      默认: -
+      含义: 效果1条件值
+      改法: 文本(勿含 Tab / 换行)
+      示例: -
+ #22 effect2_trigger
+      类型: string
+      默认: none
+      含义: 效果2触发
+      改法: 文本(勿含 Tab / 换行)
+      示例: none
+ #23 effect2_type
+      类型: string
+      默认: none
+      含义: 效果2类型
+      改法: 文本(勿含 Tab / 换行)
+      示例: none
+ #24 effect2_value
+      类型: int
+      默认: 0
+      含义: 效果2固定值
+      改法: 整数(如 100)
+      示例: 0
+ #25 effect2_value_bp
+      类型: int
+      默认: 0
+      含义: 效果2比例基点
+      改法: 整数(如 100)
+      示例: 0
+ #26 effect2_duration_ms
+      类型: int
+      默认: 0
+      含义: 效果2持续毫秒
+      改法: 整数(如 100)
+      示例: 0
+ #27 effect2_limit
+      类型: int
+      默认: 0
+      含义: 效果2每轮次数
+      改法: 整数(如 100)
+      示例: 0
+ #28 effect2_condition
+      类型: string
+      默认: none
+      含义: 效果2条件
+      改法: 文本(勿含 Tab / 换行)
+      示例: none
+ #29 effect2_condition_value
+      类型: string
+      默认: -
+      含义: 效果2条件值
+      改法: 文本(勿含 Tab / 换行)
+      示例: -
+
+===== 以下为迁移注释 / 人工笔记: 重跑脚本不会覆盖本行以下内容 =====
+
+【表头说明 (原 .tab 顶部 # 注释)】
+  (无)
+
+【表内设计注释 (原 .tab 数据区 # 注释, 按原顺序)】
+  (无)
+
+【人工笔记】(可在此手写补充, 重跑脚本不会删除)

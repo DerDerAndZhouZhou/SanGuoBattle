@@ -1,4 +1,0 @@
-holder_npc_id	partner_npc_id	trigger_skill_id	note
-int	int	int	string
-0	0	0	
-触发武将ID	搭档武将ID	触发技能ID	说明
